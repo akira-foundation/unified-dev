@@ -26,39 +26,13 @@ struct DefaultClaudeIdentityTests {
         }
     }
 
-    private func defaultClaude(home: URL, environment: [String: String]) throws -> AgentAccountHome {
-        try #require(SpendAccounts.defaultHomes(home: home, environment: environment)
+    private func defaultClaude(home: URL) throws -> AgentAccountHome {
+        try #require(SpendAccounts.defaultHomes(home: home)
             .first { $0.provider == .claudeCode })
     }
 
     private func email(of account: AgentAccountHome) -> String? {
         AgentAccountIdentities.read([account])[account.id]?.email
-    }
-
-    @Test func aConfigDirectoryFromTheEnvironmentKeepsItsIdentityInsideItself() throws {
-        let home = try Home()
-        let alternate = try home.directory(".claude-alt")
-        try home.identity("home@identity.example", at: home.url.appending(path: ".claude.json"))
-        try home.identity("alternate@identity.example", at: alternate.appending(path: ".claude.json"))
-
-        let account = try defaultClaude(home: home.url, environment: ["CLAUDE_CONFIG_DIR": alternate.path])
-
-        #expect(TranscriptHome.isSame(account.directory, as: alternate))
-        #expect(account.identityPath == alternate.appending(path: ".claude.json"))
-        #expect(email(of: account) == "alternate@identity.example")
-    }
-
-    @Test func aConfigDirectoryNamedClaudeOutsideTheHomeStillKeepsItsIdentityInsideItself() throws {
-        let home = try Home()
-        let elsewhere = try home.directory("elsewhere")
-        let named = try home.directory("elsewhere/.claude")
-        try home.identity("parent@identity.example", at: elsewhere.appending(path: ".claude.json"))
-        try home.identity("named@identity.example", at: named.appending(path: ".claude.json"))
-        let user = try home.directory("user")
-
-        let account = try defaultClaude(home: user, environment: ["CLAUDE_CONFIG_DIR": named.path])
-
-        #expect(email(of: account) == "named@identity.example")
     }
 
     @Test func theCliOwnDirectoryKeepsItsIdentityBesideItInTheHome() throws {
@@ -67,19 +41,9 @@ struct DefaultClaudeIdentityTests {
         try home.identity("home@identity.example", at: home.url.appending(path: ".claude.json"))
         try home.identity("stale@identity.example", at: own.appending(path: ".claude.json"))
 
-        let account = try defaultClaude(home: home.url, environment: [:])
+        let account = try defaultClaude(home: home.url)
 
         #expect(account.identityPath == home.url.appending(path: ".claude.json"))
-        #expect(email(of: account) == "home@identity.example")
-    }
-
-    @Test func theCliOwnDirectoryNamedThroughTheEnvironmentStillReadsTheHome() throws {
-        let home = try Home()
-        let own = try home.directory(".claude")
-        try home.identity("home@identity.example", at: home.url.appending(path: ".claude.json"))
-
-        let account = try defaultClaude(home: home.url, environment: ["CLAUDE_CONFIG_DIR": own.path + "/"])
-
         #expect(email(of: account) == "home@identity.example")
     }
 }
