@@ -270,13 +270,14 @@ is "Run agents in the background" under Settings, Agents, on by default, stored 
 `agent.launch.background` and read through `AgentLaunchPriority`. A change applies to agents
 started after it; a running agent keeps the priority it started with.
 
-There are two paths, and both read the same `AgentLaunchPriority.chosen`:
+There are three paths, and all of them read the same `AgentLaunchPriority.chosen`:
 
 - **Headless** launches (Claude Code's stream-json, Codex's app-server, ACP for Grok and
-  Antigravity, and the probes that start a CLI for its quota or its models) all go through
+  Antigravity, and the probes that start one of those for its quota or its models) all go through
   `AgentLaunch.spawn`, which sets `Process.qualityOfService = .background`. Foundation passes that
-  to `posix_spawnattr_set_qos_class_np`. Antigravity's quota and model list are one shot runs
-  through `Shell.run` instead, and ask it for the same quality of service.
+  to `posix_spawnattr_set_qos_class_np`.
+- **One shot** runs of a CLI through `Shell.run`, which are Antigravity's quota and model list
+  and every CLI's `--version` during detection, pass the same quality of service to it.
 - **Interactive** launches are run by a tmux server the app does not spawn per chat, so the
   command `AgentKind.interactiveCommand` writes puts `/usr/sbin/taskpolicy -c background` in front
   of the CLI. Only the agent is clamped; the pane's shell, and the owner's own terminals, are not.

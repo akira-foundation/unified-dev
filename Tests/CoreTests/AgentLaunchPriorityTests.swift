@@ -86,6 +86,47 @@ struct AgentLaunchPriorityTests {
         #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
     }
 
+    @Test("The Antigravity model list runs under the chosen priority")
+    func antigravityModelList() async throws {
+        let script = try Self.reportingScript("agy")
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let result = try await AntigravityModelList.run(script.path)
+        #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
+    }
+
+    @Test("Reading a CLI's version runs it under the chosen priority")
+    func versionProbe() async throws {
+        let script = try Self.reportingScript("claude")
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let version = try #require(await AgentCatalog.readVersion(executablePath: script.path))
+        #expect(try #require(Int(version)) <= Self.backgroundCeiling)
+    }
+
+    @Test("A prepared terminal launch writes the clamp into its launch file", arguments: [nil, "native-session"])
+    func preparedLaunchFile(resuming: String?) throws {
+        #expect(AgentLaunchPriority.chosen == .background)
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("unifieddev-priority-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: base) }
+        let sessionID = SessionID.new()
+        _ = try #require(try AgentKind.claudeCode.prepareInteractiveCommand(
+            directory: "/tmp", prompt: "", sessionID: sessionID, model: "", effort: "",
+            resuming: resuming, base: base
+        ))
+        let folder = try AgentKind.interactiveLaunchDirectory(sessionID: sessionID, base: base)
+        let file = folder.appendingPathComponent(resuming == nil ? "start.sh" : "resume.sh")
+        let script = try String(contentsOf: file, encoding: .utf8)
+        #expect(script.contains("'/usr/sbin/taskpolicy' '-c' 'background'"))
+    }
+
+    static func reportingScript(_ name: String) throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("unifieddev-priority-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let script = root.appendingPathComponent(name)
+        try Data("#!/bin/sh\n\(reportsItsPriority)\n".utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        return script
+    }
+
     static let reportingLaunch = AgentLaunch(
         executable: "/bin/sh",
         arguments: ["-c", reportsItsPriority + "; exit $?"],
