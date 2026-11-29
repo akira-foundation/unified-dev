@@ -94,14 +94,6 @@ struct AgentLaunchPriorityTests {
         #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
     }
 
-    @Test("Reading a CLI's version runs it under the chosen priority")
-    func versionProbe() async throws {
-        let script = try Self.reportingScript("claude")
-        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
-        let version = try #require(await AgentCatalog.readVersion(executablePath: script.path))
-        #expect(try #require(Int(version)) <= Self.backgroundCeiling)
-    }
-
     @Test("A prepared terminal launch writes the clamp into its launch file", arguments: [nil, "native-session"])
     func preparedLaunchFile(resuming: String?) throws {
         #expect(AgentLaunchPriority.chosen == .background)

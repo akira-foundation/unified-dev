@@ -276,14 +276,16 @@ There are three paths, and all of them read the same `AgentLaunchPriority.chosen
   Antigravity, and the probes that start one of those for its quota or its models) all go through
   `AgentLaunch.spawn`, which sets `Process.qualityOfService = .background`. Foundation passes that
   to `posix_spawnattr_set_qos_class_np`.
-- **One shot** runs of a CLI through `Shell.run`, which are Antigravity's quota and model list
-  and every CLI's `--version` during detection, pass the same quality of service to it.
+- **One shot** runs of a CLI through `Shell.run`, which are Antigravity's quota and model list,
+  pass the same quality of service to it.
 - **Interactive** launches are run by a tmux server the app does not spawn per chat, so the
   command `AgentKind.interactiveCommand` writes puts `/usr/sbin/taskpolicy -c background` in front
   of the CLI. Only the agent is clamped; the pane's shell, and the owner's own terminals, are not.
 
 Workspace setup scripts, the app's own git and `gh` calls and the sign in terminals are not agent
-launches and keep their normal priority.
+launches and keep their normal priority. Each CLI's `--version` during detection keeps it too: it
+has five seconds to answer, and clamped on a loaded CI runner it did not, which left detection,
+and the alias refresh that reads the same version, with no version at all.
 
 The mechanism was chosen by measurement. A probe three levels below the launch reported its own
 thread priority and the priority of a thread it created, and a `swiftc` compile of a 4,000

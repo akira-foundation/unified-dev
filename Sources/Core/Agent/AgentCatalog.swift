@@ -228,10 +228,7 @@ public actor AgentCatalog {
     }
 
     static func readVersion(executablePath: String) async -> String? {
-        guard let result = try? await Shell.run(
-            executablePath, ["--version"], timeout: .seconds(5),
-            qualityOfService: AgentLaunchPriority.chosen.qualityOfService
-        ) else {
+        guard let result = try? await Shell.run(executablePath, ["--version"], timeout: .seconds(5)) else {
             return nil
         }
         let stdout = result.trimmed
