@@ -237,6 +237,7 @@ final class AppModel {
             }.value
             Log.launchStep("store open")
             self.store = store
+            AgentLaunchPriority.choose(await AgentLaunchPriority.current(in: store))
             GitHub.adoptLoginResolver { [store] directory in await store.gitHubLogin(forDirectory: directory) }
             ComposerModelCatalog.shared.configure(store: store)
             let manager = WorkspaceManager(store: store)
