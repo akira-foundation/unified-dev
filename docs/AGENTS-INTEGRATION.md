@@ -275,7 +275,8 @@ There are two paths, and both read the same `AgentLaunchPriority.chosen`:
 - **Headless** launches (Claude Code's stream-json, Codex's app-server, ACP for Grok and
   Antigravity, and the probes that start a CLI for its quota or its models) all go through
   `AgentLaunch.spawn`, which sets `Process.qualityOfService = .background`. Foundation passes that
-  to `posix_spawnattr_set_qos_class_np`.
+  to `posix_spawnattr_set_qos_class_np`. Antigravity's quota and model list are one shot runs
+  through `Shell.run` instead, and ask it for the same quality of service.
 - **Interactive** launches are run by a tmux server the app does not spawn per chat, so the
   command `AgentKind.interactiveCommand` writes puts `/usr/sbin/taskpolicy -c background` in front
   of the CLI. Only the agent is clamped; the pane's shell, and the owner's own terminals, are not.

@@ -43,17 +43,66 @@ struct AgentLaunchPriorityTests {
         #expect(normal > Self.backgroundCeiling || unclamped <= Self.backgroundCeiling)
     }
 
-    private func grandchildPriority(_ priority: AgentLaunchPriority?) async throws -> Int {
-        let launch = AgentLaunch(
-            executable: "/bin/sh",
-            arguments: ["-c", Self.reportsItsPriority + "; exit $?"],
-            cwd: FileManager.default.temporaryDirectory.path,
-            environment: ["PATH": "/usr/bin:/bin"]
+    @Test("A stored choice survives the store and comes back as the priority it named")
+    func storeRoundTrip() async throws {
+        let store = try makeTestStore("launch-priority")
+        #expect(await AgentLaunchPriority.current(in: store) == .background)
+        try await store.setSetting(AgentLaunchPriority.settingKey, AgentLaunchPriority.storedValue(.normal))
+        #expect(await AgentLaunchPriority.current(in: store) == .normal)
+        try await store.setSetting(AgentLaunchPriority.settingKey, AgentLaunchPriority.storedValue(.background))
+        #expect(await AgentLaunchPriority.current(in: store) == .background)
+    }
+
+    @Test("Every headless spawner launches under the chosen priority", arguments: [
+        AgentLaunch.spawn, AgentRunner.spawn, CodexClient.spawn, ACPClient.spawn
+    ])
+    func spawnersFollowTheChoice(spawn: @Sendable (AgentLaunch) -> any AgentProcessing) async throws {
+        #expect(AgentLaunchPriority.chosen == .background)
+        #expect(try await priority(of: spawn(Self.reportingLaunch)) <= Self.backgroundCeiling)
+    }
+
+    @Test("An interactive command left to its default carries the chosen priority")
+    func interactiveDefaultFollowsTheChoice() throws {
+        #expect(AgentLaunchPriority.chosen == .background)
+        let command = try #require(AgentKind.claudeCode.interactiveCommand(
+            directory: "/tmp", prompt: "", sessionID: .new(), model: "", effort: ""
+        ))
+        #expect(command.contains("'/usr/sbin/taskpolicy' '-c' 'background'"))
+    }
+
+    @Test("A captured run asked for the background holds its grandchild there")
+    func capturedRun() async throws {
+        let background = try await Shell.run(
+            "/bin/sh", ["-c", Self.reportsItsPriority + "; exit $?"], qualityOfService: .background
         )
+        #expect(try #require(Int(background.trimmed)) <= Self.backgroundCeiling)
+    }
+
+    @Test("The Antigravity quota probe runs under the chosen priority")
+    func antigravityQuotaProbe() async throws {
+        let result = try #require(await AntigravityQuotaSource.shell(
+            "/bin/sh", ["-c", Self.reportsItsPriority + "; exit $?"], FileManager.default.temporaryDirectory.path
+        ))
+        #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
+    }
+
+    static let reportingLaunch = AgentLaunch(
+        executable: "/bin/sh",
+        arguments: ["-c", reportsItsPriority + "; exit $?"],
+        cwd: FileManager.default.temporaryDirectory.path,
+        environment: ["PATH": "/usr/bin:/bin"]
+    )
+
+    private func grandchildPriority(_ priority: AgentLaunchPriority?) async throws -> Int {
+        let launch = Self.reportingLaunch
         let process = priority.map { AgentLaunch.start(launch, priority: $0) } ?? StreamingProcess(
             executable: launch.executable, arguments: launch.arguments, cwd: launch.cwd,
             environment: launch.environment, mergeStderr: false
         )
+        return try await self.priority(of: process)
+    }
+
+    private func priority(of process: any AgentProcessing) async throws -> Int {
         var output: [String] = []
         for try await line in process.lines { output.append(line) }
         #expect(await process.exitStatus == 0)
