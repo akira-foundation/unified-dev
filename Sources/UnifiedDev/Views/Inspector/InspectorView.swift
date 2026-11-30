@@ -115,6 +115,8 @@ struct InspectorView: View {
             BackgroundTasksView(model: model)
         case .checks:
             ChecksView(model: model)
+        case .pullRequest:
+            PullRequestProvenanceView(model: model)
         }
     }
 }
