@@ -45,21 +45,20 @@ struct SpawnedChild {
         return SpawnedChild(pid: pid)
     }
 
-    mutating func stillRunning() -> Bool {
-        reap(WNOHANG)
-        return isRunning
+    func stillRunning() -> Bool {
+        guard isRunning else { return false }
+        var info = siginfo_t()
+        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0 else { return errno == EINTR }
+        return info.si_pid == 0
     }
 
     mutating func waitUntilExit() {
-        while isRunning { reap(0) }
-    }
-
-    private mutating func reap(_ options: Int32) {
-        guard isRunning else { return }
-        var status: Int32 = 0
-        let reaped = waitpid(pid, &status, options)
-        if reaped == pid { terminationStatus = Self.exitCode(status) }
-        if reaped < 0, errno != EINTR { terminationStatus = -1 }
+        while isRunning {
+            var status: Int32 = 0
+            let reaped = waitpid(pid, &status, 0)
+            if reaped == pid { terminationStatus = Self.exitCode(status) }
+            if reaped < 0, errno != EINTR { terminationStatus = -1 }
+        }
     }
 
     static func exitCode(_ status: Int32) -> Int32 {

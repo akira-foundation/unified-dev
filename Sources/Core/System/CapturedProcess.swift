@@ -102,6 +102,7 @@ final class CapturedProcess: Sendable {
             if !child.stillRunning() {
                 if exitedAt == nil { exitedAt = now }
                 if !readers.contains(true) {
+                    child.waitUntilExit()
                     return ShellBytes(status: child.terminationStatus ?? -1, stdout: streams[0], stderr: streams[1])
                 }
                 if let exitedAt, exitedAt.duration(to: now) >= .seconds(2) {
