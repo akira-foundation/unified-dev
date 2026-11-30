@@ -11,7 +11,9 @@ extension Git {
     public static func lastCommitDate(of path: String, pullRequestHead: String?) async -> Date? {
         let local = await commitDate(of: path)
         guard let pullRequestHead else { return local }
-        let published = await commitDate(of: path, revision: pullRequestHead)
+        guard let published = await commitDate(of: path, revision: pullRequestHead) else {
+            return (try? await headSHA(of: path)) == pullRequestHead ? local : nil
+        }
         return [local, published].compactMap(\.self).max()
     }
 

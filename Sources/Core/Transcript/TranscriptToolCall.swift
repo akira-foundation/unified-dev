@@ -6,7 +6,7 @@ public struct TranscriptToolCall: Sendable, Equatable {
         public let isRefused: Bool
         public let wentToBackground: Bool
         public let wasCutShort: Bool
-        public let pullRequestNumbers: Set<Int>
+        public let firstPullRequestLink: String?
     }
 
     public let sessionID: SessionID
@@ -27,7 +27,7 @@ public struct TranscriptToolCall: Sendable, Equatable {
             isRefused: result.refusal != nil,
             wentToBackground: text.hasPrefix("Command running in background"),
             wasCutShort: cutShortMarks.contains { text.contains($0) },
-            pullRequestNumbers: PullRequestCreation.numbers(in: text)
+            firstPullRequestLink: PullRequestCreation.firstLink(in: text)
         )
     }
 

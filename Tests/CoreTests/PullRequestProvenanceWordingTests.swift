@@ -40,7 +40,7 @@ struct PullRequestProvenanceWordingTests {
     @Test("a model nobody recorded is said to be missing rather than left blank")
     func missingModel() {
         let author = PullRequestProvenance.Author(
-            agentKind: .grok, model: "", sessionID: SessionID("s"), chatTitle: "c", workspaceName: "w", at: Date()
+            agentKind: .grok, model: "", chatTitle: "c", workspaceName: "w", at: Date()
         )
         #expect(Wording.model(author) == "Not recorded")
         #expect(Wording.agent(author) == AgentKind.grok.label)

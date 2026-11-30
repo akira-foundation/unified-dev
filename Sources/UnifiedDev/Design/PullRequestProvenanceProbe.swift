@@ -25,7 +25,7 @@ enum PullRequestProvenanceProbe {
 
     private static func author(_ kind: AgentKind, _ model: String, minutes: Double) -> PullRequestProvenance.Author {
         PullRequestProvenance.Author(
-            agentKind: kind, model: model, sessionID: SessionID("probe"), chatTitle: "Show the agent behind a PR",
+            agentKind: kind, model: model, chatTitle: "Show the agent behind a PR",
             workspaceName: "pull-request-provenance", at: lastCommit.addingTimeInterval(minutes * 60)
         )
     }

@@ -4,27 +4,18 @@ import Testing
 
 @Suite("PullRequestProvenance")
 struct PullRequestProvenanceTests {
-    private let chat = SessionID("chat-1")
-    private let commit = Date(timeIntervalSince1970: 1_800_000_000)
+    private let fixture = ProvenanceFixture()
+    private var chat: SessionID { fixture.chat }
+    private var commit: Date { fixture.commit }
 
-    private func at(_ minutes: Double) -> Date { commit.addingTimeInterval(minutes * 60) }
+    private func at(_ minutes: Double) -> Date { fixture.at(minutes) }
 
     private func toolUse(
         _ seq: Int, id: String, name: String = "Bash", command: String, at date: Date, background: Bool = false,
         session: SessionID? = nil, model: String? = nil
     ) -> Message {
-        var input: [String: JSONValue] = ["command": .string(command)]
-        if background { input["run_in_background"] = .bool(true) }
-        var message: [String: JSONValue] = [
-            "content": .array([.object([
-                "type": .string("tool_use"), "id": .string(id), "name": .string(name), "input": .object(input),
-            ])]),
-        ]
-        if let model { message["model"] = .string(model) }
-        let json: JSONValue = .object(["type": .string("assistant"), "message": .object(message)])
-        return Message(
-            sessionID: session ?? chat, seq: seq, kind: .toolUse, payload: Data(json.compactJSON.utf8),
-            createdAt: date, refID: id
+        fixture.toolUse(
+            seq, id: id, name: name, command: command, at: date, background: background, session: session, model: model
         )
     }
 
@@ -32,50 +23,19 @@ struct PullRequestProvenanceTests {
         _ seq: Int, id: String, text: String = "", isError: Bool = false, at date: Date, session: SessionID? = nil,
         refusal: String? = nil
     ) -> Message {
-        var members: [String: JSONValue] = [
-            "type": .string("user"),
-            "message": .object([
-                "content": .array([.object([
-                    "type": .string("tool_result"), "tool_use_id": .string(id), "content": .string(text),
-                    "is_error": .bool(isError),
-                ])]),
-            ]),
-        ]
-        if let refusal {
-            members["tool_result_meta"] = .array([.object([
-                "id": .string(id), "non_execution_kind": .string(refusal),
-            ])])
-        }
-        return Message(
-            sessionID: session ?? chat, seq: seq, kind: .toolResult,
-            payload: Data(JSONValue.object(members).compactJSON.utf8), createdAt: date, refID: id
-        )
+        fixture.toolResult(seq, id: id, text: text, isError: isError, at: date, session: session, refusal: refusal)
     }
 
     private func handoff(_ seq: Int, to agent: AgentKind, model: String, from: AgentKind) -> Message {
-        Message(
-            sessionID: chat, seq: seq, kind: .handoff,
-            payload: HandoffMark.continued(agent: agent, model: model, from: from).payload, createdAt: at(0)
-        )
+        fixture.handoff(seq, to: agent, model: model, from: from)
     }
 
-    private func build(_ rows: [Message], number: Int = 42, lastCommitAt: Date?? = nil) -> PullRequestProvenance {
-        let session = Session(
-            id: chat, workspaceID: WorkspaceID("ws"), title: "Provenance", model: "claude-opus-5-5",
-            agentKind: .claudeCode
-        )
-        var ledger = TranscriptToolLedger()
-        ledger.ingest(rows)
-        return PullRequestProvenance.build(
-            pullRequestNumber: number, workspaceName: "feature",
-            chats: [PullRequestProvenance.Chat(session: session, handoffs: ledger.handoffs(in: chat))],
-            calls: ledger.recorded, lastCommitAt: lastCommitAt ?? commit
-        )
+    private func build(_ rows: [Message], lastCommitAt: Date?? = nil) -> PullRequestProvenance {
+        fixture.build(rows, lastCommitAt: lastCommitAt)
     }
 
     private func author(_ provenance: PullRequestProvenance) -> PullRequestProvenance.Author? {
-        guard case .agent(let author) = provenance.opener else { return nil }
-        return author
+        fixture.author(provenance)
     }
 
     @Test("the chat whose create named this pull request opened it, under the agent of that moment")
@@ -243,13 +203,6 @@ struct PullRequestProvenanceTests {
         #expect(build(rows).tests.isEmpty)
     }
 
-    @Test("the pull request number is read from GitHub and Bitbucket links")
-    func numbers() {
-        #expect(PullRequestCreation.numbers(in: "https://github.com/o/r/pull/42\n") == [42])
-        #expect(PullRequestCreation.numbers(in: "https://bitbucket.org/o/r/pull-requests/9") == [9])
-        #expect(PullRequestCreation.numbers(in: "created").isEmpty)
-    }
-
     @Test("Bitbucket's create, a wrapped create and an MCP create count as opening a pull request")
     func otherCreators() {
         #expect(PullRequestCreation.isCreation("bkt pr create --title x"))
@@ -259,7 +212,7 @@ struct PullRequestProvenanceTests {
         #expect(PullRequestCreation.isCreation("/opt/homebrew/bin/gh pr create"))
         let rows = [
             toolUse(1, id: "m", name: "mcp__github__create_pull_request", command: "", at: at(1)),
-            toolResult(2, id: "m", text: "{\"number\": 42, \"state\": \"open\"}", at: at(1)),
+            toolResult(2, id: "m", text: "{\"number\": 42, \"html_url\": \"https://github.com/o/r/pull/42\"}", at: at(1)),
         ]
         #expect(author(build(rows)) != nil)
     }

@@ -1,9 +1,10 @@
 import Foundation
 
 enum PullRequestCreation {
-    static func opened(_ number: Int, by call: TranscriptToolCall) -> Bool {
-        guard let result = call.result, !result.isError, isCreation(call) else { return false }
-        return result.pullRequestNumbers.contains(number)
+    static func opened(_ pullRequestURL: String, by call: TranscriptToolCall) -> Bool {
+        guard let result = call.result, !result.isError, isCreation(call),
+              let link = result.firstPullRequestLink else { return false }
+        return normalised(link) == normalised(pullRequestURL)
     }
 
     static func isCreation(_ call: TranscriptToolCall) -> Bool {
@@ -34,9 +35,13 @@ enum PullRequestCreation {
         return zip(arguments, arguments.dropFirst()).contains { $0 == "pr" && $1 == "create" }
     }
 
-    static func numbers(in text: String) -> Set<Int> {
-        let links = text.matches(of: /\/(?:pull|pull-requests)\/(\d+)/).compactMap { Int($0.output.1) }
-        let fields = text.matches(of: /"number"\s*:\s*(\d+)/).compactMap { Int($0.output.1) }
-        return Set(links + fields)
+    static func firstLink(in text: String) -> String? {
+        text.firstMatch(of: /https?:\/\/[^\s"'<>()]+\/(?:pull|pull-requests)\/\d+/.ignoresCase()).map { String($0.output) }
+    }
+
+    private static func normalised(_ url: String) -> String {
+        var text = url.lowercased()
+        while text.hasSuffix("/") { text.removeLast() }
+        return text
     }
 }

@@ -16,7 +16,7 @@ extension PullRequestProvenance {
         }
         let lastCommitAt = await Git.lastCommitDate(of: workspace.path, pullRequestHead: pullRequest.headCommit)
         let provenance = build(
-            pullRequestNumber: pullRequest.number, workspaceName: workspace.name,
+            pullRequestURL: pullRequest.url, workspaceName: workspace.name,
             chats: chats, calls: ledger.recorded, lastCommitAt: lastCommitAt
         )
         return Reading(provenance: provenance, ledger: ledger)

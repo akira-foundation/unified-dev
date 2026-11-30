@@ -21,17 +21,13 @@ public struct PullRequestProvenance: Sendable, Equatable {
     public struct Author: Sendable, Equatable {
         public let agentKind: AgentKind
         public let model: String
-        public let sessionID: SessionID
         public let chatTitle: String
         public let workspaceName: String
         public let at: Date
 
-        public init(
-            agentKind: AgentKind, model: String, sessionID: SessionID, chatTitle: String, workspaceName: String, at: Date
-        ) {
+        public init(agentKind: AgentKind, model: String, chatTitle: String, workspaceName: String, at: Date) {
             self.agentKind = agentKind
             self.model = model
-            self.sessionID = sessionID
             self.chatTitle = chatTitle
             self.workspaceName = workspaceName
             self.at = at
@@ -93,7 +89,7 @@ public struct PullRequestProvenance: Sendable, Equatable {
     }
 
     public static func build(
-        pullRequestNumber: Int,
+        pullRequestURL: String,
         workspaceName: String,
         chats: [Chat],
         calls recorded: [TranscriptToolCall],
@@ -105,12 +101,12 @@ public struct PullRequestProvenance: Sendable, Equatable {
             guard let chat = byID[call.sessionID] else { return nil }
             let agent = chat.agent(of: call)
             return Author(
-                agentKind: agent.kind, model: agent.model, sessionID: chat.session.id,
+                agentKind: agent.kind, model: agent.model,
                 chatTitle: chat.session.title, workspaceName: workspaceName, at: call.startedAt
             )
         }
         let opening = calls
-            .filter { PullRequestCreation.opened(pullRequestNumber, by: $0) }
+            .filter { PullRequestCreation.opened(pullRequestURL, by: $0) }
             .max { $0.startedAt < $1.startedAt }
         return PullRequestProvenance(
             opener: opening.flatMap(author).map(Opener.agent) ?? .notSeenInAnyChat,
