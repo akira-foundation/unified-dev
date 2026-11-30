@@ -72,8 +72,6 @@ final class CapturedProcess: Sendable {
             standardError: errors.fileHandleForWriting.fileDescriptor
         )
         Shell.countSpawn()
-        let pid = child.pid
-        let ownsGroup = getpgid(pid) == pid && pid != getpgrp()
         try? output.fileHandleForWriting.close()
         try? errors.fileHandleForWriting.close()
         try? stdin.fileHandleForReading.close()
@@ -83,7 +81,7 @@ final class CapturedProcess: Sendable {
                 child: &child, handles: handles, deadline: deadline
             )
         } catch {
-            stop(&child, ownsGroup: ownsGroup)
+            stop(&child)
             throw error
         }
     }
@@ -164,19 +162,11 @@ final class CapturedProcess: Sendable {
         .pipe(command: executable, operation: operation, code: code)
     }
 
-    private func stop(_ child: inout SpawnedChild, ownsGroup: Bool) {
-        send(SIGTERM, to: &child, ownsGroup: ownsGroup)
+    private func stop(_ child: inout SpawnedChild) {
+        _ = killpg(child.pid, SIGTERM)
         let grace = ContinuousClock.now.advanced(by: .milliseconds(200))
         while child.stillRunning() && ContinuousClock.now < grace { Thread.sleep(forTimeInterval: 0.01) }
-        send(SIGKILL, to: &child, ownsGroup: ownsGroup)
+        _ = killpg(child.pid, SIGKILL)
         child.waitUntilExit()
-    }
-
-    private func send(_ signal: Int32, to child: inout SpawnedChild, ownsGroup: Bool) {
-        if ownsGroup {
-            _ = killpg(child.pid, signal)
-            return
-        }
-        if child.stillRunning() { _ = kill(child.pid, signal) }
     }
 }

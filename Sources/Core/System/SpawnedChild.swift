@@ -63,8 +63,11 @@ struct SpawnedChild {
     }
 
     static func exitCode(_ status: Int32) -> Int32 {
-        let signal = status & 0x7F
-        return signal == 0 ? (status >> 8) & 0xFF : signal
+        switch TerminalExit(waitStatus: status) {
+        case .exited(let code): code
+        case .killed(let signal): signal
+        case .unknown: -1
+        }
     }
 
     static func qosClass(_ quality: QualityOfService) -> qos_class_t? {

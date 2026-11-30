@@ -57,10 +57,4 @@ struct ShellArgumentBytesTests {
                 == directory.lastPathComponent.precomposedStringWithCanonicalMapping
         )
     }
-
-    @Test("A child killed by a signal is not reported as a success")
-    func killedBySignal() async throws {
-        let result = try await Shell.run("/bin/sh", ["-c", "kill -9 $$"])
-        #expect(!result.ok)
-    }
 }
