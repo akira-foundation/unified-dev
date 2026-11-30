@@ -48,8 +48,9 @@ already exists in exactly the same way.
 
 `TestCommand.recognise` decides whether a shell command is a test run. `ShellCommandLine` splits
 the command line on `&&`, `||`, `|`, `;`, `&` and newlines, keeping quotes, leaving out comments,
-heredoc bodies (`<<-` and several on one line included), here-strings (`<<<`) and the operators
-inside a `$( )` within double quotes, and unwraps `-c` or `-lc` of `bash`, `zsh`, `sh`, `dash` and
+heredoc bodies (`<<-` and several on one line included), here-strings (`<<<`), and the operators
+inside a `$( )` or backticks, quoted or not, which stay part of the word they are in, so
+`echo $(swift test)` is an `echo`, and unwraps `-c` or `-lc` of `bash`, `zsh`, `sh`, `dash` and
 `fish` when the wrapper is the whole line; `bash -c '...' &` is not unwrapped, so it is not shown
 at all. Each part steps over environment assignments, wrappers such as `env`, `nice`, `sudo` and
 `timeout` with their flags, and launchers such as `npx`, `bunx`, `uv run` and `bundle exec`.
@@ -63,8 +64,10 @@ a test (`git commit -m "test: ..."`, `grep test`), and one that runs no tests (`
 `--collect-only`, `--listTests`, `--list`, `swift test list`, `help`, `--help`, `-h`,
 `--version`, `--dry-run`, Maven's `-DskipTests` and `-Dmaven.test.skip`; `make -n` and `-q`,
 `just --show`, `go test -c` and `-n`, Gradle's `-m` and `-x test`, `tox -l` and `ctest -N`), is not
-one. Flags that take a value are stepped over with their value, so `swift test --filter help` is
-still a test and `./gradlew build -x test` is not.
+one. Those words are looked for among all the arguments, a flag's value included, so `swift test --filter
+help` is left out too: a run missed is better than a run that listed its tests read as passed.
+Flags that take a value are stepped over with their value only to find the subcommand or the make
+target, so `make -C test build` is not a test.
 
 Each command is shown once, at its latest run, with how many times it ran. Claude Code's `Bash`,
 Codex's `Shell` and the terminal tools of Grok and Antigravity, which the app records as `Bash`, are
@@ -98,7 +101,9 @@ Only the first row is ever green. `swift test | tail -20` exits with `tail`'s st
 exit there says nothing about the tests. The printed output is read for one thing only, and only to
 take a pass away: `go test -run Typo`, `cargo test typo` and `swift test --filter Typo` exit cleanly
 having run nothing, so output saying `no tests to run`, `running 0 tests`, `Test run with 0 tests`
-and the like turns a pass into **Exited cleanly, but said no tests ran**. Codex reports a command
+and the like turns a pass into **Exited cleanly, but said no tests ran**, unless the same output also
+counts tests that ran (`10 passing`, `running 12 tests`, `5 passed`), as `cargo test` does when its
+doc-tests section is empty and XCTest does beside a Swift Testing run. Codex reports a command
 as completed even when it exited non-zero, so its exit code is read as well and a non-zero one is
 an error. Grok and Antigravity report a command's status rather than its exit code; a command one of
 them reports as completed is read as a clean exit.
@@ -106,8 +111,8 @@ them reports as completed is read as a clean exit.
 ### Current or stale
 
 Each run is compared with the branch's last commit: the later of the committer time of the local
-`HEAD` and of the pull request's head commit. When the pull request's head is not present locally
-and is not the local `HEAD`, someone pushed commits this checkout has not fetched, so the last
+`HEAD` and of the pull request's head commit. When the pull request's head is not present locally,
+someone pushed commits this checkout has not fetched, so the last
 commit is unknown rather than taken from the stale local branch. A run that
 started at or after that time is **after the last commit**; one that started before it is **stale,
 before the last commit**, and its time is drawn in the warning colour whatever its result. When git
