@@ -22,10 +22,12 @@ struct PullRequestProvenanceView: View {
 
     private func poll() async {
         provenance = nil
+        var ledger = TranscriptToolLedger()
         while !Task.isCancelled {
-            guard let number = model.pullRequest?.number else { return }
-            if let read = await model.readPullRequestProvenance(number: number), read != provenance {
-                provenance = read
+            guard let pullRequest = model.pullRequest else { return }
+            if let reading = await model.readPullRequestProvenance(of: pullRequest, after: ledger) {
+                ledger = reading.ledger
+                if reading.provenance != provenance { provenance = reading.provenance }
             }
             try? await Task.sleep(for: Self.interval)
         }

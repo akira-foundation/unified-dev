@@ -1,19 +1,24 @@
 import Foundation
 
 extension PullRequestProvenance {
+    public struct Reading: Sendable, Equatable {
+        public let provenance: PullRequestProvenance
+        public let ledger: TranscriptToolLedger
+    }
+
     public static func read(
-        pullRequestNumber: Int, workspace: Workspace, store: Store
-    ) async throws -> PullRequestProvenance {
-        let sessions = try await store.sessionsIncludingArchived(workspaceID: workspace.id)
-        var chats: [Chat] = []
-        for session in sessions {
-            chats.append(Chat(session: session, segments: try await store.segments(sessionID: session.id)))
+        pullRequest: PullRequest, workspace: Workspace, store: Store, after ledger: TranscriptToolLedger
+    ) async throws -> Reading {
+        var ledger = ledger
+        ledger.ingest(try await store.toolAndHandoffMessages(workspaceID: workspace.id, afterID: ledger.lastMessageID))
+        let chats = try await store.sessionsIncludingArchived(workspaceID: workspace.id).map { session in
+            Chat(session: session, handoffs: ledger.handoffs(in: session.id))
         }
-        let rows = try await store.toolMessages(workspaceID: workspace.id)
-        let lastCommitAt = await Git.headCommitDate(of: workspace.path)
-        return build(
-            pullRequestNumber: pullRequestNumber, workspaceName: workspace.name,
-            chats: chats, toolRows: rows, lastCommitAt: lastCommitAt
+        let lastCommitAt = await Git.lastCommitDate(of: workspace.path, pullRequestHead: pullRequest.headCommit)
+        let provenance = build(
+            pullRequestNumber: pullRequest.number, workspaceName: workspace.name,
+            chats: chats, calls: ledger.recorded, lastCommitAt: lastCommitAt
         )
+        return Reading(provenance: provenance, ledger: ledger)
     }
 }

@@ -3,16 +3,18 @@ import Foundation
 public struct PullRequestProvenance: Sendable, Equatable {
     public struct Chat: Sendable, Equatable {
         public let session: Session
-        public let segments: [SessionSegment]
+        public let handoffs: [TranscriptToolLedger.Handoff]
 
-        public init(session: Session, segments: [SessionSegment]) {
+        public init(session: Session, handoffs: [TranscriptToolLedger.Handoff]) {
             self.session = session
-            self.segments = segments
+            self.handoffs = handoffs
         }
 
-        func agent(atSeq seq: Int) -> (kind: AgentKind, model: String) {
-            let segment = segments.filter { $0.enteredSeq <= seq }.max { $0.enteredSeq < $1.enteredSeq }
-            return segment.map { ($0.agentKind, $0.model) } ?? (session.agentKind, session.model)
+        func agent(of call: TranscriptToolCall) -> (kind: AgentKind, model: String) {
+            let switched = handoffs.last { $0.seq <= call.seq }
+            let kind = switched?.agent ?? handoffs.first?.from ?? session.agentKind
+            let known = switched?.model ?? (handoffs.isEmpty ? session.model : "")
+            return (kind, call.model ?? known)
         }
     }
 
@@ -50,6 +52,7 @@ public struct PullRequestProvenance: Sendable, Equatable {
     public enum Unclear: Sendable, Equatable {
         case noResult
         case inBackground
+        case cutShort
         case refused
         case exitHidden
         case failedPerhapsBeforeTheTests
@@ -93,14 +96,14 @@ public struct PullRequestProvenance: Sendable, Equatable {
         pullRequestNumber: Int,
         workspaceName: String,
         chats: [Chat],
-        toolRows: [Message],
+        calls recorded: [TranscriptToolCall],
         lastCommitAt: Date?
     ) -> PullRequestProvenance {
         let byID = Dictionary(chats.map { ($0.session.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let calls = TranscriptToolCall.read(toolRows).filter { byID[$0.sessionID] != nil }
+        let calls = recorded.filter { byID[$0.sessionID] != nil }
         let author: (TranscriptToolCall) -> Author? = { call in
             guard let chat = byID[call.sessionID] else { return nil }
-            let agent = chat.agent(atSeq: call.seq)
+            let agent = chat.agent(of: call)
             return Author(
                 agentKind: agent.kind, model: agent.model, sessionID: chat.session.id,
                 chatTitle: chat.session.title, workspaceName: workspaceName, at: call.startedAt
@@ -142,6 +145,8 @@ public struct PullRequestProvenance: Sendable, Equatable {
         if call.isInBackground { return .unclear(.inBackground) }
         guard let result = call.result else { return .unclear(.noResult) }
         if result.isRefused { return .unclear(.refused) }
+        if result.wentToBackground { return .unclear(.inBackground) }
+        if result.wasCutShort { return .unclear(.cutShort) }
         if result.isError { return test.failureMeansFailed ? .failed : .unclear(.failedPerhapsBeforeTheTests) }
         return test.successMeansPassed ? .passed : .unclear(.exitHidden)
     }

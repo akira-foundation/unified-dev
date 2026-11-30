@@ -8,7 +8,7 @@ struct PullRequestProvenanceWordingTests {
 
     @Test("only a seen pass is drawn green", arguments: [
         PullRequestProvenance.Outcome.failed,
-        .unclear(.noResult), .unclear(.inBackground), .unclear(.refused), .unclear(.exitHidden),
+        .unclear(.noResult), .unclear(.inBackground), .unclear(.cutShort), .unclear(.refused), .unclear(.exitHidden),
         .unclear(.failedPerhapsBeforeTheTests),
     ])
     func onlyPassIsPositive(_ outcome: PullRequestProvenance.Outcome) {

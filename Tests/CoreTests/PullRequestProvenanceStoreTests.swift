@@ -16,7 +16,7 @@ struct PullRequestProvenanceStoreTests {
         try await store.appendNext(sessionID: session, kind: kind, payload: Data("{}".utf8))
     }
 
-    @Test("the tool rows of every chat in the workspace are read, an archived chat's included")
+    @Test("the tool and handoff rows of every chat in the workspace are read, an archived chat's included, from an id on")
     func toolRowsOfTheWorkspace() async throws {
         let store = try makeTestStore("provenance")
         let workspace = try await seed(store, name: "mine")
@@ -31,12 +31,17 @@ struct PullRequestProvenanceStoreTests {
             try await append(store, session, .toolUse)
             try await append(store, session, .assistantText)
             try await append(store, session, .toolResult)
+            try await append(store, session, .handoff)
         }
 
-        let rows = try await store.toolMessages(workspaceID: workspace.id)
+        let rows = try await store.toolAndHandoffMessages(workspaceID: workspace.id)
         #expect(Set(rows.map(\.sessionID)) == [open.id, archived.id])
-        #expect(rows.allSatisfy { $0.kind == .toolUse || $0.kind == .toolResult })
-        #expect(rows.count == 4)
+        #expect(Set(rows.map(\.kind)) == [.toolUse, .toolResult, .handoff])
+        #expect(rows.count == 6)
+        #expect(rows.map(\.id) == rows.map(\.id).sorted())
+
+        let later = try await store.toolAndHandoffMessages(workspaceID: workspace.id, afterID: rows[2].id)
+        #expect(later.map(\.id) == rows.dropFirst(3).map(\.id))
 
         let sessions = try await store.sessionsIncludingArchived(workspaceID: workspace.id)
         #expect(Set(sessions.map(\.id)) == [open.id, archived.id])

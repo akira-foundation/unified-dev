@@ -2,8 +2,12 @@ import Foundation
 import Core
 
 extension WorkspaceModel {
-    func readPullRequestProvenance(number: Int) async -> PullRequestProvenance? {
+    func readPullRequestProvenance(
+        of pullRequest: PullRequest, after ledger: TranscriptToolLedger
+    ) async -> PullRequestProvenance.Reading? {
         guard let store else { return nil }
-        return try? await PullRequestProvenance.read(pullRequestNumber: number, workspace: workspace, store: store)
+        return try? await PullRequestProvenance.read(
+            pullRequest: pullRequest, workspace: workspace, store: store, after: ledger
+        )
     }
 }

@@ -2121,14 +2121,17 @@ public actor Store {
         ).map(Self.message(from:))
     }
 
-    public func toolMessages(workspaceID: WorkspaceID) throws -> [Message] {
+    public func toolAndHandoffMessages(workspaceID: WorkspaceID, afterID: Int64 = 0) throws -> [Message] {
         try db.query(
             """
             SELECT messages.* FROM messages JOIN sessions ON sessions.id = messages.session_id
-            WHERE sessions.workspace_id = ? AND messages.kind IN (?, ?)
-            ORDER BY messages.session_id, messages.seq
+            WHERE messages.id > ? AND sessions.workspace_id = ? AND messages.kind IN (?, ?, ?)
+            ORDER BY messages.id
             """,
-            [.text(workspaceID), .text(MessageKind.toolUse.rawValue), .text(MessageKind.toolResult.rawValue)]
+            [
+                .int(afterID), .text(workspaceID), .text(MessageKind.toolUse.rawValue),
+                .text(MessageKind.toolResult.rawValue), .text(MessageKind.handoff.rawValue),
+            ]
         ).map(Self.message(from:))
     }
 

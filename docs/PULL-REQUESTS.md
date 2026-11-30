@@ -13,20 +13,24 @@ nothing; every decision below is in `Sources/Core` and covered by `Tests/CoreTes
 ## Who opened it
 
 `PullRequestProvenance.build` looks through the tool calls of every chat in the workspace, archived
-chats included, for one that opened a pull request:
+chats included, for one that opened this pull request:
 
-- a shell call whose command runs `gh pr create` or `bkt pr create`, directly or inside
-  `bash -lc '...'`, or
+- a shell call that runs `gh pr create` or `bkt pr create`, directly or inside `bash -lc '...'`,
+  without `--help`, `--dry-run` or `--web`, and whose own exit is the command's exit (nothing after
+  it but `&&`), or
 - a tool whose name ends in `create_pull_request`, which is how a GitHub MCP server names it.
 
-The call counts only when its result was seen and was not an error or a refusal, and only when the
-result names this pull request's number (`/pull/<n>` on GitHub, `/pull-requests/<n>` on Bitbucket)
-or names no number at all. A create that answered with another pull request's link opened that
-one, not this one. When several calls qualify, the latest wins.
+The call counts only when its result was seen, was not an error, and **names this pull request's
+number**: `/pull/<n>` on GitHub, `/pull-requests/<n>` on Bitbucket, or a `"number": <n>` field. A
+result that names no number names nobody, so `gh pr create --fill || gh pr view` and a Codex MCP
+call, whose result carries no text, open nothing. When several calls qualify, the latest wins.
 
-The agent and model are those of the chat at the moment of the call, read from the chat's segments
-(see `CHAT-SEGMENTS.md`): a chat that Claude Code started and Codex continued names Codex for a
-create Codex ran. The chat's title and the workspace's name come with them.
+The agent is the one the chat was running at the moment of the call, read from the chat's
+`handoff` rows (see `CHAT-SEGMENTS.md`): the last change of agent at or before the call names it,
+and before the first change the agent that was left. The model is the one written on the tool call
+itself, which every agent's translation records; failing that, the model the chat changed to, and
+otherwise **Not recorded**. Segments are not used for this, because a segment that is entered again
+keeps only its latest entry.
 
 When no call qualifies, the tab says **By hand or outside Unified Dev** and names no agent. That is
 also what it says when the chat that opened the pull request has since been deleted, or when its
@@ -34,14 +38,17 @@ transcript was pruned: the tab reports what the transcript shows and never fills
 
 ## Which tests ran
 
-`TestCommand.recognise` decides whether a shell command is a test run. It splits the command line
-on `&&`, `||`, `|`, `;`, `&` and newlines, keeping quotes, unwraps `bash -lc` and `zsh -lc`, steps
-over environment assignments and wrappers such as `timeout`, `env`, `bunx`, `npx`, `uv run` and
-`bundle exec`, and recognises among others `./Tools/test-core.sh` (any `*test*.sh` script),
-`make test` and `make test-*`, `swift test`, `go test`, `cargo test` and `cargo nextest`,
-`bun test`, `npm test`, `npm run test*`, `pnpm` and `yarn` likewise, `php artisan test`, `pest`,
-`phpunit`, `pytest`, `python -m pytest`, `jest`, `vitest`, `rspec` and `xcodebuild test`. A command
-that merely mentions a test, `git commit -m "test: ..."` or `grep test`, is not one.
+`TestCommand.recognise` decides whether a shell command is a test run. `ShellCommandLine` splits
+the command line on `&&`, `||`, `|`, `;`, `&` and newlines, keeping quotes, leaving out comments
+and heredoc bodies, and unwraps `bash -lc` and `zsh -lc`. Each part steps over environment
+assignments, wrappers such as `env`, `nice` and `timeout` with their flags, and launchers such as
+`npx`, `bunx`, `uv run` and `bundle exec`. Recognised, among others: a script whose name begins or
+ends with `test` or `tests` (`./Tools/test-core.sh`, `./run-tests.sh`), `make test` and
+`make test-*`, `swift test`, `go test`, `cargo test` and `cargo nextest`, `bun test`, `npm test`,
+`npm run test*`, `pnpm` and `yarn` likewise, `php artisan test`, `pest`, `phpunit`, `pytest`,
+`python -m pytest`, `jest`, `vitest`, `rspec` and `xcodebuild test`. A command that merely mentions
+a test (`git commit -m "test: ..."`, `grep test`), and one that runs no tests (`--no-run`,
+`--collect-only`, `--listTests`, `swift test list`, `--help`), is not one.
 
 Each command is shown once, at its latest run, with how many times it ran. Claude Code's `Bash`,
 Codex's `Shell` and the terminal tools of Grok and Antigravity, which the app records as `Bash`, are
@@ -49,42 +56,52 @@ all read the same way.
 
 ### Passed, failed, or not seen
 
-A result is shown only when the command's own exit was seen.
+A result is shown only when the command's own exit was seen. A clean exit means the tests passed
+only when every test in the line decides the line's exit: nothing after it but `&&`, or a pipe
+under `set -o pipefail`, and no `||` before it. An error means the tests failed only when there is
+one test, nothing after it, and nothing before it that could have stopped the line first: no `&&`
+after anything but `export` or `set`, and no `set -e`.
 
 | What the transcript holds | What the tab says |
 | --- | --- |
-| A clean result for a command whose exit is the tests' exit | Passed |
-| An error result for a bare test run | Failed |
-| An error result where something else in the command could have failed first, `swift build && swift test` | The command failed, perhaps before the tests |
-| A clean result behind a pipe without `pipefail`, `\|\| true`, a later `;` or a trailing `&` | Exit hidden by a pipe or a later command |
+| A clean result whose exit is the tests' exit | Passed |
+| An error result for a test run nothing else could have failed | Failed |
+| An error where something before or after the tests could have failed instead, `cd x && swift test`, `swift test \| grep FAIL` | The command failed, perhaps before the tests |
+| A clean result behind a pipe without `pipefail`, `\|\| true`, a later `;`, a trailing `&`, or a second test | Exit hidden by a pipe or a later command |
 | No result at all | No result seen |
-| A Claude Code call with `run_in_background` | Ran in the background, result not seen |
+| A Claude Code call with `run_in_background`, or one moved to the background while it ran | Ran in the background, result not seen |
+| A run interrupted by the owner or stopped by a timeout | Interrupted or timed out, result not seen |
 | A refused tool call | Not run, the tool call was refused |
 
 Only the first row is ever green. `swift test | tail -20` exits with `tail`'s status, so a clean
 exit there says nothing about the tests, and the tab does not read the printed summary to guess.
+Grok and Antigravity report a command's status rather than its exit code; a command one of them
+reports as completed is read as a clean exit.
 
 ### Current or stale
 
-Each run is compared with the committer time of the branch's last commit, read with
-`git log -1 --format=%ct HEAD` in the worktree. A run that started at or after that time is **after
-the last commit**; one that started before it is **stale, before the last commit**, and drawn in
-the warning colour whatever its result. When git cannot answer, the run says **last commit unknown**
-rather than current.
+Each run is compared with the branch's last commit: the later of the committer time of the local
+`HEAD` and of the pull request's head commit, when that commit is present locally. A run that
+started at or after that time is **after the last commit**; one that started before it is **stale,
+before the last commit**, and its time is drawn in the warning colour whatever its result. When git
+cannot answer, the run says **last commit unknown** rather than current.
 
 ## Where it lives
 
 | Concern | File |
 | --- | --- |
-| Splitting a command line | `Sources/Core/Transcript/ShellCommandLine.swift` |
+| Splitting a command line | `Sources/Core/Transcript/ShellCommandLine.swift`, `ShellLineSplitter.swift` |
 | Is this a test, and does its exit speak for it | `Sources/Core/Transcript/TestCommand.swift` |
-| Pairing tool uses with results | `Sources/Core/Transcript/TranscriptToolCall.swift` |
+| Reading tool calls and changes of agent, a batch at a time | `Sources/Core/Transcript/TranscriptToolLedger.swift` |
 | Who opened the pull request | `Sources/Core/GitHub/PullRequestCreation.swift` |
 | The whole answer | `Sources/Core/GitHub/PullRequestProvenance.swift` |
 | Reading it from the store and git | `Sources/Core/GitHub/PullRequestProvenance+Reading.swift` |
 | The words and colours | `Sources/Core/Presentation/PullRequestProvenanceWording.swift` |
 | The tab | `Sources/UnifiedDev/Views/Inspector/PullRequestProvenanceView.swift` and `PullRequestProvenanceForm.swift` |
 
-The tab rereads every fifteen seconds while it is open. `--pull-request-provenance-probe <dir>` on a
-debug build renders the form offscreen in light and dark for three cases: an agent's pull request
-with current green tests, one with failed, hidden and stale runs, and one opened by hand.
+The tab rereads every fifteen seconds while it is open. The first read takes every tool call and
+change of agent in the workspace's chats; each later read asks the store only for rows with a
+larger id, and the ledger keeps only the calls that are a test or a pull request creation, without
+their output. `--pull-request-provenance-probe <dir>` on a debug build renders the form offscreen in
+light and dark for three cases: an agent's pull request with current green tests, one with failed,
+hidden and stale runs, and one opened by hand.

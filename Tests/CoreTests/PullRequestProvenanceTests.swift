@@ -11,18 +11,17 @@ struct PullRequestProvenanceTests {
 
     private func toolUse(
         _ seq: Int, id: String, name: String = "Bash", command: String, at date: Date, background: Bool = false,
-        session: SessionID? = nil
+        session: SessionID? = nil, model: String? = nil
     ) -> Message {
         var input: [String: JSONValue] = ["command": .string(command)]
         if background { input["run_in_background"] = .bool(true) }
-        let json: JSONValue = .object([
-            "type": .string("assistant"),
-            "message": .object([
-                "content": .array([.object([
-                    "type": .string("tool_use"), "id": .string(id), "name": .string(name), "input": .object(input),
-                ])]),
-            ]),
-        ])
+        var message: [String: JSONValue] = [
+            "content": .array([.object([
+                "type": .string("tool_use"), "id": .string(id), "name": .string(name), "input": .object(input),
+            ])]),
+        ]
+        if let model { message["model"] = .string(model) }
+        let json: JSONValue = .object(["type": .string("assistant"), "message": .object(message)])
         return Message(
             sessionID: session ?? chat, seq: seq, kind: .toolUse, payload: Data(json.compactJSON.utf8),
             createdAt: date, refID: id
@@ -53,24 +52,24 @@ struct PullRequestProvenanceTests {
         )
     }
 
-    private func segment(_ id: String, kind: AgentKind, model: String, entered: Int) -> SessionSegment {
-        SessionSegment(
-            id: SessionSegmentID(id), sessionID: chat, agentKind: kind, accountID: nil, agentSessionID: nil,
-            model: model, effort: "", cursorSeq: 0, enteredSeq: entered, isActive: false, sourceReceivedSeq: nil
+    private func handoff(_ seq: Int, to agent: AgentKind, model: String, from: AgentKind) -> Message {
+        Message(
+            sessionID: chat, seq: seq, kind: .handoff,
+            payload: HandoffMark.continued(agent: agent, model: model, from: from).payload, createdAt: at(0)
         )
     }
 
-    private func build(
-        _ rows: [Message], number: Int = 42, segments: [SessionSegment] = [], lastCommitAt: Date?? = nil
-    ) -> PullRequestProvenance {
+    private func build(_ rows: [Message], number: Int = 42, lastCommitAt: Date?? = nil) -> PullRequestProvenance {
         let session = Session(
             id: chat, workspaceID: WorkspaceID("ws"), title: "Provenance", model: "claude-opus-5-5",
             agentKind: .claudeCode
         )
+        var ledger = TranscriptToolLedger()
+        ledger.ingest(rows)
         return PullRequestProvenance.build(
             pullRequestNumber: number, workspaceName: "feature",
-            chats: [PullRequestProvenance.Chat(session: session, segments: segments)],
-            toolRows: rows, lastCommitAt: lastCommitAt ?? commit
+            chats: [PullRequestProvenance.Chat(session: session, handoffs: ledger.handoffs(in: chat))],
+            calls: ledger.recorded, lastCommitAt: lastCommitAt ?? commit
         )
     }
 
@@ -82,15 +81,12 @@ struct PullRequestProvenanceTests {
     @Test("the chat whose create named this pull request opened it, under the agent of that moment")
     func openerIsTheChatThatRanCreate() throws {
         let rows = [
+            handoff(8, to: .codex, model: "gpt-5.5", from: .claudeCode),
             toolUse(10, id: "c", command: "gh pr create --base develop --title \"feat: x\"", at: at(5)),
             toolResult(11, id: "c", text: "https://github.com/o/r/pull/42", at: at(5.1)),
+            handoff(20, to: .grok, model: "grok-5", from: .codex),
         ]
-        let segments = [
-            segment("s1", kind: .claudeCode, model: "claude-opus-5-5", entered: 0),
-            segment("s2", kind: .codex, model: "gpt-5.5", entered: 8),
-            segment("s3", kind: .grok, model: "grok-5", entered: 20),
-        ]
-        let opener = try #require(author(build(rows, segments: segments)))
+        let opener = try #require(author(build(rows)))
         #expect(opener.agentKind == .codex)
         #expect(opener.model == "gpt-5.5")
         #expect(opener.chatTitle == "Provenance")
@@ -98,7 +94,7 @@ struct PullRequestProvenanceTests {
         #expect(opener.at == at(5))
     }
 
-    @Test("without segments the chat's own agent and model are named")
+    @Test("a chat that never changed agent names its own agent and model")
     func openerFallsBackToTheChat() throws {
         let rows = [
             toolUse(1, id: "c", command: "gh pr create --fill", at: at(1)),
@@ -259,16 +255,127 @@ struct PullRequestProvenanceTests {
         #expect(PullRequestCreation.isCreation("bkt pr create --title x"))
         #expect(PullRequestCreation.isCreation("bash -lc 'gh pr create --fill'"))
         #expect(!PullRequestCreation.isCreation("gh pr view 42"))
-        let mcp = TranscriptToolCall(
-            sessionID: chat, seq: 1, name: "mcp__github__create_pull_request", command: nil, startedAt: at(1),
-            isInBackground: false, result: .init(isError: false, isRefused: false, text: "{\"number\":42}")
-        )
-        #expect(PullRequestCreation.opened(42, by: mcp))
+        #expect(PullRequestCreation.isCreation("gh --repo o/r pr create --fill"))
+        #expect(PullRequestCreation.isCreation("/opt/homebrew/bin/gh pr create"))
+        let rows = [
+            toolUse(1, id: "m", name: "mcp__github__create_pull_request", command: "", at: at(1)),
+            toolResult(2, id: "m", text: "{\"number\": 42, \"state\": \"open\"}", at: at(1)),
+        ]
+        #expect(author(build(rows)) != nil)
     }
 
     @Test("the commit time git prints is read as seconds since the epoch")
     func commitTime() {
         #expect(Git.parseCommitTime("1800000000") == commit)
         #expect(Git.parseCommitTime("") == nil)
+    }
+
+    @Test("a create whose result names no pull request is not attributed")
+    func createWithoutNumber() {
+        let rows = [
+            toolUse(1, id: "a", command: "gh pr create --fill", at: at(1)),
+            toolResult(2, id: "a", text: "Creating pull request", at: at(1)),
+        ]
+        #expect(build(rows).opener == .notSeenInAnyChat)
+    }
+
+    @Test("a call before the first change of agent belongs to the agent that was left")
+    func beforeTheFirstHandoff() throws {
+        let rows = [
+            toolUse(3, id: "c", command: "gh pr create", at: at(1)),
+            toolResult(4, id: "c", text: "https://github.com/o/r/pull/42", at: at(1)),
+            handoff(8, to: .codex, model: "gpt-5.5", from: .grok),
+        ]
+        let opener = try #require(author(build(rows)))
+        #expect(opener.agentKind == .grok)
+        #expect(opener.model == "")
+    }
+
+    @Test("a chat that went back to an agent names the agent of the latest change before the call")
+    func reEnteredAgent() throws {
+        let rows = [
+            handoff(10, to: .codex, model: "gpt-5.5", from: .claudeCode),
+            toolUse(12, id: "c", command: "gh pr create", at: at(1)),
+            toolResult(13, id: "c", text: "https://github.com/o/r/pull/42", at: at(1)),
+            handoff(20, to: .claudeCode, model: "claude-opus-5-5", from: .codex),
+            handoff(30, to: .grok, model: "grok-5", from: .claudeCode),
+        ]
+        #expect(try #require(author(build(rows))).agentKind == .codex)
+    }
+
+    @Test("the model written on the tool call itself wins over the one the chat switched to")
+    func modelFromTheCall() throws {
+        let rows = [
+            handoff(2, to: .codex, model: "gpt-5.5", from: .claudeCode),
+            toolUse(4, id: "c", command: "gh pr create", at: at(1), model: "gpt-5.5-mini"),
+            toolResult(5, id: "c", text: "https://github.com/o/r/pull/42", at: at(1)),
+        ]
+        #expect(try #require(author(build(rows))).model == "gpt-5.5-mini")
+    }
+
+    @Test("of two creates naming the pull request, the later one opened it")
+    func latestCreateWins() throws {
+        let rows = [
+            toolUse(2, id: "a", command: "gh pr create", at: at(1)),
+            toolResult(3, id: "a", text: "https://github.com/o/r/pull/42", at: at(1)),
+            handoff(10, to: .grok, model: "grok-5", from: .claudeCode),
+            toolUse(12, id: "b", command: "gh pr create", at: at(4)),
+            toolResult(13, id: "b", text: "https://github.com/o/r/pull/42", at: at(4)),
+        ]
+        let opener = try #require(author(build(rows)))
+        #expect(opener.agentKind == .grok)
+        #expect(opener.at == at(4))
+    }
+
+    @Test("a run that started in the second of the last commit counts as after it")
+    func freshnessBoundary() {
+        let rows = [toolUse(1, id: "a", command: "make test", at: commit), toolResult(2, id: "a", at: at(1))]
+        #expect(build(rows).tests.first?.freshness == .afterLastCommit)
+    }
+
+    @Test("a create that only looked or whose exit another command decides opens nothing", arguments: [
+        "gh pr create --fill || gh pr view --json url",
+        "gh pr create --fill 2>&1 | tail -3",
+        "gh pr create --help",
+        "gh pr create --web",
+    ])
+    func createThatDidNotOpen(_ command: String) {
+        let rows = [
+            toolUse(1, id: "a", command: command, at: at(1)),
+            toolResult(2, id: "a", text: "https://github.com/o/r/pull/42", at: at(1)),
+        ]
+        #expect(build(rows).opener == .notSeenInAnyChat)
+    }
+
+    @Test("a run moved to the background or cut short is never green")
+    func cutShortRuns() {
+        let rows = [
+            toolUse(1, id: "a", command: "swift test", at: at(1)),
+            toolResult(2, id: "a", text: "Command running in background with ID: b1", at: at(2)),
+            toolUse(3, id: "b", command: "make test", at: at(3)),
+            toolResult(4, id: "b", text: "Command timed out after 2m 0.0s", isError: true, at: at(4)),
+            toolUse(5, id: "c", command: "cargo test", at: at(5)),
+            toolResult(6, id: "c", text: "[Request interrupted by user for tool use]", isError: true, at: at(6)),
+        ]
+        let outcomes = Dictionary(uniqueKeysWithValues: build(rows).tests.map { ($0.command, $0.outcome) })
+        #expect(outcomes["swift test"] == .unclear(.inBackground))
+        #expect(outcomes["make test"] == .unclear(.cutShort))
+        #expect(outcomes["cargo test"] == .unclear(.cutShort))
+    }
+
+    @Test("the ledger reads in batches and pairs a result with a use read earlier")
+    func ledgerReadsInBatches() {
+        var ledger = TranscriptToolLedger()
+        var use = toolUse(1, id: "a", command: "swift test", at: at(1))
+        use.id = 10
+        var result = toolResult(2, id: "a", at: at(2))
+        result.id = 11
+        var unrelated = toolUse(3, id: "z", command: "ls", at: at(3))
+        unrelated.id = 12
+        ledger.ingest([use])
+        ledger.ingest([result, unrelated])
+        #expect(ledger.lastMessageID == 12)
+        #expect(ledger.recorded.count == 1)
+        #expect(ledger.recorded.first?.result?.isError == false)
     }
 }

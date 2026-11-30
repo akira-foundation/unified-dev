@@ -21,6 +21,7 @@ public enum PullRequestProvenanceWording {
         case .failed: "Failed"
         case .unclear(.noResult): "No result seen"
         case .unclear(.inBackground): "Ran in the background, result not seen"
+        case .unclear(.cutShort): "Interrupted or timed out, result not seen"
         case .unclear(.refused): "Not run, the tool call was refused"
         case .unclear(.exitHidden): "Exit hidden by a pipe or a later command"
         case .unclear(.failedPerhapsBeforeTheTests): "The command failed, perhaps before the tests"
