@@ -11,20 +11,21 @@ public struct TestCommand: Sendable, Equatable {
 
         let segments = line.segments
         let testIndices = segments.indices.filter { isTest(ShellCommandLine.program(segments[$0].words)) }
-        guard let first = testIndices.first, let last = testIndices.last else { return nil }
+        guard let first = testIndices.first else { return nil }
 
-        let after = segments[last...].compactMap(\.following)
-        let pipedThrough: (ShellCommandLine.Operator?) -> Bool = { $0 == .pipe && line.setsPipefail }
-        let precedingAreSetup = segments[..<first].allSatisfy { segment in
-            segment.following == .sequence || (segment.following == .and && isSetup(segment.words))
+        let preceding = segments[..<first]
+        let successMeansPassed = testIndices.allSatisfy(line.exitSpeaks(forSegmentAt:))
+            && !preceding.contains { $0.following == .or }
+        let errexit = line.errexit(before: first)
+        let nothingBeforeCanStopIt = preceding.allSatisfy { segment in
+            isHarmless(segment.words) || (segment.following != .and && !errexit)
         }
-        let successMeansPassed = after.allSatisfy { $0 == .and || pipedThrough($0) }
 
         return TestCommand(
             command: command,
             successMeansPassed: successMeansPassed,
-            failureMeansFailed: successMeansPassed && after.allSatisfy(pipedThrough) && precedingAreSetup
-                && testIndices.count == 1
+            failureMeansFailed: successMeansPassed && testIndices.count == 1 && segments[first].following == nil
+                && nothingBeforeCanStopIt
         )
     }
 
@@ -32,11 +33,11 @@ public struct TestCommand: Sendable, Equatable {
         TestCommand(command: outer, successMeansPassed: successMeansPassed, failureMeansFailed: failureMeansFailed)
     }
 
-    private static let setup: Set<String> = ["cd", "export", "source", ".", "set", "pushd", "unset"]
+    private static let harmless: Set<String> = ["export", "set", "unset"]
 
-    private static func isSetup(_ words: [String]) -> Bool {
+    private static func isHarmless(_ words: [String]) -> Bool {
         guard let first = words.first else { return true }
-        return setup.contains(first) || words.allSatisfy(ShellCommandLine.isAssignment)
+        return harmless.contains(first) || words.allSatisfy(OrchestratorShellJudge.isAssignment)
     }
 
     private static let bareRunners: Set<String> = [
@@ -46,15 +47,15 @@ public struct TestCommand: Sendable, Equatable {
         "swift", "go", "cargo", "bun", "deno", "dotnet", "mix", "flutter", "dart", "gradle", "./gradlew", "mvn",
         "./mvnw", "npm", "yarn", "pnpm", "composer", "playwright", "xcodebuild", "zig", "stack", "cabal", "lein",
     ]
-    private static let testVerbs: Set<String> = ["test", "t", "nextest", "check"]
 
     static func isTest(_ words: [String]) -> Bool {
         guard let head = words.first else { return false }
         let name = (head as NSString).lastPathComponent
         let arguments = Array(words.dropFirst())
 
+        guard !arguments.contains(where: noRunArguments.contains) else { return false }
         if bareRunners.contains(name) { return true }
-        if name.hasSuffix(".sh"), name.lowercased().contains("test") { return true }
+        if name.hasSuffix(".sh") { return isTestScript(name) }
         if name.hasPrefix("python"), arguments.first == "-m",
            ["pytest", "unittest"].contains(arguments.dropFirst().first ?? "") { return true }
         if name == "php", arguments.first == "artisan", arguments.dropFirst().first == "test" { return true }
@@ -67,8 +68,34 @@ public struct TestCommand: Sendable, Equatable {
         return false
     }
 
+    private static let noRunArguments: Set<String> = [
+        "--no-run", "--collect-only", "--co", "--listTests", "--list-tests", "--list", "-list", "list",
+        "--dry-run", "--help", "-h", "help", "--version",
+    ]
+
+    private static func isTestScript(_ name: String) -> Bool {
+        let words = name.dropLast(3).lowercased().split { "-_.".contains($0) }
+        let marks: Set<Substring> = ["test", "tests"]
+        return words.first.map(marks.contains) == true || words.last.map(marks.contains) == true
+    }
+
+    private static let runnerFlagsWithValues: Set<String> = [
+        "--filter", "-F", "--prefix", "-C", "--dir", "--cwd", "-w", "--workspace", "--package-path",
+        "-scheme", "-project", "-workspace", "-destination", "-configuration", "-p", "--manifest-path",
+    ]
+
+    private static func positional(_ arguments: [String]) -> [String] {
+        var rest = ArraySlice(arguments)
+        var found: [String] = []
+        while let word = rest.first {
+            rest = rest.dropFirst(runnerFlagsWithValues.contains(word) ? 2 : 1)
+            if !word.hasPrefix("-") { found.append(word) }
+        }
+        return found
+    }
+
     private static func isTestSubcommand(name: String, _ arguments: [String]) -> Bool {
-        let positional = arguments.filter { !$0.hasPrefix("-") }
+        let positional = positional(arguments)
         guard let verb = positional.first else { return false }
         switch name {
         case "npm", "yarn", "pnpm", "bun", "composer":

@@ -30,6 +30,15 @@ struct TestCommandTests {
         "/bin/zsh -lc \"cargo test\"",
         "timeout 600 swift test",
         "xcodebuild -scheme App test",
+        "./run-tests.sh",
+        "env -u CI swift test",
+        "nice -n 10 go test ./...",
+        "timeout -k 5 60 cargo test",
+        "npx -p jest jest",
+        "uv run --with pytest pytest",
+        "pnpm --filter web test",
+        "npm --prefix app test",
+        "echo hi # don't\nswift test",
     ])
     func recognises(_ command: String) {
         #expect(TestCommand.recognise(command) != nil)
@@ -45,6 +54,12 @@ struct TestCommandTests {
         "gh pr view --json title",
         "echo make test",
         "ls tests",
+        "./deploy-latest.sh",
+        "./setup-test-db.sh",
+        "cargo test --no-run",
+        "swift test list",
+        "pytest --collect-only",
+        "jest --listTests",
     ])
     func ignores(_ command: String) {
         #expect(TestCommand.recognise(command) == nil)
@@ -62,13 +77,6 @@ struct TestCommandTests {
         let test = try #require(TestCommand.recognise("./Tools/test-core.sh Store 2>&1 | tail -40"))
         #expect(!test.successMeansPassed)
         #expect(!test.failureMeansFailed)
-    }
-
-    @Test("pipefail keeps the tests' exit through a pipe")
-    func pipefailKeepsExit() throws {
-        let test = try #require(TestCommand.recognise("set -o pipefail; swift test 2>&1 | tail -40"))
-        #expect(test.successMeansPassed)
-        #expect(test.failureMeansFailed)
     }
 
     @Test("a later command chained with && keeps a success but not a failure")
@@ -101,5 +109,65 @@ struct TestCommandTests {
         let test = try #require(TestCommand.recognise("bash -lc 'swift test | tail'"))
         #expect(test.command == "bash -lc 'swift test | tail'")
         #expect(!test.successMeansPassed)
+    }
+
+    @Test("set +o pipefail and a mere mention leave a pipe's exit hidden", arguments: [
+        "set -o pipefail; set +o pipefail; swift test | tail",
+        "echo pipefail; swift test | tail",
+    ])
+    func pipefailOff(_ command: String) throws {
+        #expect(try #require(TestCommand.recognise(command)).successMeansPassed == false)
+    }
+
+    @Test("with pipefail a pipe keeps a pass, but a failure may be the reader's")
+    func pipefailFailureIsNotTheTests() throws {
+        let test = try #require(TestCommand.recognise("set -o pipefail; swift test 2>&1 | grep FAIL"))
+        #expect(test.successMeansPassed)
+        #expect(!test.failureMeansFailed)
+    }
+
+    @Test("every test in the line must have its own exit seen", arguments: [
+        "swift test --filter A; swift test --filter B",
+        "swift test || swift test",
+        "make test-db || pytest",
+    ])
+    func everyTestCounts(_ command: String) throws {
+        #expect(try #require(TestCommand.recognise(command)).successMeansPassed == false)
+    }
+
+    @Test("anything that can fail before the tests leaves a failure unattributed", arguments: [
+        "cd missing && swift test",
+        "source .venv/bin/activate && pytest",
+        "set -euo pipefail\nnpm ci\nnpm test",
+    ])
+    func setupCanFail(_ command: String) throws {
+        let test = try #require(TestCommand.recognise(command))
+        #expect(!test.failureMeansFailed)
+    }
+
+    @Test("an export or a plain sequence before the tests leaves their failure theirs", arguments: [
+        "export CI=1 && swift test",
+        "echo start; swift test",
+    ])
+    func harmlessBefore(_ command: String) throws {
+        #expect(try #require(TestCommand.recognise(command)).failureMeansFailed)
+    }
+
+    @Test("a newline is a sequence, so a later line hides the exit")
+    func newlineSequence() throws {
+        #expect(try #require(TestCommand.recognise("swift test\necho done")).successMeansPassed == false)
+    }
+
+    @Test("&> redirects rather than backgrounds")
+    func redirectAll() throws {
+        #expect(try #require(TestCommand.recognise("swift test &> log")).successMeansPassed)
+    }
+
+    @Test("a heredoc body and a comment are not commands", arguments: [
+        "cat > notes.txt <<'EOF'\nswift test\nEOF\necho saved",
+        "echo hi # don't run swift test",
+    ])
+    func heredocAndComment(_ command: String) {
+        #expect(TestCommand.recognise(command) == nil)
     }
 }

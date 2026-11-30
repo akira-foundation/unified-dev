@@ -23,11 +23,26 @@ struct ShellCommandLineTests {
     func innerScript() {
         #expect(ShellCommandLine("bash -lc 'swift test | tail'").innerScript == "swift test | tail")
         #expect(ShellCommandLine("bash script.sh").innerScript == nil)
+        #expect(ShellCommandLine("bash -c 'x' name").innerScript == nil)
     }
 
     @Test("assignments, wrappers and launchers are stepped over to the program")
     func program() {
         #expect(ShellCommandLine.program(["CI=1", "timeout", "60", "npx", "--yes", "jest"]) == ["jest"])
+        #expect(ShellCommandLine.program(["env", "-u", "X", "nice", "-n", "5", "make", "test"]) == ["make", "test"])
         #expect(ShellCommandLine.program(["swift", "test", "--filter", "X"]) == ["swift", "test", "--filter", "X"])
+    }
+
+    @Test("errexit is read from set -e and set -o errexit, and turned off by +e")
+    func errexit() {
+        #expect(ShellCommandLine("set -euo pipefail; a; b").errexit(before: 2))
+        #expect(ShellCommandLine("set -o errexit; a").errexit(before: 1))
+        #expect(!ShellCommandLine("set -e; set +e; a").errexit(before: 2))
+        #expect(!ShellCommandLine("a; b").errexit(before: 1))
+    }
+
+    @Test("a backslash before a newline joins the lines")
+    func backslashNewline() {
+        #expect(ShellCommandLine("swift \\\ntest").segments.map(\.words) == [["swift", "test"]])
     }
 }

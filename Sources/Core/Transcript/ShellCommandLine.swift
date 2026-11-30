@@ -15,11 +15,44 @@ public struct ShellCommandLine: Sendable, Equatable {
     }
 
     public let segments: [Segment]
-    public let setsPipefail: Bool
 
     public init(_ text: String) {
-        segments = Self.split(text)
-        setsPipefail = text.contains("pipefail")
+        var splitter = ShellLineSplitter(Array(text))
+        segments = splitter.run()
+    }
+
+    public func pipefail(before index: Int) -> Bool {
+        setting(before: index) { Self.optionSetting("pipefail", $0) }
+    }
+
+    public func errexit(before index: Int) -> Bool {
+        setting(before: index) { Self.optionSetting("errexit", $0) ?? Self.errexitFlag($0) }
+    }
+
+    public func exitSpeaks(forSegmentAt index: Int) -> Bool {
+        let pipefail = pipefail(before: index)
+        return segments[index...].compactMap(\.following).allSatisfy { $0 == .and || ($0 == .pipe && pipefail) }
+    }
+
+    private func setting(before index: Int, _ read: ([String]) -> Bool?) -> Bool {
+        segments[..<min(index, segments.count)].reversed().compactMap { read($0.words) }.first ?? false
+    }
+
+    private static func optionSetting(_ option: String, _ words: [String]) -> Bool? {
+        guard words.first == "set" else { return nil }
+        return zip(words.dropFirst(), words.dropFirst(2)).reversed()
+            .first { flag, value in value == option && flag.contains("o") && !flag.hasPrefix("--") }
+            .map { flag, _ in flag.hasPrefix("-") }
+    }
+
+    private static func errexitFlag(_ words: [String]) -> Bool? {
+        guard words.first == "set" else { return nil }
+        return words.dropFirst().reversed()
+            .first { flag in
+                flag.count > 1 && !flag.hasPrefix("--") && (flag.hasPrefix("-") || flag.hasPrefix("+"))
+                    && flag.contains("e")
+            }
+            .map { $0.hasPrefix("-") }
     }
 
     private static let shells: Set<String> = ["sh", "bash", "zsh", "/bin/sh", "/bin/bash", "/bin/zsh"]
@@ -32,109 +65,39 @@ public struct ShellCommandLine: Sendable, Equatable {
         return words.last
     }
 
-    static func isAssignment(_ word: String) -> Bool {
-        guard let equals = word.firstIndex(of: "="), equals != word.startIndex else { return false }
-        return word[..<equals].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
-    }
-
-    private static let wrappers: Set<String> = ["time", "env", "nice", "command", "exec", "caffeinate", "xcrun", "nohup"]
+    private static let wrappers: Set<String> = [
+        "time", "env", "nice", "command", "exec", "caffeinate", "xcrun", "nohup", "timeout", "gtimeout",
+    ]
+    private static let durationWrappers: Set<String> = ["timeout", "gtimeout"]
+    private static let wrapperFlagsWithValues: Set<String> = ["-u", "-n", "-k", "-s", "-S", "-C", "--unset", "--signal"]
     private static let launchers: [[String]] = [
         ["bunx"], ["npx"], ["pnpx"], ["pnpm", "exec"], ["uv", "run"], ["poetry", "run"],
         ["pipenv", "run"], ["bundle", "exec"], ["hatch", "run"], ["pdm", "run"],
     ]
+    private static let launcherFlagsWithValues: Set<String> = ["-p", "--package", "--with", "--python"]
 
     static func program(_ words: [String]) -> [String] {
         var rest = ArraySlice(words)
-        while let next = droppingPrefix(rest, afterAWrapper: rest.startIndex != words.startIndex) { rest = next }
+        while let next = droppingPrefix(rest) { rest = next }
         return Array(rest)
     }
 
-    private static func droppingPrefix(_ rest: ArraySlice<String>, afterAWrapper: Bool) -> ArraySlice<String>? {
+    private static func droppingPrefix(_ rest: ArraySlice<String>) -> ArraySlice<String>? {
         guard let head = rest.first else { return nil }
-        if isAssignment(head) || wrappers.contains(head) || (afterAWrapper && head.hasPrefix("-")) {
-            return rest.dropFirst()
+        if OrchestratorShellJudge.isAssignment(head) { return rest.dropFirst() }
+        if wrappers.contains(head) {
+            let afterFlags = droppingFlags(rest.dropFirst(), valued: wrapperFlagsWithValues)
+            return durationWrappers.contains(head) ? afterFlags.dropFirst() : afterFlags
         }
-        if head == "timeout" || head == "gtimeout" { return rest.dropFirst(2) }
-        return launchers.first { rest.starts(with: $0) }.map { rest.dropFirst($0.count) }
+        return launchers.first { rest.starts(with: $0) }
+            .map { droppingFlags(rest.dropFirst($0.count), valued: launcherFlagsWithValues) }
     }
 
-    private static func split(_ text: String) -> [Segment] {
-        var segments: [Segment] = []
-        var words: [String] = []
-        var word = ""
-        var hasWord = false
-        var quote: Character?
-        let characters = Array(text)
-        var index = 0
-
-        func endWord() {
-            if hasWord { words.append(word) }
-            word = ""
-            hasWord = false
+    static func droppingFlags(_ words: ArraySlice<String>, valued: Set<String>) -> ArraySlice<String> {
+        var rest = words
+        while let flag = rest.first, flag.hasPrefix("-") {
+            rest = rest.dropFirst(valued.contains(flag) ? 2 : 1)
         }
-        func endSegment(_ following: Operator?) {
-            endWord()
-            if !words.isEmpty || following != nil {
-                segments.append(Segment(words: words, following: following))
-            }
-            words = []
-        }
-
-        while index < characters.count {
-            let character = characters[index]
-            let next = index + 1 < characters.count ? characters[index + 1] : nil
-            if let open = quote {
-                switch character {
-                case open:
-                    quote = nil
-                case "\\" where open == "\"" && next != nil:
-                    word.append(next ?? character)
-                    index += 1
-                default:
-                    word.append(character)
-                }
-                index += 1
-                continue
-            }
-            switch character {
-            case "'", "\"":
-                quote = character
-                hasWord = true
-            case "\\":
-                if let next, next != "\n" { word.append(next); hasWord = true }
-                index += 1
-            case " ", "\t":
-                endWord()
-            case "\n", ";":
-                endSegment(.sequence)
-            case "&" where next == "&":
-                endSegment(.and)
-                index += 1
-            case "|" where next == "|":
-                endSegment(.or)
-                index += 1
-            case "|":
-                endSegment(.pipe)
-                if next == "&" { index += 1 }
-            case "&" where next == ">" || word.hasSuffix(">") || (word.isEmpty && words.last?.hasSuffix(">") == true):
-                word.append(character)
-                hasWord = true
-            case "&":
-                endSegment(.background)
-            default:
-                word.append(character)
-                hasWord = true
-            }
-            index += 1
-        }
-        endSegment(nil)
-        return trimmed(segments)
-    }
-
-    private static func trimmed(_ segments: [Segment]) -> [Segment] {
-        var kept = segments.filter { !$0.words.isEmpty }
-        guard let last = kept.last, last.following == .sequence else { return kept }
-        kept[kept.count - 1] = Segment(words: last.words, following: nil)
-        return kept
+        return rest
     }
 }
