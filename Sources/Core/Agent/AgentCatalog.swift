@@ -202,13 +202,7 @@ public actor AgentCatalog {
                 apiKeyIsSet: !(key ?? "").isEmpty
             )
         case .antigravity:
-            let result = try? await Shell.run(
-                executablePath,
-                AntigravityModelList.arguments,
-                cwd: AgentScratchDirectory.current(),
-                env: ACPDialect.antigravity.quietEnvironment,
-                timeout: AntigravityModelList.timeout
-            )
+            let result = try? await AntigravityModelList.run(executablePath)
             details = antigravityDetails(reading: result.map(AntigravityModelList.read), version: version)
         case .cursor, .openCode:
             details = []

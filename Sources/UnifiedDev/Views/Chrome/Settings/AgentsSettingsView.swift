@@ -30,6 +30,7 @@ struct AgentsSettingsView: View {
     var body: some View {
         Form {
             ProviderIdleSettingsSection()
+            AgentLaunchPrioritySettingsSection()
             Section {
                 Picker("Agent", selection: $selection) {
                     ForEach(AgentKind.allCases) { kind in

@@ -28,6 +28,21 @@ public struct AgentLaunch: Sendable, Hashable {
         self.cwd = cwd
         self.environment = environment
     }
+
+    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = { launch in
+        AgentLaunch.start(launch, priority: .chosen)
+    }
+
+    public static func start(_ launch: AgentLaunch, priority: AgentLaunchPriority) -> StreamingProcess {
+        StreamingProcess(
+            executable: launch.executable,
+            arguments: launch.arguments,
+            cwd: launch.cwd,
+            environment: launch.environment,
+            mergeStderr: false,
+            qualityOfService: priority.qualityOfService
+        )
+    }
 }
 
 public actor AgentRunner {
@@ -113,15 +128,7 @@ public actor AgentRunner {
         self.grants = SessionGrants(store: store, workspaceID: session.workspaceID)
     }
 
-    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = { launch in
-        StreamingProcess(
-            executable: launch.executable,
-            arguments: launch.arguments,
-            cwd: launch.cwd,
-            environment: launch.environment,
-            mergeStderr: false
-        )
-    }
+    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = AgentLaunch.spawn
 
     public static let executable = "claude"
 

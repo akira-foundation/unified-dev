@@ -41,7 +41,8 @@ public struct AntigravityQuotaSource: AgentQuotaSource {
 
     public static let shell: Run = { executable, arguments, cwd in
         try? await Shell.run(
-            executable, arguments, cwd: cwd, env: ACPDialect.antigravity.quietEnvironment, timeout: timeout
+            executable, arguments, cwd: cwd, env: ACPDialect.antigravity.quietEnvironment, timeout: timeout,
+            qualityOfService: AgentLaunchPriority.chosen.qualityOfService
         )
     }
 

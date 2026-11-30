@@ -10,11 +10,13 @@ final class CapturedProcess: Sendable {
     private let input: Data?
     private let timeout: Duration?
     private let outputLimit: Int
+    private let qualityOfService: QualityOfService
 
     init(
         executable: String, arguments: [String], cwd: String?, environment: [String: String],
-        input: Data?, timeout: Duration?, outputLimit: Int
+        input: Data?, timeout: Duration?, outputLimit: Int, qualityOfService: QualityOfService = .default
     ) {
+        self.qualityOfService = qualityOfService
         self.executable = executable
         self.arguments = arguments
         self.cwd = cwd
@@ -45,6 +47,7 @@ final class CapturedProcess: Sendable {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.environment = environment
+        process.qualityOfService = qualityOfService
         if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         let output = Pipe()
         let errors = Pipe()

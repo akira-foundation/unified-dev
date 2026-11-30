@@ -12,6 +12,7 @@ public extension AgentKind {
         account: AgentAccountHome? = nil,
         orchestrates: Bool = false,
         chrome: Bool = false,
+        priority: AgentLaunchPriority = .chosen,
         base: URL? = nil
     ) throws -> String? {
         guard let script = interactiveCommand(
@@ -19,7 +20,8 @@ public extension AgentKind {
             model: model, effort: effort, permissionMode: permissionMode, resuming: resuming,
             account: account,
             orchestrates: orchestrates,
-            chrome: chrome
+            chrome: chrome,
+            priority: priority
         ) else { return nil }
         let folder = try Self.interactiveLaunchDirectory(sessionID: sessionID, base: base)
         let file = folder.appendingPathComponent(resuming == nil ? "start.sh" : Self.resumeFileName)

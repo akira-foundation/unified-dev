@@ -5,6 +5,19 @@ public enum AntigravityModelList {
 
     public static let timeout = Duration.seconds(20)
 
+    public static func run(
+        _ executable: String, priority: AgentLaunchPriority = .chosen
+    ) async throws -> ShellResult {
+        try await Shell.run(
+            executable,
+            arguments,
+            cwd: AgentScratchDirectory.current(),
+            env: ACPDialect.antigravity.quietEnvironment,
+            timeout: timeout,
+            qualityOfService: priority.qualityOfService
+        )
+    }
+
     public enum Reading: Sendable, Hashable {
         case models([AgentModel])
         case signedOut
@@ -56,13 +69,7 @@ public actor AntigravityModelCatalog {
             await LoginShellPath.ready()
             let stored = try await store?.setting(AgentCatalog.executablePathSettingKey(.antigravity))
             let executable = AgentCatalog.executable(for: .antigravity, override: stored)
-            let result = try await Shell.run(
-                executable,
-                AntigravityModelList.arguments,
-                cwd: AgentScratchDirectory.current(),
-                env: ACPDialect.antigravity.quietEnvironment,
-                timeout: AntigravityModelList.timeout
-            )
+            let result = try await AntigravityModelList.run(executable)
             switch AntigravityModelList.read(result) {
             case .models(let models): return models
             case .signedOut: throw AntigravityModelListError(message: "Antigravity is not signed in")

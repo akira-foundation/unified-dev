@@ -79,15 +79,7 @@ public actor CodexClient {
         self.makeProcess = makeProcess
     }
 
-    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = { launch in
-        StreamingProcess(
-            executable: launch.executable,
-            arguments: launch.arguments,
-            cwd: launch.cwd,
-            environment: launch.environment,
-            mergeStderr: false
-        )
-    }
+    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = AgentLaunch.spawn
 
     public nonisolated var events: AsyncStream<CodexEvent> { sink.stream() }
 

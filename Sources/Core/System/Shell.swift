@@ -124,11 +124,13 @@ public enum Shell {
         env: [String: String] = [:],
         stdin: String? = nil,
         timeout: Duration? = nil,
-        outputLimit: Int = 64 * 1_024 * 1_024
+        outputLimit: Int = 64 * 1_024 * 1_024,
+        qualityOfService: QualityOfService = .default
     ) async throws -> ShellResult {
         let result = try await runBytes(
             executable, arguments, cwd: cwd, env: env,
-            stdin: stdin.map { Data($0.utf8) }, timeout: timeout, outputLimit: outputLimit
+            stdin: stdin.map { Data($0.utf8) }, timeout: timeout, outputLimit: outputLimit,
+            qualityOfService: qualityOfService
         )
         return ShellResult(
             status: result.status,
@@ -144,11 +146,12 @@ public enum Shell {
         env: [String: String] = [:],
         stdin: Data? = nil,
         timeout: Duration? = nil,
-        outputLimit: Int = 64 * 1_024 * 1_024
+        outputLimit: Int = 64 * 1_024 * 1_024,
+        qualityOfService: QualityOfService = .default
     ) async throws -> ShellBytes {
         try await capture(
             executable, arguments, cwd: cwd, environment: environment(extra: env),
-            stdin: stdin, timeout: timeout, outputLimit: outputLimit
+            stdin: stdin, timeout: timeout, outputLimit: outputLimit, qualityOfService: qualityOfService
         )
     }
 
@@ -179,7 +182,8 @@ public enum Shell {
         environment: [String: String],
         stdin: Data?,
         timeout: Duration?,
-        outputLimit: Int
+        outputLimit: Int,
+        qualityOfService: QualityOfService = .default
     ) async throws -> ShellBytes {
         try Task.checkCancellation()
         guard let path = which(executable) else {
@@ -188,7 +192,7 @@ public enum Shell {
         spawnTally?.add()
         return try await CapturedProcess(
             executable: path, arguments: arguments, cwd: cwd, environment: environment,
-            input: stdin, timeout: timeout, outputLimit: outputLimit
+            input: stdin, timeout: timeout, outputLimit: outputLimit, qualityOfService: qualityOfService
         ).run()
     }
 

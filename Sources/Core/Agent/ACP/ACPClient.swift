@@ -89,15 +89,7 @@ public actor ACPClient {
 
     public static let taskSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
-    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = { launch in
-        StreamingProcess(
-            executable: launch.executable,
-            arguments: launch.arguments,
-            cwd: launch.cwd,
-            environment: launch.environment,
-            mergeStderr: false
-        )
-    }
+    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = AgentLaunch.spawn
 
     public nonisolated var events: AsyncStream<ACPEvent> { sink.stream() }
 
