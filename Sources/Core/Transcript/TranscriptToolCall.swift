@@ -28,15 +28,19 @@ public struct TranscriptToolCall: Sendable, Equatable {
             isRefused: result.refusal != nil,
             wentToBackground: text.hasPrefix("Command running in background"),
             wasCutShort: cutShortMarks.contains { text.contains($0) },
-            ranNoTests: noTestsMarks.contains { text.lowercased().contains($0) },
+            ranNoTests: saysNoTestsRan(text),
             firstPullRequestLink: PullRequestCreation.firstLink(in: text)
         )
     }
 
     private static let cutShortMarks = ["Request interrupted by user", "Command timed out", "timed out after"]
-    private static let noTestsMarks = [
-        "no tests to run", "running 0 tests", "no matching test cases were run", "executed 0 tests",
-        "no tests found", "no tests ran", "collected 0 items", "no test files found", "test run with 0 tests",
-        "0 passing",
-    ]
+
+    static func saysNoTestsRan(_ text: String) -> Bool {
+        let none = text.contains(/(?i)no tests to run|no matching test cases were run|no tests found|no tests ran/)
+            || text.contains(/(?i)no test files found|(?:running|executed) 0 tests|collected 0 items/)
+            || text.contains(/(?i)test run with 0 tests|(?:^|[^\d])0 passing/)
+        let some = text.contains(/(?i)(?:running|executed|with) [1-9]\d* tests?|collected [1-9]\d* items?/)
+            || text.contains(/(?i)(?:^|[^\d])[1-9]\d* (?:passing|passed)/)
+        return none && !some
+    }
 }

@@ -44,6 +44,12 @@ struct ShellLineSplitter {
         case "#" where !hasWord:
             skipComment()
             return
+        case "$" where next == "(":
+            keepSubstitution { $0.skipSubstitution() }
+            return
+        case "`":
+            keepSubstitution { $0.skipBackticks() }
+            return
         case "<" where next == "<" && peek(2) == "<":
             word.append(contentsOf: "<<<")
             hasWord = true
@@ -108,15 +114,28 @@ struct ShellLineSplitter {
                 return
             }
             if open == "\"", character == "$", peek(1) == "(" {
-                let start = index
-                skipSubstitution()
-                characters[start..<min(index, characters.count)].forEach { append($0) }
+                keepSubstitution { $0.skipSubstitution() }
                 continue
             }
             let escapes = character == "\\" && open == "\"" && index + 1 < characters.count
             append(escapes ? characters[index + 1] : character)
             index += escapes ? 2 : 1
         }
+    }
+
+    private mutating func keepSubstitution(_ skip: (inout Self) -> Void) {
+        let start = index
+        skip(&self)
+        characters[start..<min(index, characters.count)].forEach { append($0) }
+        hasWord = true
+    }
+
+    private mutating func skipBackticks() {
+        index += 1
+        while index < characters.count, characters[index] != "`" {
+            index += characters[index] == "\\" ? 2 : 1
+        }
+        index += 1
     }
 
     private mutating func skipComment() {

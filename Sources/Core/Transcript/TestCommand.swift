@@ -92,18 +92,7 @@ public struct TestCommand: Sendable, Equatable {
         let excludesTests = zip(arguments, arguments.dropFirst())
             .contains { ["-x", "--exclude-task"].contains($0) && $1 == "test" }
         let byRunner = noRunArgumentsByRunner[name] ?? []
-        return excludesTests || significant(arguments).contains { runsNoTests($0) || byRunner.contains($0) }
-    }
-
-    private static func significant(_ arguments: [String]) -> [String] {
-        var rest = ArraySlice(arguments)
-        var found: [String] = []
-        while let word = rest.first {
-            let takesValue = runnerFlagsWithValues.contains(word)
-            if !takesValue { found.append(word) }
-            rest = rest.dropFirst(takesValue ? 2 : 1)
-        }
-        return found
+        return excludesTests || arguments.contains { runsNoTests($0) || byRunner.contains($0) }
     }
 
     private static func runsNoTests(_ argument: String) -> Bool {
@@ -123,7 +112,13 @@ public struct TestCommand: Sendable, Equatable {
     ]
 
     private static func positional(_ arguments: [String]) -> [String] {
-        significant(arguments).filter { !$0.hasPrefix("-") }
+        var rest = ArraySlice(arguments)
+        var found: [String] = []
+        while let word = rest.first {
+            rest = rest.dropFirst(runnerFlagsWithValues.contains(word) ? 2 : 1)
+            if !word.hasPrefix("-") { found.append(word) }
+        }
+        return found
     }
 
     private static func isTestSubcommand(name: String, _ arguments: [String]) -> Bool {

@@ -157,4 +157,29 @@ struct PullRequestProvenanceEdgeTests {
         let rows = [use, use, fixture.toolResult(2, id: "a", at: fixture.at(2))]
         #expect(fixture.build(rows).tests.first?.runCount == 1)
     }
+
+    @Test("output that counted tests is a pass, even beside a section that ran none", arguments: [
+        "10 passing (2s)",
+        "running 12 tests\ntest result: ok\n   Doc-tests core\nrunning 0 tests\ntest result: ok",
+        "Executed 0 tests, with 0 failures\nTest run with 140 tests in 9 suites passed",
+        "===== 5 passed in 0.1s =====",
+    ])
+    func countedTests(_ text: String) {
+        #expect(!TranscriptToolCall.saysNoTestsRan(text))
+    }
+
+    @Test("changes of agent and results are kept rows too, and a result does not move the read position")
+    func keptRows() {
+        var ledger = TranscriptToolLedger()
+        var mark = fixture.handoff(2, to: .codex, model: "gpt-5.5", from: .claudeCode)
+        mark.id = 7
+        var result = fixture.toolResult(4, id: "a", at: fixture.at(1))
+        result.id = 9
+        var use = fixture.toolUse(3, id: "a", command: "swift test", at: fixture.at(1))
+        use.id = 8
+        ledger.ingest([mark, use])
+        ledger.ingest([result])
+        #expect(ledger.keptMessageIDs == [7, 8, 9])
+        #expect(ledger.lastMessageID == 8)
+    }
 }

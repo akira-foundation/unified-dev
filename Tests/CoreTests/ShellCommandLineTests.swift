@@ -61,6 +61,7 @@ struct ShellCommandLineTests {
         let line = ShellCommandLine("gh pr create --body \"$(cat <<'EOF'\ndon't (see)\nEOF\n)\" && echo ok")
         #expect(line.segments.count == 2)
         #expect(line.segments.first?.following == .and)
+        #expect(line.segments.first?.words.last?.hasPrefix("$(cat <<'EOF'") == true)
     }
 
     @Test("2> &1 duplicates a descriptor rather than backgrounding")
