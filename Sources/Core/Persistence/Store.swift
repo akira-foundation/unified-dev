@@ -2121,18 +2121,38 @@ public actor Store {
         ).map(Self.message(from:))
     }
 
-    public func toolAndHandoffMessages(workspaceID: WorkspaceID, afterID: Int64 = 0) throws -> [Message] {
+    public func toolUseAndHandoffMessages(workspaceID: WorkspaceID, afterID: Int64 = 0) throws -> [Message] {
         try db.query(
             """
             SELECT messages.* FROM messages JOIN sessions ON sessions.id = messages.session_id
-            WHERE messages.id > ? AND sessions.workspace_id = ? AND messages.kind IN (?, ?, ?)
+            WHERE messages.id > ? AND sessions.workspace_id = ? AND messages.kind IN (?, ?)
             ORDER BY messages.id
             """,
             [
                 .int(afterID), .text(workspaceID), .text(MessageKind.toolUse.rawValue),
-                .text(MessageKind.toolResult.rawValue), .text(MessageKind.handoff.rawValue),
+                .text(MessageKind.handoff.rawValue),
             ]
         ).map(Self.message(from:))
+    }
+
+    public func toolResults(sessionID: SessionID, toolUseIDs: [String]) throws -> [Message] {
+        guard !toolUseIDs.isEmpty else { return [] }
+        let placeholders = toolUseIDs.map { _ in "?" }.joined(separator: ", ")
+        return try db.query(
+            """
+            SELECT * FROM messages WHERE session_id = ? AND ref_id IN (\(placeholders)) AND kind = ?
+            ORDER BY id
+            """,
+            [.text(sessionID)] + toolUseIDs.map { SQLValue.text($0) } + [.text(MessageKind.toolResult.rawValue)]
+        ).map(Self.message(from:))
+    }
+
+    public func existingMessageIDs(_ ids: Set<Int64>) throws -> Set<Int64> {
+        guard !ids.isEmpty else { return [] }
+        let placeholders = ids.map { _ in "?" }.joined(separator: ", ")
+        return Set(try db.query(
+            "SELECT id FROM messages WHERE id IN (\(placeholders))", ids.map { SQLValue.int($0) }
+        ).compactMap { $0.int("id") })
     }
 
     public func sessionsIncludingArchived(workspaceID: WorkspaceID) throws -> [Session] {

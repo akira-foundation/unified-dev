@@ -6,6 +6,7 @@ public struct TranscriptToolCall: Sendable, Equatable {
         public let isRefused: Bool
         public let wentToBackground: Bool
         public let wasCutShort: Bool
+        public let ranNoTests: Bool
         public let firstPullRequestLink: String?
     }
 
@@ -27,9 +28,15 @@ public struct TranscriptToolCall: Sendable, Equatable {
             isRefused: result.refusal != nil,
             wentToBackground: text.hasPrefix("Command running in background"),
             wasCutShort: cutShortMarks.contains { text.contains($0) },
+            ranNoTests: noTestsMarks.contains { text.lowercased().contains($0) },
             firstPullRequestLink: PullRequestCreation.firstLink(in: text)
         )
     }
 
     private static let cutShortMarks = ["Request interrupted by user", "Command timed out", "timed out after"]
+    private static let noTestsMarks = [
+        "no tests to run", "running 0 tests", "no matching test cases were run", "executed 0 tests",
+        "no tests found", "no tests ran", "collected 0 items", "no test files found", "test run with 0 tests",
+        "0 passing",
+    ]
 }

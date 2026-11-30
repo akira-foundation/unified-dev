@@ -64,8 +64,8 @@ struct PullRequestProvenanceEdgeTests {
         #expect(PullRequestCreation.isCreation(command))
     }
 
-    @Test("a run moved to the background in other words is still in the background")
-    func otherBackgroundText() {
+    @Test("a call asked to run in the background is never read, whatever its result says")
+    func askedForTheBackground() {
         let rows = [
             fixture.toolUse(1, id: "a", command: "swift test", at: fixture.at(1), background: true),
             fixture.toolResult(2, id: "a", text: "Started b7 in the background", at: fixture.at(2)),
@@ -105,6 +105,10 @@ struct PullRequestProvenanceEdgeTests {
         }
         let newer = try await Git.headSHA(of: root)
         _ = try await Shell.run("git", ["checkout", "-q", "HEAD~1"], cwd: root)
+        let older = try await Git.headSHA(of: root)
+        _ = try await Shell.run("git", ["checkout", "-q", newer], cwd: root)
+        #expect(await Git.lastCommitDate(of: root, pullRequestHead: older) == Date(timeIntervalSince1970: 1_800_000_600))
+        _ = try await Shell.run("git", ["checkout", "-q", older], cwd: root)
 
         let later = await Git.lastCommitDate(of: root, pullRequestHead: newer)
         #expect(later == Date(timeIntervalSince1970: 1_800_000_600))
@@ -112,5 +116,45 @@ struct PullRequestProvenanceEdgeTests {
         #expect(local == Date(timeIntervalSince1970: 1_800_000_000))
         let unfetched = await Git.lastCommitDate(of: root, pullRequestHead: String(repeating: "a", count: 40))
         #expect(unfetched == nil)
+    }
+
+    @Test("a Bitbucket link names its pull request")
+    func bitbucketLink() {
+        #expect(PullRequestCreation.firstLink(in: "Created https://bitbucket.org/o/r/pull-requests/9 ok")
+            == "https://bitbucket.org/o/r/pull-requests/9")
+    }
+
+    @Test("a create that only previews names nobody", arguments: ["gh pr create -w", "gh pr create --dry-run"])
+    func previews(_ command: String) {
+        #expect(!PullRequestCreation.isCreation(command))
+    }
+
+    @Test("either way of saying a command timed out is cut short", arguments: [
+        "Command timed out", "Error: the command timed out after 120s",
+    ])
+    func timeouts(_ text: String) {
+        let rows = [
+            fixture.toolUse(1, id: "a", command: "swift test", at: fixture.at(1)),
+            fixture.toolResult(2, id: "a", text: text, isError: true, at: fixture.at(2)),
+        ]
+        #expect(fixture.build(rows).tests.first?.outcome == .unclear(.cutShort))
+    }
+
+    @Test("a clean exit that said no tests ran is not a pass", arguments: [
+        "testing: warning: no tests to run\nPASS", "running 0 tests", "Test run with 0 tests passed",
+    ])
+    func noTestsRan(_ text: String) {
+        let rows = [
+            fixture.toolUse(1, id: "a", command: "go test -run Typo ./...", at: fixture.at(1)),
+            fixture.toolResult(2, id: "a", text: text, at: fixture.at(2)),
+        ]
+        #expect(fixture.build(rows).tests.first?.outcome == .unclear(.noTestsRan))
+    }
+
+    @Test("a tool use read twice is still one run")
+    func replayedUse() {
+        let use = fixture.toolUse(1, id: "a", command: "swift test", at: fixture.at(1))
+        let rows = [use, use, fixture.toolResult(2, id: "a", at: fixture.at(2))]
+        #expect(fixture.build(rows).tests.first?.runCount == 1)
     }
 }

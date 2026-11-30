@@ -9,12 +9,19 @@ struct PullRequestProvenanceWordingTests {
     @Test("only a seen pass is drawn green", arguments: [
         PullRequestProvenance.Outcome.failed,
         .unclear(.noResult), .unclear(.inBackground), .unclear(.cutShort), .unclear(.refused), .unclear(.exitHidden),
-        .unclear(.failedPerhapsBeforeTheTests),
+        .unclear(.noTestsRan), .unclear(.failedPerhapsBeforeTheTests),
     ])
     func onlyPassIsPositive(_ outcome: PullRequestProvenance.Outcome) {
         #expect(Wording.tone(outcome) != .positive)
         #expect(Wording.outcome(outcome) != Wording.outcome(.passed))
         #expect(Wording.symbol(outcome) != Wording.symbol(.passed))
+    }
+
+    @Test("a failure is red, a failure that may not be the tests' is a caution, the rest neutral")
+    func tones() {
+        #expect(Wording.tone(.failed) == .negative)
+        #expect(Wording.tone(.unclear(.failedPerhapsBeforeTheTests)) == .caution)
+        #expect(Wording.tone(.unclear(.noTestsRan)) == .neutral)
     }
 
     @Test("a pass reads as passed, in green")
