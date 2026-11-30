@@ -32,31 +32,39 @@ open nothing. When several calls qualify, the latest wins.
 The agent is the one the chat was running at the moment of the call, read from the chat's
 `handoff` rows (see `CHAT-SEGMENTS.md`): the last change of agent at or before the call names it,
 and before the first change the agent that was left. The model is the one written on the tool call
-itself, which every agent's translation records; failing that, the model the chat changed to, and
-otherwise **Not recorded**. Segments are not used for this, because a segment that is entered again
+itself, which every agent's translation records; failing that, the model the chat changed to; in a
+chat that never changed agent, the chat's model as it is now, which may have been changed since the
+call; and otherwise **Not recorded**. Segments are not used for this, because a segment that is entered again
 keeps only its latest entry.
 
 When no call qualifies, the tab says **By hand or outside Unified Dev** and names no agent. That is
 also what it says when the chat that opened the pull request has since been deleted, or when its
-transcript was pruned: the tab reports what the transcript shows and never fills a gap.
+transcript was pruned: the tab reports what the transcript shows and never fills a gap. A create
+whose line failed after it, `gh pr create --fill && gh pr merge --auto` with the merge refused, is
+not attributed either, because a create that failed prints the link of the pull request that
+already exists in exactly the same way.
 
 ## Which tests ran
 
 `TestCommand.recognise` decides whether a shell command is a test run. `ShellCommandLine` splits
 the command line on `&&`, `||`, `|`, `;`, `&` and newlines, keeping quotes, leaving out comments,
-heredoc bodies, here-strings (`<<<`) and the inside of a `$( )` within double quotes, and unwraps
-`bash -lc` and `zsh -lc` when the wrapper is the whole line; `bash -c '...' &` is not unwrapped and
-is never read as a pass. Each part steps over environment
-assignments, wrappers such as `env`, `nice` and `timeout` with their flags, and launchers such as
-`npx`, `bunx`, `uv run` and `bundle exec`. Recognised, among others: a script whose name begins or
+heredoc bodies (`<<-` and several on one line included), here-strings (`<<<`) and the operators
+inside a `$( )` within double quotes, and unwraps `-c` or `-lc` of `bash`, `zsh`, `sh`, `dash` and
+`fish` when the wrapper is the whole line; `bash -c '...' &` is not unwrapped, so it is not shown
+at all. Each part steps over environment assignments, wrappers such as `env`, `nice`, `sudo` and
+`timeout` with their flags, and launchers such as `npx`, `bunx`, `uv run` and `bundle exec`.
+`command -v pytest` only looks a program up, and is not stepped over. Recognised, among others: a script whose name begins or
 ends with `test` or `tests` (`./Tools/test-core.sh`, `./run-tests.sh`), `make test` and
-`make test-*`, `swift test`, `go test`, `cargo test` and `cargo nextest`, `bun test`, `npm test`,
+`make test-*` (and `gmake` and `just` likewise, with `make -C dir` stepped over), `swift test`, `go test`, `cargo test` and `cargo nextest`, `bun test`, `npm test`,
 `npm run test*`, `pnpm` and `yarn` likewise, `php artisan test`, `pest`, `phpunit`, `pytest`,
-`python -m pytest`, `jest`, `vitest`, `rspec` and `xcodebuild test`. A command that merely mentions
+`python -m pytest`, `jest`, `vitest`, `rspec`, `xcodebuild test`, and `gradle`, `./gradlew`, `mvn`
+and `./mvnw` with `test` or `check`. A command that merely mentions
 a test (`git commit -m "test: ..."`, `grep test`), and one that runs no tests (`--no-run`,
-`--collect-only`, `--listTests`, `swift test list`, `--help`, `-h`, Maven's `-DskipTests` and
-`-Dmaven.test.skip`), is not one. Flags that take a value are stepped over with their value, so
-`./gradlew build -x test` builds and is not a test.
+`--collect-only`, `--listTests`, `--list`, `swift test list`, `help`, `--help`, `-h`,
+`--version`, `--dry-run`, Maven's `-DskipTests` and `-Dmaven.test.skip`; `make -n` and `-q`,
+`just --show`, `go test -c` and `-n`, Gradle's `-m` and `-x test`, `tox -l` and `ctest -N`), is not
+one. Flags that take a value are stepped over with their value, so `swift test --filter help` is
+still a test and `./gradlew build -x test` is not.
 
 Each command is shown once, at its latest run, with how many times it ran. Claude Code's `Bash`,
 Codex's `Shell` and the terminal tools of Grok and Antigravity, which the app records as `Bash`, are
@@ -71,7 +79,8 @@ A `set -o pipefail` or `set -e` counts only when it certainly ran, that is when 
 follows a `;` or a newline, so `false && set -o pipefail; swift test | tail` keeps the pipe's exit
 hidden. An error means the tests failed only when there is one test, nothing after it, and nothing
 before it that could have stopped the line first: no `&&` after anything but `export`, `set`,
-`unset` or a plain assignment, and no `set -e`.
+`unset` or a plain assignment that runs no command (`$( )` or backticks), no `set -e`, and no
+command piped into the tests under `pipefail`.
 
 | What the transcript holds | What the tab says |
 | --- | --- |
@@ -83,11 +92,16 @@ before it that could have stopped the line first: no `&&` after anything but `ex
 | A Claude Code call with `run_in_background`, or one moved to the background while it ran | Ran in the background, result not seen |
 | A run interrupted by the owner or stopped by a timeout | Interrupted or timed out, result not seen |
 | A refused tool call | Not run, the tool call was refused |
+| A clean result whose output says no tests ran, a filter that matched nothing | Exited cleanly, but said no tests ran |
 
 Only the first row is ever green. `swift test | tail -20` exits with `tail`'s status, so a clean
-exit there says nothing about the tests, and the tab does not read the printed summary to guess.
-Grok and Antigravity report a command's status rather than its exit code; a command one of them
-reports as completed is read as a clean exit.
+exit there says nothing about the tests. The printed output is read for one thing only, and only to
+take a pass away: `go test -run Typo`, `cargo test typo` and `swift test --filter Typo` exit cleanly
+having run nothing, so output saying `no tests to run`, `running 0 tests`, `Test run with 0 tests`
+and the like turns a pass into **Exited cleanly, but said no tests ran**. Codex reports a command
+as completed even when it exited non-zero, so its exit code is read as well and a non-zero one is
+an error. Grok and Antigravity report a command's status rather than its exit code; a command one of
+them reports as completed is read as a clean exit.
 
 ### Current or stale
 
@@ -97,7 +111,10 @@ and is not the local `HEAD`, someone pushed commits this checkout has not fetche
 commit is unknown rather than taken from the stale local branch. A run that
 started at or after that time is **after the last commit**; one that started before it is **stale,
 before the last commit**, and its time is drawn in the warning colour whatever its result. When git
-cannot answer, the run says **last commit unknown** rather than current.
+cannot answer, the run says **last commit unknown** rather than current. This compares times, not
+trees: tests run just before the commit that holds exactly the tested code read as stale, and a
+rebase or an amended message makes every run stale. That is the cautious side, since a run before
+the last commit may have tested code that changed.
 
 ## Where it lives
 
@@ -113,8 +130,11 @@ cannot answer, the run says **last commit unknown** rather than current.
 | The tab | `Sources/UnifiedDev/Views/Inspector/PullRequestProvenanceView.swift` and `PullRequestProvenanceForm.swift` |
 
 The tab rereads every fifteen seconds while it is open. The first read takes every tool call and
-change of agent in the workspace's chats; each later read asks the store only for rows with a
-larger id, and the ledger keeps only the calls that are a test or a pull request creation, without
-their output. `--pull-request-provenance-probe <dir>` on a debug build renders the form offscreen in
+change of agent in the workspace's chats, but no tool results: the result of a call is read by its
+reference only once the call is known to be a test or a pull request creation, so the output of
+every other command is never loaded. Each later read asks the store only for calls and changes of
+agent with a larger id, and the ledger keeps only what it needs, without output. Before reading, it
+checks that every row it kept still exists; a rewind deletes rows and reuses their places in the
+chat, so a missing row starts the reading over. `--pull-request-provenance-probe <dir>` on a debug build renders the form offscreen in
 light and dark for three cases: an agent's pull request with current green tests, one with failed,
 hidden and stale runs, and one opened by hand.
