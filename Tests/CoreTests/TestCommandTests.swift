@@ -39,6 +39,12 @@ struct TestCommandTests {
         "pnpm --filter web test",
         "npm --prefix app test",
         "echo hi # don't\nswift test",
+        "./gradlew build test",
+        "./mvnw clean test",
+        "gradle check",
+        "swift test --filter help",
+        "sudo swift test",
+        "make -C app test",
     ])
     func recognises(_ command: String) {
         #expect(TestCommand.recognise(command) != nil)
@@ -66,6 +72,16 @@ struct TestCommandTests {
         "mvn test -DskipTests",
         "mvn test -Dmaven.test.skip=true",
         "cat <<< 'swift test'",
+        "command -v pytest",
+        "make -n test",
+        "just --dry-run test",
+        "./gradlew check -x test",
+        "./gradlew test -m",
+        "go test -c ./...",
+        "go test -n ./...",
+        "tox -l",
+        "ctest -N",
+        "make -C test build",
     ])
     func ignores(_ command: String) {
         #expect(TestCommand.recognise(command) == nil)
@@ -189,8 +205,27 @@ struct TestCommandTests {
         #expect(hereString.successMeansPassed)
     }
 
-    @Test("a wrapped script sent to the background is never read as a pass")
+    @Test("a wrapped script sent to the background is not unwrapped, so it is not a test run")
     func backgroundedWrapper() {
-        #expect(TestCommand.recognise("bash -c 'swift test' &")?.successMeansPassed != true)
+        #expect(TestCommand.recognise("bash -c 'swift test' &") == nil)
+    }
+
+    @Test("a reader piped into the tests under pipefail, or an assignment that runs a command, can fail first",
+          arguments: [
+              "set -o pipefail; cat cases.txt | swift test",
+              "ROOT=\"$(git rev-parse --show-toplevel)\" && swift test",
+              "ROOT=`pwd` && swift test",
+          ])
+    func setupThatCanFail(_ command: String) throws {
+        let test = try #require(TestCommand.recognise(command))
+        #expect(!test.failureMeansFailed)
+    }
+
+    @Test("a plain assignment, or a reader piped in without pipefail, leaves a failure the tests'", arguments: [
+        "ROOT=. && swift test",
+        "cat cases.txt | swift test",
+    ])
+    func setupThatCannotFail(_ command: String) throws {
+        #expect(try #require(TestCommand.recognise(command)).failureMeansFailed)
     }
 }

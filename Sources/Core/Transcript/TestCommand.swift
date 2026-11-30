@@ -16,8 +16,10 @@ public struct TestCommand: Sendable, Equatable {
         let preceding = segments[..<first]
         let successMeansPassed = testIndices.allSatisfy(line.exitDecides(forSegmentAt:))
         let errexit = line.errexit(before: first)
+        let pipefail = line.pipefail(before: first)
         let nothingBeforeCanStopIt = preceding.allSatisfy { segment in
-            isHarmless(segment.words) || (segment.following != .and && !errexit)
+            isHarmless(segment.words)
+                || (segment.following != .and && !(segment.following == .pipe && pipefail) && !errexit)
         }
 
         return TestCommand(
@@ -36,15 +38,16 @@ public struct TestCommand: Sendable, Equatable {
 
     private static func isHarmless(_ words: [String]) -> Bool {
         guard let first = words.first else { return true }
-        return harmless.contains(first) || words.allSatisfy(OrchestratorShellJudge.isAssignment)
+        if harmless.contains(first) { return true }
+        return words.allSatisfy { OrchestratorShellJudge.isAssignment($0) && !$0.contains("$(") && !$0.contains("`") }
     }
 
     private static let bareRunners: Set<String> = [
         "pytest", "py.test", "pest", "phpunit", "rspec", "jest", "vitest", "tox", "nox", "ctest", "mocha", "ava",
     ]
     private static let subcommandRunners: Set<String> = [
-        "swift", "go", "cargo", "bun", "deno", "dotnet", "mix", "flutter", "dart", "gradle", "./gradlew", "mvn",
-        "./mvnw", "npm", "yarn", "pnpm", "composer", "playwright", "xcodebuild", "zig", "stack", "cabal", "lein",
+        "swift", "go", "cargo", "bun", "deno", "dotnet", "mix", "flutter", "dart", "gradle", "gradlew", "mvn",
+        "mvnw", "npm", "yarn", "pnpm", "composer", "playwright", "xcodebuild", "zig", "stack", "cabal", "lein",
     ]
 
     static func isTest(_ words: [String]) -> Bool {
@@ -52,14 +55,14 @@ public struct TestCommand: Sendable, Equatable {
         let name = (head as NSString).lastPathComponent
         let arguments = Array(words.dropFirst())
 
-        guard !arguments.contains(where: runsNoTests) else { return false }
+        guard !runsNoTests(name: name, arguments) else { return false }
         if bareRunners.contains(name) { return true }
         if name.hasSuffix(".sh") { return isTestScript(name) }
         if name.hasPrefix("python"), arguments.first == "-m",
            ["pytest", "unittest"].contains(arguments.dropFirst().first ?? "") { return true }
         if name == "php", arguments.first == "artisan", arguments.dropFirst().first == "test" { return true }
-        if name == "make" || name == "gmake" || name == "just" {
-            return arguments.contains { !$0.hasPrefix("-") && ($0 == "test" || $0.hasPrefix("test-") || $0.hasSuffix("-test")) }
+        if makers.contains(name) {
+            return positional(arguments).contains { $0 == "test" || $0.hasPrefix("test-") || $0.hasSuffix("-test") }
         }
         if subcommandRunners.contains(head) || subcommandRunners.contains(name) {
             return isTestSubcommand(name: name, arguments)
@@ -67,10 +70,41 @@ public struct TestCommand: Sendable, Equatable {
         return false
     }
 
+    private static let makers: Set<String> = ["make", "gmake", "just"]
+
     private static let noRunArguments: Set<String> = [
         "--no-run", "--collect-only", "--co", "--listTests", "--list-tests", "--list", "-list", "list",
         "--dry-run", "--help", "-h", "help", "--version",
     ]
+
+    private static let noRunArgumentsByRunner: [String: Set<String>] = [
+        "make": ["-n", "--just-print", "--recon", "-q", "--question"],
+        "gmake": ["-n", "--just-print", "--recon", "-q", "--question"],
+        "just": ["-n", "--show", "--summary"],
+        "go": ["-c", "-n"],
+        "gradle": ["-m"],
+        "gradlew": ["-m"],
+        "tox": ["-l", "-a", "--listenvs"],
+        "ctest": ["-N", "--show-only"],
+    ]
+
+    private static func runsNoTests(name: String, _ arguments: [String]) -> Bool {
+        let excludesTests = zip(arguments, arguments.dropFirst())
+            .contains { ["-x", "--exclude-task"].contains($0) && $1 == "test" }
+        let byRunner = noRunArgumentsByRunner[name] ?? []
+        return excludesTests || significant(arguments).contains { runsNoTests($0) || byRunner.contains($0) }
+    }
+
+    private static func significant(_ arguments: [String]) -> [String] {
+        var rest = ArraySlice(arguments)
+        var found: [String] = []
+        while let word = rest.first {
+            let takesValue = runnerFlagsWithValues.contains(word)
+            if !takesValue { found.append(word) }
+            rest = rest.dropFirst(takesValue ? 2 : 1)
+        }
+        return found
+    }
 
     private static func runsNoTests(_ argument: String) -> Bool {
         noRunArguments.contains(argument) || argument.hasPrefix("-DskipTests") || argument.contains("maven.test.skip")
@@ -85,17 +119,11 @@ public struct TestCommand: Sendable, Equatable {
     private static let runnerFlagsWithValues: Set<String> = [
         "--filter", "-F", "--prefix", "-C", "--dir", "--cwd", "-w", "--workspace", "--package-path",
         "-scheme", "-project", "-workspace", "-destination", "-configuration", "-p", "--manifest-path",
-        "-x", "--exclude-task",
+        "-x", "--exclude-task", "-f", "--file", "--directory", "-run", "-bench", "-skip", "-I",
     ]
 
     private static func positional(_ arguments: [String]) -> [String] {
-        var rest = ArraySlice(arguments)
-        var found: [String] = []
-        while let word = rest.first {
-            rest = rest.dropFirst(runnerFlagsWithValues.contains(word) ? 2 : 1)
-            if !word.hasPrefix("-") { found.append(word) }
-        }
-        return found
+        significant(arguments).filter { !$0.hasPrefix("-") }
     }
 
     private static func isTestSubcommand(name: String, _ arguments: [String]) -> Bool {
@@ -110,7 +138,7 @@ public struct TestCommand: Sendable, Equatable {
             return verb == "test" || verb == "nextest"
         case "xcodebuild":
             return positional.contains("test") || positional.contains("test-without-building")
-        case "gradle", "./gradlew", "mvn", "./mvnw":
+        case "gradle", "gradlew", "mvn", "mvnw":
             return positional.contains("test") || positional.contains("check")
         default:
             return verb == "test"

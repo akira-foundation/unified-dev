@@ -108,7 +108,9 @@ struct ShellLineSplitter {
                 return
             }
             if open == "\"", character == "$", peek(1) == "(" {
+                let start = index
                 skipSubstitution()
+                characters[start..<min(index, characters.count)].forEach { append($0) }
                 continue
             }
             let escapes = character == "\\" && open == "\"" && index + 1 < characters.count

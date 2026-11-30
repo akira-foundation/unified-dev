@@ -74,7 +74,7 @@ public struct ShellCommandLine: Sendable, Equatable {
     }
 
     private static let wrappers: Set<String> = [
-        "time", "env", "nice", "command", "exec", "caffeinate", "xcrun", "nohup", "timeout", "gtimeout",
+        "time", "env", "nice", "command", "exec", "caffeinate", "xcrun", "nohup", "timeout", "gtimeout", "sudo",
     ]
     private static let durationWrappers: Set<String> = ["timeout", "gtimeout"]
     private static let wrapperFlagsWithValues: Set<String> = ["-u", "-n", "-k", "-s", "-S", "-C", "--unset", "--signal"]
@@ -93,6 +93,7 @@ public struct ShellCommandLine: Sendable, Equatable {
     private static func droppingPrefix(_ rest: ArraySlice<String>) -> ArraySlice<String>? {
         guard let head = rest.first else { return nil }
         if OrchestratorShellJudge.isAssignment(head) { return rest.dropFirst() }
+        if head == "command", let flag = rest.dropFirst().first, flag == "-v" || flag == "-V" { return nil }
         if wrappers.contains(head) {
             let afterFlags = droppingFlags(rest.dropFirst(), valued: wrapperFlagsWithValues)
             return durationWrappers.contains(head) ? afterFlags.dropFirst() : afterFlags

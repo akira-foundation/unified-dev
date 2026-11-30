@@ -45,4 +45,26 @@ struct ShellCommandLineTests {
     func backslashNewline() {
         #expect(ShellCommandLine("swift \\\ntest").segments.map(\.words) == [["swift", "test"]])
     }
+
+    @Test("heredoc bodies are skipped, tab-stripped ones and two on a line included")
+    func heredocBodies() {
+        #expect(ShellCommandLine("cat <<-EOF\n\tswift test\n\tEOF\necho x").segments.map(\.words) == [
+            ["cat"], ["echo", "x"],
+        ])
+        #expect(ShellCommandLine("cat <<A <<B\nswift test\nA\nmake test\nB\necho x").segments.map(\.words) == [
+            ["cat"], ["echo", "x"],
+        ])
+    }
+
+    @Test("a substitution inside double quotes hides its heredoc, even one with a lone quote or bracket")
+    func substitutionHeredoc() {
+        let line = ShellCommandLine("gh pr create --body \"$(cat <<'EOF'\ndon't (see)\nEOF\n)\" && echo ok")
+        #expect(line.segments.count == 2)
+        #expect(line.segments.first?.following == .and)
+    }
+
+    @Test("2> &1 duplicates a descriptor rather than backgrounding")
+    func spacedDuplicate() {
+        #expect(ShellCommandLine("swift test 2> &1").segments.map(\.following) == [nil])
+    }
 }
