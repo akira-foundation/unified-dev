@@ -145,7 +145,9 @@ public struct PullRequestProvenance: Sendable, Equatable {
         if result.wentToBackground { return .unclear(.inBackground) }
         if result.wasCutShort { return .unclear(.cutShort) }
         if result.isError { return test.failureMeansFailed ? .failed : .unclear(.failedPerhapsBeforeTheTests) }
-        if result.ranNoTests { return .unclear(.noTestsRan) }
+        if result.mentionsNoTests, result.countsTests == false || test.testCount > 1 {
+            return .unclear(.noTestsRan)
+        }
         return test.successMeansPassed ? .passed : .unclear(.exitHidden)
     }
 

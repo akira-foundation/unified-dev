@@ -165,7 +165,31 @@ struct PullRequestProvenanceEdgeTests {
         "===== 5 passed in 0.1s =====",
     ])
     func countedTests(_ text: String) {
-        #expect(!TranscriptToolCall.saysNoTestsRan(text))
+        let rows = [
+            fixture.toolUse(1, id: "a", command: "swift test", at: fixture.at(1)),
+            fixture.toolResult(2, id: "a", text: text, at: fixture.at(2)),
+        ]
+        #expect(fixture.build(rows).tests.first?.outcome == .passed)
+    }
+
+    @Test("output that ran nothing in the words of PHPUnit or Jest is not a pass", arguments: [
+        "No tests executed!", "Tests:       42 skipped, 42 total",
+    ])
+    func otherRunnersRanNothing(_ text: String) {
+        let rows = [
+            fixture.toolUse(1, id: "a", command: "vendor/bin/phpunit --filter Typo", at: fixture.at(1)),
+            fixture.toolResult(2, id: "a", text: text, at: fixture.at(2)),
+        ]
+        #expect(fixture.build(rows).tests.first?.outcome == .unclear(.noTestsRan))
+    }
+
+    @Test("with two tests in one line, one that ran nothing is not hidden by the other's count")
+    func twoTestsOneEmpty() {
+        let rows = [
+            fixture.toolUse(1, id: "a", command: "swift test --filter Typo && npm test", at: fixture.at(1)),
+            fixture.toolResult(2, id: "a", text: "No matching test cases were run\n10 passing", at: fixture.at(2)),
+        ]
+        #expect(fixture.build(rows).tests.first?.outcome == .unclear(.noTestsRan))
     }
 
     @Test("changes of agent and results are kept rows too, and a result does not move the read position")

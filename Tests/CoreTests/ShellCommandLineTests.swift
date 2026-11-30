@@ -68,4 +68,12 @@ struct ShellCommandLineTests {
     func spacedDuplicate() {
         #expect(ShellCommandLine("swift test 2> &1").segments.map(\.following) == [nil])
     }
+
+    @Test("arithmetic and a backtick in a heredoc body hide no operator")
+    func arithmeticAndBodies() {
+        #expect(ShellCommandLine("echo $((1+2)) && swift test").segments.map(\.following) == [.and, nil])
+        #expect(ShellCommandLine("cat <<EOF\na ` b\nEOF\nswift test | tail").segments.map(\.following) == [
+            .sequence, .pipe, nil,
+        ])
+    }
 }

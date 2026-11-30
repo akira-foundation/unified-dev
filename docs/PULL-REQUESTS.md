@@ -103,7 +103,11 @@ take a pass away: `go test -run Typo`, `cargo test typo` and `swift test --filte
 having run nothing, so output saying `no tests to run`, `running 0 tests`, `Test run with 0 tests`
 and the like turns a pass into **Exited cleanly, but said no tests ran**, unless the same output also
 counts tests that ran (`10 passing`, `running 12 tests`, `5 passed`), as `cargo test` does when its
-doc-tests section is empty and XCTest does beside a Swift Testing run. Codex reports a command
+doc-tests section is empty and XCTest does beside a Swift Testing run. PHPUnit's `No tests
+executed!` and Jest's `Tests: 42 skipped, 42 total` count as no tests ran. In a line with more than
+one test, any such phrase is enough, since the count may belong to the other test. Go prints no
+counts, so `go test ./... -run TestFoo` where some packages have no `TestFoo` reads as no tests ran
+even when others passed: the cautious side. Codex reports a command
 as completed even when it exited non-zero, so its exit code is read as well and a non-zero one is
 an error. Grok and Antigravity report a command's status rather than its exit code; a command one of
 them reports as completed is read as a clean exit.

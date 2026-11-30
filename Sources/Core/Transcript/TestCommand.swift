@@ -4,6 +4,7 @@ public struct TestCommand: Sendable, Equatable {
     public let command: String
     public let successMeansPassed: Bool
     public let failureMeansFailed: Bool
+    public let testCount: Int
 
     public static func recognise(_ command: String) -> TestCommand? {
         let line = ShellCommandLine(command)
@@ -26,12 +27,16 @@ public struct TestCommand: Sendable, Equatable {
             command: command,
             successMeansPassed: successMeansPassed,
             failureMeansFailed: successMeansPassed && testIndices.count == 1 && segments[first].following == nil
-                && nothingBeforeCanStopIt
+                && nothingBeforeCanStopIt,
+            testCount: testIndices.count
         )
     }
 
     private func named(_ outer: String) -> TestCommand {
-        TestCommand(command: outer, successMeansPassed: successMeansPassed, failureMeansFailed: failureMeansFailed)
+        TestCommand(
+            command: outer, successMeansPassed: successMeansPassed, failureMeansFailed: failureMeansFailed,
+            testCount: testCount
+        )
     }
 
     private static let harmless: Set<String> = ["export", "set", "unset"]
