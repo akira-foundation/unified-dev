@@ -25,7 +25,7 @@ struct InspectorTabStripGallery: View {
             )
             row(
                 "A pull request whose checks are failing",
-                "The same strip. What the pane says is the pane's business.",
+                "Failing checks add no tab: Checks and Pull request stay, as with passing ones.",
                 pullRequest: Self.pullRequest(checks: .failing, summary: "1 required check failed")
             )
         }
