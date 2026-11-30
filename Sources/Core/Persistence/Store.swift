@@ -2121,6 +2121,24 @@ public actor Store {
         ).map(Self.message(from:))
     }
 
+    public func toolMessages(workspaceID: WorkspaceID) throws -> [Message] {
+        try db.query(
+            """
+            SELECT messages.* FROM messages JOIN sessions ON sessions.id = messages.session_id
+            WHERE sessions.workspace_id = ? AND messages.kind IN (?, ?)
+            ORDER BY messages.session_id, messages.seq
+            """,
+            [.text(workspaceID), .text(MessageKind.toolUse.rawValue), .text(MessageKind.toolResult.rawValue)]
+        ).map(Self.message(from:))
+    }
+
+    public func sessionsIncludingArchived(workspaceID: WorkspaceID) throws -> [Session] {
+        try db.query(
+            "SELECT * FROM sessions WHERE workspace_id = ? ORDER BY sort_order, created_at",
+            [.text(workspaceID)]
+        ).map(Self.session(from:))
+    }
+
     public func messageCount(sessionID: SessionID) throws -> Int {
         Int(try db.query(
             "SELECT COUNT(*) AS c FROM messages WHERE session_id = ?",
