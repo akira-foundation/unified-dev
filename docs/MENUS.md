@@ -267,7 +267,7 @@ A toolbar button with a key names that key in its tooltip, read from `MenuBarCat
 | Action | Where it lives | In the menu bar | Key |
 | --- | --- | --- | --- |
 | Hide or show the inspector | the trailing button of the inspector's toolbar section, which moves to the end of the centre's section while the inspector is hidden | yes, View | `⌥⌘0` |
-| All files / Changes / Side / Tasks / Pull request / Checks tabs | segmented picker | **no** | none |
+| All files / Changes / Side / Tasks / Pull request / Checks tabs | the view menu at the head of the toolbar | **no** | none |
 | What the changes are measured from (`DiffScopeMenuItems`) | toolbar menu | **no** | none |
 | Copy Branch Name, Reveal Worktree in Finder, Open in… (`WorktreeMenuItems`) | overflow menu | partly | `⇧⌘C`, `⇧⌘R` |
 | Open Pull Request, Share pull request | overflow menu | **no** | none |

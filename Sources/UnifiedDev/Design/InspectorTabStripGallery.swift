@@ -10,17 +10,17 @@ struct InspectorTabStripGallery: View {
         VStack(alignment: .leading, spacing: 20) {
             row(
                 "No pull request",
-                "Nothing pushed, nothing to check. Two segments.",
+                "Nothing pushed, nothing to check. Two entries.",
                 pullRequest: nil
             )
             row(
                 "A pull request with no checks",
-                "A repository with no workflows. GitHub reported no runs, so there is still nothing to show.",
+                "A repository with no workflows. The Pull request tab is there; GitHub reported no runs, so Checks is not.",
                 pullRequest: Self.pullRequest(checks: .none, summary: "No checks")
             )
             row(
                 "A pull request with checks",
-                "GitHub reported runs, so the segment is there, last in the strip.",
+                "GitHub reported runs, so Checks joins Pull request, last in the menu.",
                 pullRequest: Self.pullRequest(checks: .passing, summary: "12 checks passed")
             )
             row(
