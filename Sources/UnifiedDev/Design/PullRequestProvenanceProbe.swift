@@ -37,7 +37,7 @@ enum PullRequestProvenanceProbe {
             tests: [
                 .init(command: "./Tools/test-core.sh PullRequestProvenance", author: author(.claudeCode, "", minutes: 9),
                       outcome: .passed, freshness: .afterLastCommit, runCount: 3),
-                .init(command: "make lint", author: author(.claudeCode, "", minutes: 7),
+                .init(command: "swift test --filter Store", author: author(.claudeCode, "", minutes: 7),
                       outcome: .passed, freshness: .afterLastCommit, runCount: 1),
             ],
             lastCommitAt: lastCommit
