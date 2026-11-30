@@ -1,12 +1,12 @@
 import Foundation
 
 public struct ShellCommandLine: Sendable, Equatable {
-    public enum Operator: String, Sendable, Equatable {
-        case and = "&&"
-        case or = "||"
-        case pipe = "|"
-        case sequence = ";"
-        case background = "&"
+    public enum Operator: Sendable, Equatable {
+        case and
+        case or
+        case pipe
+        case sequence
+        case background
     }
 
     public struct Segment: Sendable, Equatable {
@@ -29,13 +29,21 @@ public struct ShellCommandLine: Sendable, Equatable {
         setting(before: index) { Self.optionSetting("errexit", $0) ?? Self.errexitFlag($0) }
     }
 
-    public func exitSpeaks(forSegmentAt index: Int) -> Bool {
+    public func exitDecides(forSegmentAt index: Int) -> Bool {
         let pipefail = pipefail(before: index)
-        return segments[index...].compactMap(\.following).allSatisfy { $0 == .and || ($0 == .pipe && pipefail) }
+        let after = segments[index...].compactMap(\.following)
+        return after.allSatisfy { $0 == .and || ($0 == .pipe && pipefail) }
+            && !segments[..<index].contains { $0.following == .or }
+            && !segments.contains { Self.endsTheLine.contains($0.words.first ?? "") }
     }
 
+    private static let endsTheLine: Set<String> = ["trap", "exit", "return"]
+
     private func setting(before index: Int, _ read: ([String]) -> Bool?) -> Bool {
-        segments[..<min(index, segments.count)].reversed().compactMap { read($0.words) }.first ?? false
+        let ran = segments.indices.prefix(min(index, segments.count)).filter { position in
+            position == 0 || segments[position - 1].following == .sequence
+        }
+        return ran.reversed().compactMap { read(segments[$0].words) }.first ?? false
     }
 
     private static func optionSetting(_ option: String, _ words: [String]) -> Bool? {
@@ -55,11 +63,11 @@ public struct ShellCommandLine: Sendable, Equatable {
             .map { $0.hasPrefix("-") }
     }
 
-    private static let shells: Set<String> = ["sh", "bash", "zsh", "/bin/sh", "/bin/bash", "/bin/zsh"]
-
     public var innerScript: String? {
-        guard segments.count == 1, let words = segments.first?.words, words.count >= 3,
-              Self.shells.contains(words[0]) else { return nil }
+        guard segments.count == 1, let segment = segments.first, segment.following == nil,
+              segment.words.count >= 3,
+              OrchestratorShellJudge.shells.contains((segment.words[0] as NSString).lastPathComponent) else { return nil }
+        let words = segment.words
         let flags = words.dropFirst().prefix { $0.hasPrefix("-") }
         guard flags.contains(where: { $0.contains("c") }), words.count == flags.count + 2 else { return nil }
         return words.last

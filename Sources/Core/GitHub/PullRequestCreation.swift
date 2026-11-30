@@ -21,7 +21,7 @@ enum PullRequestCreation {
         let line = ShellCommandLine(command)
         if let inner = line.innerScript { return isCreation(inner) }
         return line.segments.indices.contains { index in
-            isCreating(ShellCommandLine.program(line.segments[index].words)) && line.exitSpeaks(forSegmentAt: index)
+            isCreating(ShellCommandLine.program(line.segments[index].words)) && line.exitDecides(forSegmentAt: index)
         }
     }
 

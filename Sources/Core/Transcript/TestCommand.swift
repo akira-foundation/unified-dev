@@ -14,8 +14,7 @@ public struct TestCommand: Sendable, Equatable {
         guard let first = testIndices.first else { return nil }
 
         let preceding = segments[..<first]
-        let successMeansPassed = testIndices.allSatisfy(line.exitSpeaks(forSegmentAt:))
-            && !preceding.contains { $0.following == .or }
+        let successMeansPassed = testIndices.allSatisfy(line.exitDecides(forSegmentAt:))
         let errexit = line.errexit(before: first)
         let nothingBeforeCanStopIt = preceding.allSatisfy { segment in
             isHarmless(segment.words) || (segment.following != .and && !errexit)
@@ -53,7 +52,7 @@ public struct TestCommand: Sendable, Equatable {
         let name = (head as NSString).lastPathComponent
         let arguments = Array(words.dropFirst())
 
-        guard !arguments.contains(where: noRunArguments.contains) else { return false }
+        guard !arguments.contains(where: runsNoTests) else { return false }
         if bareRunners.contains(name) { return true }
         if name.hasSuffix(".sh") { return isTestScript(name) }
         if name.hasPrefix("python"), arguments.first == "-m",
@@ -73,6 +72,10 @@ public struct TestCommand: Sendable, Equatable {
         "--dry-run", "--help", "-h", "help", "--version",
     ]
 
+    private static func runsNoTests(_ argument: String) -> Bool {
+        noRunArguments.contains(argument) || argument.hasPrefix("-DskipTests") || argument.contains("maven.test.skip")
+    }
+
     private static func isTestScript(_ name: String) -> Bool {
         let words = name.dropLast(3).lowercased().split { "-_.".contains($0) }
         let marks: Set<Substring> = ["test", "tests"]
@@ -82,6 +85,7 @@ public struct TestCommand: Sendable, Equatable {
     private static let runnerFlagsWithValues: Set<String> = [
         "--filter", "-F", "--prefix", "-C", "--dir", "--cwd", "-w", "--workspace", "--package-path",
         "-scheme", "-project", "-workspace", "-destination", "-configuration", "-p", "--manifest-path",
+        "-x", "--exclude-task",
     ]
 
     private static func positional(_ arguments: [String]) -> [String] {

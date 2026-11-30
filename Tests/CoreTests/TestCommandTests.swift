@@ -60,6 +60,12 @@ struct TestCommandTests {
         "swift test list",
         "pytest --collect-only",
         "jest --listTests",
+        "swift test --help",
+        "pytest -h",
+        "./gradlew build -x test",
+        "mvn test -DskipTests",
+        "mvn test -Dmaven.test.skip=true",
+        "cat <<< 'swift test'",
     ])
     func ignores(_ command: String) {
         #expect(TestCommand.recognise(command) == nil)
@@ -130,6 +136,10 @@ struct TestCommandTests {
         "swift test --filter A; swift test --filter B",
         "swift test || swift test",
         "make test-db || pytest",
+        "swift build || swift test",
+        "false && set -o pipefail; swift test | tail",
+        "trap 'exit 0' EXIT; swift test",
+        "swift test; exit 0",
     ])
     func everyTestCounts(_ command: String) throws {
         #expect(try #require(TestCommand.recognise(command)).successMeansPassed == false)
@@ -169,5 +179,18 @@ struct TestCommandTests {
     ])
     func heredocAndComment(_ command: String) {
         #expect(TestCommand.recognise(command) == nil)
+    }
+
+    @Test("a test after a heredoc or a here-string is still read")
+    func afterHeredoc() throws {
+        let heredoc = try #require(TestCommand.recognise("cat > a.txt <<EOF\nx\nEOF\nswift test"))
+        #expect(heredoc.successMeansPassed)
+        let hereString = try #require(TestCommand.recognise("cat <<< x && swift test"))
+        #expect(hereString.successMeansPassed)
+    }
+
+    @Test("a wrapped script sent to the background is never read as a pass")
+    func backgroundedWrapper() {
+        #expect(TestCommand.recognise("bash -c 'swift test' &")?.successMeansPassed != true)
     }
 }
