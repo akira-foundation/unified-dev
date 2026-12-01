@@ -6,7 +6,7 @@ enum OrchestratorShellJudge {
         "cherry-pick", "revert", "am", "apply", "add", "rm", "mv", "clean",
     ]
 
-    private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
+    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
     private static let prefixes: Set<String> = ["env", "sudo", "command", "exec", "nohup", "time"]
 
     static func reads(_ command: String) -> Bool {
