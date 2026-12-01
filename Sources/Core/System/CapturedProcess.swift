@@ -43,18 +43,9 @@ final class CapturedProcess: Sendable {
 
     private func capture() throws -> ShellBytes {
         if cancelled.withLock({ $0 }) { throw CancellationError() }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.environment = environment
-        process.qualityOfService = qualityOfService
-        if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         let output = Pipe()
         let errors = Pipe()
         let stdin = Pipe()
-        process.standardOutput = output
-        process.standardError = errors
-        process.standardInput = stdin
 
         let handles = [output.fileHandleForReading, errors.fileHandleForReading, stdin.fileHandleForWriting]
         defer {
@@ -74,26 +65,29 @@ final class CapturedProcess: Sendable {
 
         let started = ContinuousClock.now
         let deadline = timeout.map { started.advanced(by: $0) }
-        try process.run()
+        var child = try SpawnedChild.launch(
+            executable: executable, arguments: arguments, environment: environment, cwd: cwd,
+            qualityOfService: qualityOfService, standardInput: stdin.fileHandleForReading.fileDescriptor,
+            standardOutput: output.fileHandleForWriting.fileDescriptor,
+            standardError: errors.fileHandleForWriting.fileDescriptor
+        )
         Shell.countSpawn()
-        let pid = process.processIdentifier
-        let ownsGroup = getpgid(pid) == pid && pid != getpgrp()
         try? output.fileHandleForWriting.close()
         try? errors.fileHandleForWriting.close()
         try? stdin.fileHandleForReading.close()
 
         do {
             return try collect(
-                process: process, handles: handles, deadline: deadline
+                child: &child, handles: handles, deadline: deadline
             )
         } catch {
-            stop(process, pid: pid, ownsGroup: ownsGroup)
+            stop(&child)
             throw error
         }
     }
 
     private func collect(
-        process: Process, handles: [FileHandle], deadline: ContinuousClock.Instant?
+        child: inout SpawnedChild, handles: [FileHandle], deadline: ContinuousClock.Instant?
     ) throws -> ShellBytes {
         var streams = [Data(), Data()]
         var readers = [true, true]
@@ -105,10 +99,11 @@ final class CapturedProcess: Sendable {
             if cancelled.withLock({ $0 }) { throw CancellationError() }
             let now = ContinuousClock.now
             if let deadline, now >= deadline { throw ShellFailure.timedOut(command: executable) }
-            if !process.isRunning {
+            if !child.stillRunning() {
                 if exitedAt == nil { exitedAt = now }
                 if !readers.contains(true) {
-                    return ShellBytes(status: process.terminationStatus, stdout: streams[0], stderr: streams[1])
+                    child.waitUntilExit()
+                    return ShellBytes(status: child.terminationStatus ?? -1, stdout: streams[0], stderr: streams[1])
                 }
                 if let exitedAt, exitedAt.duration(to: now) >= .seconds(2) {
                     throw ShellFailure.incompleteOutput(command: executable)
@@ -168,11 +163,11 @@ final class CapturedProcess: Sendable {
         .pipe(command: executable, operation: operation, code: code)
     }
 
-    private func stop(_ process: Process, pid: Int32, ownsGroup: Bool) {
-        if ownsGroup { _ = killpg(pid, SIGTERM) } else if process.isRunning { _ = kill(pid, SIGTERM) }
+    private func stop(_ child: inout SpawnedChild) {
+        _ = killpg(child.pid, SIGTERM)
         let grace = ContinuousClock.now.advanced(by: .milliseconds(200))
-        while process.isRunning && ContinuousClock.now < grace { Thread.sleep(forTimeInterval: 0.01) }
-        if ownsGroup { _ = killpg(pid, SIGKILL) } else if process.isRunning { _ = kill(pid, SIGKILL) }
-        process.waitUntilExit()
+        while child.stillRunning() && ContinuousClock.now < grace { Thread.sleep(forTimeInterval: 0.01) }
+        _ = killpg(child.pid, SIGKILL)
+        child.waitUntilExit()
     }
 }
