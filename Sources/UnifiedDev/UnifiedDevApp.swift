@@ -20,6 +20,7 @@ struct UnifiedDevApp: App {
         if AgentAccountProbe.isRequested { AgentAccountProbe.runAndExit() }
         if MergeConfirmationProbe.isRequested { MergeConfirmationProbe.runAndExit() }
         if OrchestratorSidebarProbe.isRequested { OrchestratorSidebarProbe.runAndExit() }
+        if WorkSuggestionCardProbe.isRequested { WorkSuggestionCardProbe.runAndExit() }
         if RepoOrchestratorProbe.isRequested { RepoOrchestratorProbe.runAndExit() }
         if UpdateAlertProbe.isRequested { UpdateAlertProbe.runAndExit() }
         if DiscardAlertProbe.isRequested { DiscardAlertProbe.runAndExit() }
