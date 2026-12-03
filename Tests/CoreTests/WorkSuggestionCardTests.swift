@@ -86,22 +86,65 @@ struct WorkSuggestionCardTests {
         #expect(!WorkSuggestionCard.opensAsDraft(card))
     }
 
-    @Test("a card in a workspace another agent started offers only Here, because a grandchild is refused")
+    private let started = WorkSuggestionCard.Context(
+        projectName: "lantern", workspaceName: "Importer", workspaceWasStartedByAnAgent: true
+    )
+
+    @Test("a card in a workspace another agent started offers Here first and Open as Draft, never New Workspace")
     func noNewWorkspaceFromAStartedWorkspace() {
-        let started = WorkSuggestionCard.Context(
-            projectName: "lantern", workspaceName: "Importer", workspaceWasStartedByAnAgent: true
+        let offers = WorkSuggestionCard.offers(for: suggestion(), in: started)
+
+        #expect(offers.map(\.action) == [.here, .openAsDraft, .dismiss])
+        #expect(offers.map(\.isProminent) == [true, false, false])
+        #expect(!offers.map(\.action.press).contains(.start(.newWorkspace)))
+    }
+
+    @Test("work in another project, from a workspace an agent started, offers Open as Draft as the prominent button")
+    func openAsDraftForAnotherProject() {
+        let elsewhere = suggestion(.project(RepoID("r-almanac")))
+        let named = WorkSuggestionCard.Context(
+            projectName: "almanac", workspaceName: "Importer", workspaceWasStartedByAnAgent: true
         )
 
-        let here = WorkSuggestionCard.offers(for: suggestion(), in: started)
-        #expect(here.map(\.action) == [.here, .dismiss])
-        #expect(here.map(\.isProminent) == [true, false])
+        let offers = WorkSuggestionCard.offers(for: elsewhere, in: named)
 
-        let elsewhere = WorkSuggestionCard.offers(for: suggestion(.project(RepoID("r-almanac"))), in: started)
-        #expect(elsewhere.map(\.action) == [.dismiss])
+        #expect(offers.map(\.action) == [.openAsDraft, .dismiss])
+        #expect(offers.map(\.isProminent) == [true, false])
+        #expect(offers[0].title == "Open as Draft")
+        #expect(offers[0].accessibilityLabel.contains("almanac"))
+        #expect(WorkSuggestionCard.opensAsDraft(elsewhere))
+    }
 
-        let folder = WorkSuggestionCard.offers(for: suggestion(.folder("/work/tidewater")), in: started)
-        #expect(folder.map(\.action) == [.dismiss])
-        #expect(!folder.compactMap(\.action.choice).contains(.newWorkspace))
+    @Test("a subagent's chat in a workspace an agent started still has Open as Draft, prominent once Here is gone")
+    func openAsDraftFromASubagent() {
+        var subagent = started
+        subagent.chatIsSubagent = true
+
+        let offers = WorkSuggestionCard.offers(for: suggestion(), in: subagent)
+
+        #expect(offers.map(\.action) == [.openAsDraft, .dismiss])
+        #expect(offers.map(\.isProminent) == [true, false])
+    }
+
+    @Test("a folder card in a workspace an agent started offers no start, and its line says why and what to do")
+    func folderFromAStartedWorkspace() {
+        let folder = suggestion(.folder("/work/tidewater"))
+
+        let offers = WorkSuggestionCard.offers(for: folder, in: started)
+        let line = WorkSuggestionCard.targetLine(for: folder, in: started)
+
+        #expect(offers.map(\.action) == [.dismiss])
+        #expect(line == WorkSuggestionWording.folderFromAgentWorkspace("/work/tidewater"))
+        #expect(line?.contains("An agent started this workspace") == true)
+        #expect(line?.contains("Add Project") == true)
+        #expect(WorkSuggestionCard.targetLine(for: folder, in: context)?.contains("An agent") == false)
+    }
+
+    @Test("a workspace the owner started never shows Open as Draft as a button", arguments: [
+        WorkSuggestion.Target.sameProject, .project(RepoID("r-almanac")), .folder("/work/tidewater"), .remote("octo/parsekit"),
+    ])
+    func noDraftButtonInTheOwnersWorkspace(target: WorkSuggestion.Target) {
+        #expect(!WorkSuggestionCard.offers(for: suggestion(target), in: context).map(\.action).contains(.openAsDraft))
     }
 
     @Test("a card that failed to start waits again and shows why")
@@ -167,11 +210,12 @@ struct WorkSuggestionCardTests {
         #expect(line?.contains("hidden") == true)
     }
 
-    @Test("each button starts the way it names, and Dismiss starts nothing")
+    @Test("each button starts the way it names, Open as Draft opens the composer, and Dismiss starts nothing")
     func buttonChoices() {
-        #expect(WorkSuggestionCard.Action.newWorkspace.choice == .newWorkspace)
-        #expect(WorkSuggestionCard.Action.addProjectAndStart.choice == .newWorkspace)
-        #expect(WorkSuggestionCard.Action.here.choice == .here)
-        #expect(WorkSuggestionCard.Action.dismiss.choice == nil)
+        #expect(WorkSuggestionCard.Action.newWorkspace.press == .start(.newWorkspace))
+        #expect(WorkSuggestionCard.Action.addProjectAndStart.press == .start(.newWorkspace))
+        #expect(WorkSuggestionCard.Action.here.press == .start(.here))
+        #expect(WorkSuggestionCard.Action.openAsDraft.press == .openDraft)
+        #expect(WorkSuggestionCard.Action.dismiss.press == .dismiss)
     }
 }

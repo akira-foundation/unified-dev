@@ -69,7 +69,7 @@ struct WorkSuggestionCardView: View {
         }
         .contextMenu {
             if WorkSuggestionCard.opensAsDraft(suggestion) {
-                Button("Open as Draft") {
+                Button(WorkSuggestionCard.openAsDraftTitle) {
                     Task { await app.openSuggestionAsDraft(suggestion) }
                 }
                 .disabled(isPressing)
@@ -130,10 +130,10 @@ struct WorkSuggestionCardView: View {
         guard !isPressing else { return }
         isPressing = true
         Task {
-            if let choice = action.choice {
-                await app.startSuggestion(suggestion.id, as: choice)
-            } else {
-                await app.dismissSuggestion(suggestion.id)
+            switch action.press {
+            case .start(let choice): await app.startSuggestion(suggestion.id, as: choice)
+            case .openDraft: await app.openSuggestionAsDraft(suggestion)
+            case .dismiss: await app.dismissSuggestion(suggestion.id)
             }
             isPressing = false
         }
