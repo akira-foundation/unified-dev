@@ -983,7 +983,9 @@ as Draft like any other.
 The agent is told the same thing. When the calling workspace was started by an agent, the `note`
 in the `work_suggest` answer says the card cannot start a new workspace with one click, names
 Open as Draft (and Here, for work in its own project, or Add Project, for a folder) as the way the
-owner starts it, and asks the agent not to promise the owner a card that starts with a click.
+owner starts it, and asks the agent not to promise the owner a card that starts a new workspace
+with a click. A card whose project has been removed from Unified Dev since offers no Open as Draft,
+because there is no project left to open a draft in; its line already names it as gone.
 
 Add Project and Start refuses more than Add Project does, because an agent chose the folder. A
 folder inside a repository is refused rather than adding the repository around it. So is a
