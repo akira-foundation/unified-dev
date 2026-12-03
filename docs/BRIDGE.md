@@ -984,9 +984,9 @@ The agent is told the same thing. When the calling workspace was started by an a
 in the `work_suggest` answer says the card cannot start a new workspace with one click and names the way the owner starts it:
 Open as Draft for work in a project, with Here beside it for work in its own, and Add Project for a
 folder. It asks the agent not to promise the owner a card that starts a new workspace with a click.
-A card whose project has been removed from Unified Dev since offers no Open as Draft, neither as a
-button nor in its context menu, because there is no project left to open a draft in; its line
-already names it as gone.
+A card for work in another project that has since been removed from Unified Dev offers no Open
+as Draft, neither as a button nor in its context menu, because there is no project left to open a
+draft in; its line names the project as no longer in Unified Dev.
 
 Add Project and Start refuses more than Add Project does, because an agent chose the folder. A
 folder inside a repository is refused rather than adding the repository around it. So is a
