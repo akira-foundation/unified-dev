@@ -58,7 +58,7 @@ struct WorkSuggestionCardBody: View {
                 .strokeBorder(Palette.border, lineWidth: Metrics.outline)
         }
         .contextMenu {
-            if WorkSuggestionCard.opensAsDraft(suggestion) {
+            if WorkSuggestionCard.opensAsDraft(suggestion, in: context) {
                 Button(WorkSuggestionCard.openAsDraftTitle) { onPress(.openAsDraft) }
                     .disabled(isPressing)
             }

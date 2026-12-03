@@ -60,6 +60,7 @@ struct WorkSuggestionCardContextTests {
 
         #expect(found.projectName == "this project")
         #expect(found.workspaceName == nil)
+        #expect(!found.projectIsInUnifiedDev)
     }
 
     @Test("another project is named, and a hidden one says so")

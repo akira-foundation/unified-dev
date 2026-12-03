@@ -125,6 +125,17 @@ struct WorkSuggestionCardTests {
         let offers = WorkSuggestionCard.offers(for: suggestion(.project(RepoID("r-gone"))), in: removed)
 
         #expect(offers.map(\.action) == [.dismiss])
+        #expect(!WorkSuggestionCard.opensAsDraft(suggestion(.project(RepoID("r-gone"))), in: removed))
+        #expect(WorkSuggestionCard.opensAsDraft(suggestion(.project(RepoID("r-almanac"))), in: started))
+    }
+
+    @Test("work in this chat's own project, once that project is removed, keeps Here and loses Open as Draft")
+    func sameProjectRemoved() {
+        var removed = started
+        removed.projectIsInUnifiedDev = false
+
+        #expect(WorkSuggestionCard.offers(for: suggestion(), in: removed).map(\.action) == [.here, .dismiss])
+        #expect(!WorkSuggestionCard.opensAsDraft(suggestion(), in: removed))
     }
 
     @Test("a subagent's chat in a workspace an agent started still has Open as Draft, prominent once Here is gone")

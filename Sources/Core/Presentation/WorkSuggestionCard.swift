@@ -85,7 +85,7 @@ public enum WorkSuggestionCard {
                     isProminent: context.workspaceWasStartedByAnAgent
                 ))
             }
-            if context.workspaceWasStartedByAnAgent, context.projectIsInUnifiedDev {
+            if context.workspaceWasStartedByAnAgent, opensAsDraft(suggestion, in: context) {
                 offers.append(Offer(
                     action: .openAsDraft, title: openAsDraftTitle,
                     accessibilityLabel: "Open in the New Workspace composer for \(context.projectName), as a workspace of your own",
@@ -123,6 +123,10 @@ public enum WorkSuggestionCard {
         case .sameProject, .project: return true
         case .folder, .remote, .orchestrator: return false
         }
+    }
+
+    public static func opensAsDraft(_ suggestion: WorkSuggestion, in context: Context) -> Bool {
+        opensAsDraft(suggestion) && context.projectIsInUnifiedDev
     }
 
     public static func targetLine(for suggestion: WorkSuggestion, in context: Context) -> String? {
