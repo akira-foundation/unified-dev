@@ -955,20 +955,35 @@ anything can start, so nothing starts on text the owner could not read.
 `AgentWorkspaceLaunch`, the path `workspace_start` takes, with the suggesting workspace as
 the new one's parent, so that workspace's ceiling counts it; Here goes through `CrewLaunch`, the path
 `agent_start` takes, as a subagent of the chat that suggested it, under the same three rules;
-Add Project and Start runs the Add Project check first; Open as Draft fills the New Workspace draft.
+Add Project and Start runs the Add Project check first; Open as Draft, in the context menu and as a
+button where New Workspace cannot be offered, fills the New Workspace draft.
 The press is the approval, and the brakes those tools have apply to it: a refusal puts the card
 back with the reason and when to try again. `Store.claimWorkSuggestion` moves the row from pending
 to starting in one statement, so two quick presses start it once, and a press that arrives after
 `work_withdraw` is refused with "Withdrawn by the agent".
 
-**A card in a workspace an agent started offers Here and no New Workspace.** With one role that
-workspace can call `work_suggest` like any other, and New Workspace there would cut a grandchild,
-which `workspace_start` refuses off the caller's row. The card is not that tool and nothing would
-stop it, so `WorkSuggestionCard.offers` drops the button when the suggesting workspace's row names
-a parent. Work in another project, and work in a folder that is not a project yet, offer nothing
-but Dismiss there, for the same reason: Add Project and Start is New Workspace with a registration
-in front of it. The way out is the same one the owner always had, Open as Draft in the card's
-context menu, which fills the New Workspace composer and cuts a workspace of the owner's own.
+**A card in a workspace an agent started offers Here and Open as Draft, and no New Workspace.**
+With one role that workspace can call `work_suggest` like any other, and New Workspace there would
+cut a grandchild, which `workspace_start` refuses off the caller's row. The card is not that tool
+and nothing would stop it, so `WorkSuggestionCard.offers` drops the button when the suggesting
+workspace's row names a parent. In its place the card shows Open as Draft as a button, the same
+action as the entry in the card's context menu: it fills the New Workspace composer with the prompt
+and the owner cuts a workspace of their own from it. It is the prominent button when nothing else
+is, which is work in another project, or work in this one from a subagent's chat, where Here is
+not offered; beside Here it is the secondary one.
+
+Work in a folder that is not a project yet offers nothing but Dismiss there, because Add Project
+and Start is New Workspace with a registration in front of it, and a draft needs a project to
+open in. The card says so in place of its usual line, and tells the owner to add the folder with
+Add Project and start the work from there, so a card with one button is never left without a
+reason. A repository only on GitHub already says it has to be cloned first, wherever it was
+suggested from; once it is cloned and added, the card becomes work in that project and offers Open
+as Draft like any other.
+
+The agent is told the same thing. When the calling workspace was started by an agent, the `note`
+in the `work_suggest` answer says the card cannot start a new workspace with one click, names
+Open as Draft (and Here, for work in its own project, or Add Project, for a folder) as the way the
+owner starts it, and asks the agent not to promise the owner a card that starts with a click.
 
 Add Project and Start refuses more than Add Project does, because an agent chose the folder. A
 folder inside a repository is refused rather than adding the repository around it. So is a
