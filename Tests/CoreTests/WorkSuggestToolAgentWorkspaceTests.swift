@@ -49,7 +49,8 @@ struct WorkSuggestToolAgentWorkspaceTests {
 
         #expect(note.contains("cannot start a new workspace with one click"))
         #expect(note.contains("Open as Draft"))
-        #expect(note.contains("Do not tell the owner the card starts the work with a click"))
+        #expect(note.contains("Do not tell the owner the card starts a new workspace with a click"))
+        #expect(note.hasSuffix("withdraw it with work_withdraw and this id if it stops making sense."))
     }
 
     @Test("work in this project names Here and Open as Draft as the two ways the card starts it")
@@ -57,16 +58,27 @@ struct WorkSuggestToolAgentWorkspaceTests {
         let note = try await note(project: nil, startedByAnAgent: true, "suggest-agent-same")
 
         #expect(note.contains("cannot start a new workspace with one click"))
-        #expect(note.contains("Here"))
+        #expect(note.contains("Here, a subagent of this chat, unless this chat is itself a subagent"))
         #expect(note.contains("Open as Draft"))
+        #expect(note.contains("Do not tell the owner the card starts a new workspace with a click"))
     }
 
     @Test("a folder tells the agent the owner has to add it with Add Project")
     func folder() async throws {
         let note = try await note(project: "/tmp/tidewater", startedByAnAgent: true, "suggest-agent-folder")
 
+        #expect(note.contains("cannot start a new workspace with one click"))
+        #expect(note.contains("cannot add the folder either"))
         #expect(note.contains("Add Project"))
-        #expect(note.contains("Do not tell the owner the card starts the work with a click"))
+        #expect(!note.contains("Open as Draft"))
+        #expect(note.contains("Do not tell the owner the card starts a new workspace with a click"))
+    }
+
+    @Test("a repository only on GitHub, or an orchestrator, adds nothing to the note", arguments: [
+        WorkSuggestion.Target.remote("octo/parsekit"), .orchestrator(RepoID("r-almanac")),
+    ])
+    func nothingForRemoteOrOrchestrator(target: WorkSuggestion.Target) {
+        #expect(WorkSuggestTool.cardFromAgentWorkspace(target) == nil)
     }
 
     @Test("a workspace the owner started says nothing about Open as Draft", arguments: [nil, "almanac", "/tmp/tidewater"])
