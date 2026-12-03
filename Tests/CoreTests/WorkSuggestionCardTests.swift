@@ -111,8 +111,20 @@ struct WorkSuggestionCardTests {
         #expect(offers.map(\.action) == [.openAsDraft, .dismiss])
         #expect(offers.map(\.isProminent) == [true, false])
         #expect(offers[0].title == "Open as Draft")
-        #expect(offers[0].accessibilityLabel.contains("almanac"))
+        #expect(offers[0].accessibilityLabel == "Open in the New Workspace composer for almanac, as a workspace of your own")
         #expect(WorkSuggestionCard.opensAsDraft(elsewhere))
+    }
+
+    @Test("a project removed from Unified Dev offers no Open as Draft, because there is nothing to open it in")
+    func noDraftButtonForARemovedProject() {
+        let removed = WorkSuggestionCard.Context(
+            projectName: "a project no longer in Unified Dev", workspaceName: "Importer",
+            workspaceWasStartedByAnAgent: true, projectIsInUnifiedDev: false
+        )
+
+        let offers = WorkSuggestionCard.offers(for: suggestion(.project(RepoID("r-gone"))), in: removed)
+
+        #expect(offers.map(\.action) == [.dismiss])
     }
 
     @Test("a subagent's chat in a workspace an agent started still has Open as Draft, prominent once Here is gone")

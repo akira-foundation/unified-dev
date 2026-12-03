@@ -42,19 +42,22 @@ public enum WorkSuggestionCard {
         public var projectIsHidden: Bool
         public var chatIsSubagent: Bool
         public var workspaceWasStartedByAnAgent: Bool
+        public var projectIsInUnifiedDev: Bool
 
         public init(
             projectName: String,
             workspaceName: String?,
             projectIsHidden: Bool = false,
             chatIsSubagent: Bool = false,
-            workspaceWasStartedByAnAgent: Bool = false
+            workspaceWasStartedByAnAgent: Bool = false,
+            projectIsInUnifiedDev: Bool = true
         ) {
             self.projectName = projectName
             self.workspaceName = workspaceName
             self.projectIsHidden = projectIsHidden
             self.chatIsSubagent = chatIsSubagent
             self.workspaceWasStartedByAnAgent = workspaceWasStartedByAnAgent
+            self.projectIsInUnifiedDev = projectIsInUnifiedDev
         }
     }
 
@@ -82,7 +85,7 @@ public enum WorkSuggestionCard {
                     isProminent: context.workspaceWasStartedByAnAgent
                 ))
             }
-            if context.workspaceWasStartedByAnAgent {
+            if context.workspaceWasStartedByAnAgent, context.projectIsInUnifiedDev {
                 offers.append(Offer(
                     action: .openAsDraft, title: openAsDraftTitle,
                     accessibilityLabel: "Open in the New Workspace composer for \(context.projectName), as a workspace of your own",
