@@ -16,7 +16,9 @@ public struct WorkSuggestTool: BridgeToolHandling {
             Suggest a piece of work to the owner instead of starting it. Unified Dev puts a card in \
             this chat, below your message, with your title, your reason and the whole prompt, and \
             the owner decides with one click whether it starts and where: as a new workspace of its \
-            own, or here, as a subagent of this chat. Nothing starts until the owner presses a button.
+            own, or here, as a subagent of this chat. Nothing starts until the owner presses a button. \
+            In a workspace another agent started, the card cannot start a new workspace: the owner \
+            opens it with Open as Draft instead, and the answer says so.
 
             Use it for work you found outside what you were asked to do: a defect in another part \
             of the code, a fix that belongs in another repository, a follow-up that deserves its \
@@ -88,11 +90,13 @@ public struct WorkSuggestTool: BridgeToolHandling {
         do {
             let projects = try await BridgeProfileScope.repos(for: identity, store: store)
             var callerProject: RepoID?
+            var callerWasStartedByAnAgent = false
             if let workspaceID = identity.workspaceID {
                 guard let caller = try await store.workspace(id: workspaceID) else {
                     return .failure(WorkSuggestTrouble.callerHasGone.sentence)
                 }
                 callerProject = caller.repoID
+                callerWasStartedByAnAgent = caller.origin.isAgentSpawned
             }
 
             let target: WorkSuggestion.Target
@@ -110,7 +114,8 @@ public struct WorkSuggestTool: BridgeToolHandling {
             )
             switch try await store.addWorkSuggestion(suggestion) {
             case .full(let undecided): return .failure(WorkSuggestTrouble.full(undecided: undecided).sentence)
-            case .added(let added): return .json(Self.answer(for: added, projects: projects))
+            case .added(let added):
+                return .json(Self.answer(for: added, projects: projects, startedByAnAgent: callerWasStartedByAnAgent))
             }
         } catch {
             return .failure(WorkSuggestTrouble.unexplained(tool: Self.name, error.readableMessage).sentence)
@@ -141,17 +146,38 @@ public struct WorkSuggestTool: BridgeToolHandling {
         }
     }
 
-    static func answer(for suggestion: WorkSuggestion, projects: [Repo]) -> JSONValue {
-        .object([
+    static func answer(for suggestion: WorkSuggestion, projects: [Repo], startedByAnAgent: Bool = false) -> JSONValue {
+        var note = "Nothing has started. The owner sees a card below your message and decides whether it "
+            + "starts and where."
+        if startedByAnAgent, let card = cardFromAgentWorkspace(suggestion.target) {
+            note += " " + card
+        }
+        note += " Carry on with your own work, and withdraw it with work_withdraw and this id if it stops making sense."
+        return .object([
             "suggestion_id": .string(suggestion.id.rawValue),
             "state": .string("waiting_for_the_owner"),
             "where": .string(place(of: suggestion.target, projects: projects)),
-            "note": .string(
-                "Nothing has started. The owner sees a card below your message and decides whether it "
-                    + "starts and where. Carry on with your own work, and withdraw it with work_withdraw "
-                    + "and this id if it stops making sense."
-            ),
+            "note": .string(note),
         ])
+    }
+
+    static func cardFromAgentWorkspace(_ target: WorkSuggestion.Target) -> String? {
+        let opening = "An agent started this workspace, so the card cannot start a new workspace with one click."
+        let honest = "Do not tell the owner the card starts the work with a click."
+        switch target {
+        case .project:
+            return "\(opening) The owner has to press Open as Draft, which opens the New Workspace composer "
+                + "with your prompt, and start it from there. \(honest)"
+        case .sameProject:
+            return "\(opening) The card offers Here, a subagent of this chat, unless this chat is itself a "
+                + "subagent; for a workspace of its own the owner has to press Open as Draft, which opens the "
+                + "New Workspace composer with your prompt."
+        case .folder:
+            return "\(opening) It cannot add the repository either: the owner has to add it with Add Project "
+                + "and start the work from there. \(honest)"
+        case .remote, .orchestrator:
+            return nil
+        }
     }
 
     static func place(of target: WorkSuggestion.Target, projects: [Repo]) -> String {
