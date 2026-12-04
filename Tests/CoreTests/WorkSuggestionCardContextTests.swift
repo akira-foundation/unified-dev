@@ -60,6 +60,7 @@ struct WorkSuggestionCardContextTests {
 
         #expect(found.projectName == "this project")
         #expect(found.workspaceName == nil)
+        #expect(!found.projectIsInUnifiedDev)
     }
 
     @Test("another project is named, and a hidden one says so")
@@ -77,6 +78,8 @@ struct WorkSuggestionCardContextTests {
 
         #expect(found.projectName == "a project no longer in Unified Dev")
         #expect(!found.projectIsHidden)
+        #expect(!found.projectIsInUnifiedDev)
+        #expect(context(suggestion(.project(almanac.id))).projectIsInUnifiedDev)
     }
 
     @Test("a folder is named by its last path component, a remote by its slug", arguments: [

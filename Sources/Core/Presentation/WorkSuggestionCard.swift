@@ -8,16 +8,26 @@ public enum WorkSuggestionCard {
         case here
         case addProjectAndStart
         case startOrchestrator
+        case openAsDraft
         case dismiss
 
-        public var choice: WorkSuggestionLaunch.Choice? {
+        public var press: Press {
             switch self {
-            case .newWorkspace, .addProjectAndStart, .startOrchestrator: .newWorkspace
-            case .here: .here
-            case .dismiss: nil
+            case .newWorkspace, .addProjectAndStart, .startOrchestrator: .start(.newWorkspace)
+            case .here: .start(.here)
+            case .openAsDraft: .openDraft
+            case .dismiss: .dismiss
             }
         }
     }
+
+    public enum Press: Sendable, Hashable {
+        case start(WorkSuggestionLaunch.Choice)
+        case openDraft
+        case dismiss
+    }
+
+    public static let openAsDraftTitle = "Open as Draft"
 
     public struct Offer: Sendable, Hashable {
         public let action: Action
@@ -32,19 +42,22 @@ public enum WorkSuggestionCard {
         public var projectIsHidden: Bool
         public var chatIsSubagent: Bool
         public var workspaceWasStartedByAnAgent: Bool
+        public var projectIsInUnifiedDev: Bool
 
         public init(
             projectName: String,
             workspaceName: String?,
             projectIsHidden: Bool = false,
             chatIsSubagent: Bool = false,
-            workspaceWasStartedByAnAgent: Bool = false
+            workspaceWasStartedByAnAgent: Bool = false,
+            projectIsInUnifiedDev: Bool = true
         ) {
             self.projectName = projectName
             self.workspaceName = workspaceName
             self.projectIsHidden = projectIsHidden
             self.chatIsSubagent = chatIsSubagent
             self.workspaceWasStartedByAnAgent = workspaceWasStartedByAnAgent
+            self.projectIsInUnifiedDev = projectIsInUnifiedDev
         }
     }
 
@@ -70,6 +83,13 @@ public enum WorkSuggestionCard {
                     action: .here, title: "Here",
                     accessibilityLabel: "Start here, as a subagent in \(workspace)",
                     isProminent: context.workspaceWasStartedByAnAgent
+                ))
+            }
+            if context.workspaceWasStartedByAnAgent, opensAsDraft(suggestion, in: context) {
+                offers.append(Offer(
+                    action: .openAsDraft, title: openAsDraftTitle,
+                    accessibilityLabel: "Open in the New Workspace composer for \(context.projectName), as a workspace of your own",
+                    isProminent: offers.isEmpty
                 ))
             }
             return offers + [dismiss]
@@ -105,6 +125,10 @@ public enum WorkSuggestionCard {
         }
     }
 
+    public static func opensAsDraft(_ suggestion: WorkSuggestion, in context: Context) -> Bool {
+        opensAsDraft(suggestion) && context.projectIsInUnifiedDev
+    }
+
     public static func targetLine(for suggestion: WorkSuggestion, in context: Context) -> String? {
         switch suggestion.target {
         case .sameProject:
@@ -116,7 +140,9 @@ public enum WorkSuggestionCard {
                 ? "In \(context.projectName), which is hidden from the sidebar. Starting it brings the project back."
                 : "In \(context.projectName)"
         case .folder(let path):
-            "In \(path), which is not in Unified Dev yet. Starting it adds the folder as a project first."
+            context.workspaceWasStartedByAnAgent
+                ? WorkSuggestionWording.folderFromAgentWorkspace(path)
+                : "In \(path), which is not in Unified Dev yet. Starting it adds the folder as a project first."
         case .remote(let slug):
             WorkSuggestionWording.cloneFirst(slug)
         case .orchestrator:
