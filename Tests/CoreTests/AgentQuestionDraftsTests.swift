@@ -12,21 +12,34 @@ struct AgentQuestionDraftsTests {
 
     private let opening = AgentQuestionStep(count: 1, index: 0)
 
-    @Test("a choice made after many other cards were drawn is the one read back")
+    @Test("a choice is still read back after many other cards were drawn and written")
     func choiceSurvivesDrawingOtherCards() {
         var drafts = AgentQuestionDrafts(limit: 4)
-        let drawn = drafts.draft(for: "live")
+        drafts.change("live") { $0.choose("Hold as a draft", on: publish, at: opening) }
 
         for index in 0..<100 {
             _ = drafts.draft(for: "answered-\(index)")
             drafts.change("answered-\(index)") { _ in }
         }
-        drafts.change("live") { $0.choose("Hold as a draft", on: publish, at: opening) }
 
         let read = drafts.draft(for: "live")
-        #expect(drawn.chosen[publish.id] == nil)
         #expect(read.chosen[publish.id] == ["Hold as a draft"])
         #expect(read.isComplete([publish]))
+    }
+
+    @Test("a choice taken back keeps the card on the question it was shown")
+    func choiceTakenBackIsKept() {
+        var drafts = AgentQuestionDrafts(limit: 2)
+        drafts.change("live") { $0.choose("Publish now", on: publish, at: opening) }
+        drafts.change("live") { $0.choose("Publish now", on: publish, at: opening) }
+
+        for index in 0..<50 {
+            drafts.change("other-\(index)") { _ in }
+        }
+
+        let read = drafts.draft(for: "live")
+        #expect(read.walked == 0)
+        #expect(!read.isComplete([publish]))
     }
 
     @Test("reading a draft changes nothing the drafts hold")

@@ -42,8 +42,9 @@ final class AgentQuestionDraftStore {
     }
 
     func change(_ ask: PermissionAsk, _ edit: (inout AgentQuestionDraft) -> Void) {
-        var next = drafts
-        next.change(askKey(ask), edit)
-        drafts = next
+        let key = askKey(ask)
+        var draft = drafts.draft(for: key)
+        edit(&draft)
+        drafts.change(key) { $0 = draft }
     }
 }
