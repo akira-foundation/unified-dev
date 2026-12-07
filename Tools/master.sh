@@ -88,7 +88,11 @@ build_in_worktree() {
 }
 
 # Its own scratch path, so a concurrent agent build cannot swap objects underneath.
-build_in_worktree swift build -c release --product UnifiedDev --scratch-path /tmp/unifieddev-master-build
+source "$PWD/Tools/build-queue.sh"
+ud_build_background
+trap ud_queue_release EXIT
+ud_queue_take
+build_in_worktree swift build -c release $(ud_build_jobs) --product UnifiedDev --scratch-path /tmp/unifieddev-master-build
 
 # The worktree holds whatever that ref held, and the build script has only lived
 # in Tools since today. Pinning to a commit from before the move is the whole
@@ -96,6 +100,7 @@ build_in_worktree swift build -c release --product UnifiedDev --scratch-path /tm
 BUILD_SCRIPT=Tools/build.sh
 [ -x "$WORK/$BUILD_SCRIPT" ] || BUILD_SCRIPT=build.sh
 build_in_worktree "./$BUILD_SCRIPT" -r
+ud_queue_release
 
 BUILT="$WORK/.build/release/UnifiedDev.app"
 [ -d "$BUILT" ] || BUILT="$(cd "$WORK" && swift build -c release --show-bin-path)/UnifiedDev.app"

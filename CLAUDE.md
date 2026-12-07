@@ -183,6 +183,20 @@ not a thing to sit and repeat.** The owner is working at this Mac while you run,
 build at once, and a day of that took the load average to 205. A sweep of everything on every edit
 is how his machine stalls, and the machine stalling costs more than the answer is worth.
 
+**Every compile the scripts start waits its turn.** `test-core.sh`,
+`test-browser-scripts.sh`, `build.sh` and `dev-build.sh`, and through `build.sh` also `master.sh`,
+`subagents-build.sh` and a local `release.sh`, take one of two compile slots shared by
+every worktree, in the main checkout's `.claude/build-queue/`, and print who holds them while they
+wait. A slot names its pid and that process's start time, so one left by a run that was killed is
+taken over by the next run rather than removed by hand, and they pass `--jobs 4`.
+`UD_BUILD_SLOTS`, `UD_BUILD_JOBS` and `UD_BUILD_QUEUE=0` change that. `UD_BUILD_BACKGROUND=1` also
+runs them at `taskpolicy -b`, which every child inherits; it is off by default because it throttles
+disk I/O too, and a cold `test-core.sh DiffParser` took 1220 seconds under it against 145 without.
+The head of `Tools/build-queue.sh` has the list. On a CI runner the queue and the job limit are off
+unless a variable asks for them, because the runner is the job's alone. A bare `swift build`, which is what
+`make build` runs, goes through none of it. `zsh Tools/tests/build-queue.sh` tests the queue
+without compiling anything.
+
 **The green that counts is CI on a pushed branch.** `.github/workflows/test.yml` builds the app
 target with `-warnings-as-errors`, runs the house rules, parses every script and runs the whole
 core suite and then the browser scripts on a macOS 26 runner, on hardware that is not his. Push,

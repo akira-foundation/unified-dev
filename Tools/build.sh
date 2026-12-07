@@ -6,9 +6,17 @@
 #   ./Tools/build.sh -r --run   release build, then launch it
 #
 #   make app / make run         the same two through the Makefile
+#
+# Environment:
+#   UD_BUILD_JOBS, UD_BUILD_SLOTS, UD_BUILD_BACKGROUND, UD_BUILD_QUEUE
+#                       the job limit, the shared compile queue and the background priority.
+#                       --jobs on the command line wins over UD_BUILD_JOBS. Tools/build-queue.sh
+#                       has the whole list
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source "$PWD/Tools/build-queue.sh"
+ud_build_background
 
 CONFIG=debug
 RUN=0
@@ -23,6 +31,9 @@ while (( $# )); do
     *) echo "unknown option: $arg" >&2; exit 1 ;;
   esac
 done
+(( ${BUILD_ARGS[(I)--jobs]} )) || BUILD_ARGS+=($(ud_build_jobs))
+trap ud_queue_release EXIT
+ud_queue_take
 
 echo "==> swift build -c $CONFIG"
 swift build -c "$CONFIG" "${BUILD_ARGS[@]}" --product UnifiedDev
@@ -350,6 +361,7 @@ PY
 }
 
 emit_app_intents_metadata
+ud_queue_release
 
 # After the metadata, because the bundle has to be signed with everything already inside it.
 #

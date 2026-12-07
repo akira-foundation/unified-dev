@@ -10,6 +10,11 @@
 #   ./Tools/dev-build.sh --preview    this worktree's own preview app, in .build/preview
 #   ./Tools/dev-build.sh --label <text>  name the build in every window title
 #
+# Environment:
+#   UD_BUILD_JOBS, UD_BUILD_SLOTS, UD_BUILD_BACKGROUND, UD_BUILD_QUEUE
+#                       the job limit, the shared compile queue and the background priority,
+#                       taken after the reservation below. Tools/build-queue.sh has the whole list
+#
 # `make dev` is the first of those.
 #
 # WHY A SECOND IDENTITY AND NOT A SECOND BUILD. Two copies of the same bundle id
@@ -54,6 +59,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source "$PWD/Tools/guard.sh"
+source "$PWD/Tools/build-queue.sh"
+ud_build_background
 
 REF=HEAD
 REF_GIVEN=0
@@ -68,8 +75,8 @@ while (( $# )); do
   case "$1" in
     --no-launch) LAUNCH=0 ;;
     --no-install) INSTALL=0; LAUNCH=0 ;;
-    --fast) FAST=1; CONFIG=debug; BUILD_ARGS=(--jobs 4) ;;
-    --preview) PREVIEW=1; FAST=1; LAUNCH=0; CONFIG=debug; BUILD_ARGS=(--jobs 4) ;;
+    --fast) FAST=1; CONFIG=debug; BUILD_ARGS=($(ud_build_jobs)) ;;
+    --preview) PREVIEW=1; FAST=1; LAUNCH=0; CONFIG=debug; BUILD_ARGS=($(ud_build_jobs)) ;;
     --label)
       (( $# > 1 )) || { echo "--label needs a value" >&2; exit 1; }
       LABEL="$2"
@@ -98,44 +105,26 @@ DEST="$UD_DEV_APP"
 BUILD_LOCK="$(git rev-parse --path-format=absolute --git-common-dir)"
 BUILD_LOCK="${BUILD_LOCK:h}/.claude/preview.lock"
 BUILD_LOCK_HELD=0
+FAST_LOCK=""
+STAGE=""
 
 take_build_lock() {
-  local holder pid announced=0
-  mkdir -p "${BUILD_LOCK:h}"
-  while ! ( setopt noclobber; print -r -- "pid=$$ slug=${PWD:t} branch=$BRANCH started=$(date +%H:%M:%S)" >"$BUILD_LOCK" ) 2>/dev/null; do
-    holder="$(cat "$BUILD_LOCK" 2>/dev/null || true)"
-    pid="$(print -r -- "$holder" | sed -n 's/^pid=\([0-9][0-9]*\).*/\1/p')"
-    if [[ -z "$pid" && -n "$holder" ]]; then
-      print -ru2 -- "==> $BUILD_LOCK is held by a reservation written by hand:"
-      print -ru2 -- "    $holder"
-      print -ru2 -- "    Remove it once that preview is done, then run this again."
-      exit 1
-    fi
-    if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
-      if mv "$BUILD_LOCK" "$BUILD_LOCK.$$" 2>/dev/null; then
-        if [[ "$(cat "$BUILD_LOCK.$$" 2>/dev/null)" == "$holder" ]]; then
-          rm -f "$BUILD_LOCK.$$"
-        else
-          mv -n "$BUILD_LOCK.$$" "$BUILD_LOCK" 2>/dev/null || rm -f "$BUILD_LOCK.$$"
-        fi
-      fi
-      continue
-    fi
-    if (( ! announced )); then
-      echo "==> waiting for another build to finish: $holder"
-      announced=1
-    fi
-    sleep 5
-  done
+  ud_lock_wait "$BUILD_LOCK" "another build to finish" || exit 1
   BUILD_LOCK_HELD=1
 }
 
 release_build_lock() {
   (( BUILD_LOCK_HELD )) || return 0
-  if [[ "$(cat "$BUILD_LOCK" 2>/dev/null)" == "pid=$$ "* ]]; then
-    rm -f "$BUILD_LOCK"
-  fi
+  ud_lock_release "$BUILD_LOCK"
   BUILD_LOCK_HELD=0
+}
+
+finish() {
+  ud_queue_release
+  release_build_lock
+  [[ -n "$STAGE" ]] && rm -rf "$STAGE"
+  [[ -n "$FAST_LOCK" ]] && ud_lock_release "$FAST_LOCK"
+  return 0
 }
 
 # This script has the same shape as Tools/master.sh and therefore the same
@@ -149,18 +138,20 @@ ud_refuse_real_app "$DEST"
 
 echo "==> $RESOLVED  $SUBJECT"
 
+trap finish EXIT
 take_build_lock
-trap 'release_build_lock' EXIT
+ud_queue_take
 
 if (( FAST )); then
   FAST_ROOT="/tmp/unifieddev-dev-fast-$(printf '%s' "$PWD" | shasum | cut -c1-12)"
   mkdir -p "$FAST_ROOT"
-  if ! mkdir "$FAST_ROOT/lock" 2>/dev/null; then
-    echo "Another fast build is running. If it stopped unexpectedly, remove $FAST_ROOT/lock." >&2
+  if ! ud_lock_try "$FAST_ROOT/lock.pid"; then
+    echo "Another fast build of this checkout is running: $(cat "$FAST_ROOT/lock.pid" 2>/dev/null)" >&2
     exit 1
   fi
+  FAST_LOCK="$FAST_ROOT/lock.pid"
   WORK="$(mktemp -d "$FAST_ROOT/stage.XXXXXX")"
-  trap 'release_build_lock; rm -rf "$WORK"; rmdir "$FAST_ROOT/lock"' EXIT
+  STAGE="$WORK"
   python3 - "$WORK" <<'COPY'
 import os
 from pathlib import Path
@@ -255,8 +246,8 @@ if (( FAST )); then
   mkdir -p "$FAST_ROOT/src" "$FAST_ROOT/build"
   rsync -a --no-times --checksum --delete --exclude=.build "$WORK/" "$FAST_ROOT/src/"
   rm -rf "$WORK"
+  STAGE=""
   WORK="$FAST_ROOT/src"
-  trap 'release_build_lock; rmdir "$FAST_ROOT/lock"' EXIT
   ln -sfn "$FAST_ROOT/build" "$WORK/.build"
 else
   mkdir -p /tmp/unifieddev-dev-build
@@ -318,6 +309,7 @@ fi
 # keys anybody reads when they are already confused about which build they are
 # looking at. If the stamp cannot be written the bundle is unidentifiable, and
 # that is worth stopping for.
+ud_queue_release
 (( FAST )) && release_build_lock
 
 if (( IDENTITY )); then
