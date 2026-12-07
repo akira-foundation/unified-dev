@@ -11,6 +11,7 @@ enum AgentSwitcherProbe {
     static var isRequested: Bool { CommandLine.arguments.contains(flag) }
 
     static func runAndExit() -> Never {
+        Snapshot.refuseWithoutDatabase(flag: flag)
         NSApplication.shared.setActivationPolicy(.prohibited)
         Task { await run() }
         RunLoop.main.run()
@@ -26,7 +27,7 @@ enum AgentSwitcherProbe {
         let app = AppModel()
         await app.bootstrap()
         var failures = 0
-        for round in 1...ProbeHarness.count("--rounds", or: 3) {
+        for round in 1...max(1, ProbeHarness.count("--rounds", or: 3)) {
             for alone in [true, false] {
                 for kind in AgentKind.allCases {
                     let reading = await measure(kind, alone: alone, app: app, round: round)
@@ -67,10 +68,17 @@ enum AgentSwitcherProbe {
         var control: CGRect
         var detail: CGRect
 
-        var fits: Bool { shift == 0 && control.width > 0 && control.minX >= detail.minX && control.maxX <= detail.maxX }
+        var highlighted: Bool
+        var labelsFit: Bool
+        var spoken: Bool
+
+        var fits: Bool {
+            shift == 0 && control.width > 0 && control.minX >= detail.minX && control.maxX <= detail.maxX
+                && highlighted && labelsFit && spoken
+        }
 
         var line: String {
-            "\(kind.rawValue) shift=\(shift) control=\(control.minX)...\(control.maxX) detail=\(detail.minX)...\(detail.maxX) \(fits ? "fits" : "overflows")"
+            "\(kind.rawValue) shift=\(shift) control=\(control.minX)...\(control.maxX) detail=\(detail.minX)...\(detail.maxX) highlighted=\(highlighted) labelsFit=\(labelsFit) spoken=\(spoken) \(fits ? "fits" : "overflows")"
         }
     }
 
@@ -117,8 +125,28 @@ enum AgentSwitcherProbe {
             detail: CGRect(
                 x: SettingsWindowShell<SettingsTab, EmptyView>.sidebarWidth.min, y: 0,
                 width: host.view.bounds.maxX - SettingsWindowShell<SettingsTab, EmptyView>.sidebarWidth.min, height: 0
-            )
+            ),
+            highlighted: segmented?.selectedSegment == AgentKind.allCases.firstIndex(of: kind),
+            labelsFit: segmented.map(labelsFit) ?? false,
+            spoken: segmented.map(speaksEveryState) ?? false
         )
+    }
+
+    private static func labelsFit(_ control: NSSegmentedControl) -> Bool {
+        let font = control.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+        let segment = control.bounds.width / CGFloat(max(1, control.segmentCount))
+        return (0..<control.segmentCount).allSatisfy { index in
+            let label = (control.label(forSegment: index) ?? "") as NSString
+            return label.size(withAttributes: [.font: font]).width < segment
+        }
+    }
+
+    private static func speaksEveryState(_ control: NSSegmentedControl) -> Bool {
+        let group = control.accessibilityChildren()?.first as? NSAccessibilityProtocol
+        let children = group?.accessibilityChildren() ?? []
+        return children.count == control.segmentCount && children.allSatisfy { child in
+            ((child as? NSAccessibilityProtocol)?.accessibilityValue() as? String)?.isEmpty == false
+        }
     }
 
     private static func first<Found: NSView>(in view: NSView) -> Found? {

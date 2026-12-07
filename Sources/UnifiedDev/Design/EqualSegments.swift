@@ -3,10 +3,13 @@ import Core
 import SwiftUI
 
 struct EqualSegments<Value: Hashable>: NSViewRepresentable {
+    typealias NSViewType = ValuedSegmentedControl
+
     struct Segment {
         var value: Value
         var title: String
         var help: String?
+        var accessibilityValue: String?
     }
 
     let accessibilityLabel: String
@@ -15,8 +18,8 @@ struct EqualSegments<Value: Hashable>: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> NSSegmentedControl {
-        let control = NSSegmentedControl(
+    func makeNSView(context: Context) -> ValuedSegmentedControl {
+        let control = ValuedSegmentedControl(
             labels: [], trackingMode: .selectOne,
             target: context.coordinator, action: #selector(Coordinator.picked(_:))
         )
@@ -26,10 +29,11 @@ struct EqualSegments<Value: Hashable>: NSViewRepresentable {
         return control
     }
 
-    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+    func updateNSView(_ control: ValuedSegmentedControl, context: Context) {
         context.coordinator.parent = self
         control.setAccessibilityLabel(accessibilityLabel)
         control.segmentCount = segments.count
+        control.segmentValues = segments.map(\.accessibilityValue)
         for (index, segment) in segments.enumerated() {
             control.setLabel(segment.title, forSegment: index)
             control.setToolTip(segment.help, forSegment: index)
@@ -37,7 +41,7 @@ struct EqualSegments<Value: Hashable>: NSViewRepresentable {
         control.selectedSegment = segments.firstIndex { $0.value == selection } ?? -1
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView control: NSSegmentedControl, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView control: ValuedSegmentedControl, context: Context) -> CGSize? {
         let font = control.font ?? .systemFont(ofSize: NSFont.systemFontSize)
         let labels = segments.map { ($0.title as NSString).size(withAttributes: [.font: font]).width }.map(Double.init)
         let width = EqualSegmentsLayout.width(proposed: proposal.width.map(Double.init), labelWidths: labels)
@@ -56,5 +60,33 @@ struct EqualSegments<Value: Hashable>: NSViewRepresentable {
             guard parent.segments.indices.contains(control.selectedSegment) else { return }
             parent.selection = parent.segments[control.selectedSegment].value
         }
+    }
+}
+
+final class ValuedSegmentedControl: NSSegmentedControl {
+    override static var cellClass: AnyClass? {
+        get { ValuedSegmentedCell.self }
+        set { _ = newValue }
+    }
+
+    var segmentValues: [String?] {
+        get { (cell as? ValuedSegmentedCell)?.segmentValues ?? [] }
+        set { (cell as? ValuedSegmentedCell)?.segmentValues = newValue }
+    }
+}
+
+final class ValuedSegmentedCell: NSSegmentedCell {
+    var segmentValues: [String?] = []
+    private var isLabellingChildren = false
+
+    override func accessibilityChildren() -> [Any]? {
+        let children = super.accessibilityChildren()
+        guard !isLabellingChildren else { return children }
+        isLabellingChildren = true
+        defer { isLabellingChildren = false }
+        for (index, child) in (children ?? []).enumerated() where segmentValues.indices.contains(index) {
+            (child as? NSAccessibilityProtocol)?.setAccessibilityValue(segmentValues[index])
+        }
+        return children
     }
 }
