@@ -29,6 +29,7 @@ struct UnifiedDevApp: App {
         if SearchPanelProbe.isRequested { SearchPanelProbe.runAndExit() }
         if CanvasEditorProbe.isRequested { CanvasEditorProbe.runAndExit() }
         if PullRequestProvenanceProbe.isRequested { PullRequestProvenanceProbe.runAndExit() }
+        if AgentSwitcherProbe.isRequested { AgentSwitcherProbe.runAndExit() }
         #endif
         if BrowserViewportDemo.isRequested { BrowserViewportDemo.schedule() }
         CrashReportingService.shared.start()
