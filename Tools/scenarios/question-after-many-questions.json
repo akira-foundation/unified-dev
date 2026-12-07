@@ -1,0 +1,1824 @@
+{
+  "welcome": false,
+  "projects": [
+    {
+      "name": "lantern",
+      "files": {
+        "src/wick.txt": "trimmed\n"
+      },
+      "commits": [
+        "Trim the wick"
+      ],
+      "workspaces": [
+        {
+          "name": "Publishing",
+          "branch": "publishing",
+          "chats": [
+            {
+              "title": "Release",
+              "messages": [
+                {
+                  "from": "user",
+                  "text": "Get the release notes ready and ask me before anything goes out, because the last one went to the wrong list and nobody noticed until the morning after."
+                },
+                {
+                  "from": "agent",
+                  "text": "The notes are drafted. One thing to settle first."
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 1: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 2: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 3: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 4: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 5: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 6: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 7: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 8: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 9: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 10: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 11: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 12: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 13: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 14: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 15: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 16: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 17: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 18: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 19: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 20: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 21: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 22: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 23: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 24: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 25: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 26: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 27: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 28: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 29: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 30: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 31: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 32: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 33: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 34: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 35: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 36: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 37: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 38: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 39: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 40: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 41: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 42: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 43: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 44: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 45: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 46: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 47: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 48: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 49: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 50: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 51: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 52: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 53: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 54: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 55: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 56: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 57: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 58: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 59: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 60: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 61: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 62: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 63: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 64: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 65: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 66: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 67: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 68: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 69: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 70: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 71: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 72: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 73: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 74: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 75: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 76: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 77: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 78: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 79: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Step",
+                        "question": "Earlier decision number 80: which way should this one go?",
+                        "options": [
+                          {
+                            "label": "Left",
+                            "description": "The first way."
+                          },
+                          {
+                            "label": "Right",
+                            "description": "The second way."
+                          }
+                        ],
+                        "answer": "Left"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "from": "agent",
+                  "question": {
+                    "parts": [
+                      {
+                        "header": "Publish",
+                        "question": "The notes are written, the changelog is regenerated and the tag is ready on the release branch. Where should they go now: published straight away to the public page, held as a draft for you to read through, sent to the mailing list only, or kept on disk until the next release so both go out together in one announcement?",
+                        "options": [
+                          {
+                            "label": "Publish now (Recommended)",
+                            "description": "The public page and the feed get the notes immediately, and the tag is pushed with them."
+                          },
+                          {
+                            "label": "Hold as a draft",
+                            "description": "Everything is prepared and waits for you to press publish yourself."
+                          },
+                          {
+                            "label": "Mailing list only",
+                            "description": "The list hears about it, the public page stays as it is until later."
+                          },
+                          {
+                            "label": "Keep for the next release",
+                            "description": "Nothing goes out today, and the two sets of notes are merged into one."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
