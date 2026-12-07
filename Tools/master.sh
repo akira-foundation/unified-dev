@@ -91,8 +91,10 @@ build_in_worktree() {
 source "$PWD/Tools/build-queue.sh"
 ud_build_background
 trap ud_queue_release EXIT
+trap 'ud_queue_release; exit 143' TERM
 ud_queue_take
-build_in_worktree swift build -c release $(ud_build_jobs) --product UnifiedDev --scratch-path /tmp/unifieddev-master-build
+master_jobs=($(ud_build_jobs))
+build_in_worktree swift build -c release "${master_jobs[@]}" --product UnifiedDev --scratch-path /tmp/unifieddev-master-build
 
 # The worktree holds whatever that ref held, and the build script has only lived
 # in Tools since today. Pinning to a commit from before the move is the whole

@@ -52,7 +52,7 @@ ud_build_jobs() {
 }
 
 ud_process_started() {
-  ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
+  LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
 ud_lock_alive() {
@@ -68,7 +68,10 @@ ud_lock_alive() {
 ud_lock_try() {
   local file="$1" stamp holder
   stamp="pid=$$ started_at=$(ud_process_started $$)| slug=${PWD:t} branch=$(git branch --show-current 2>/dev/null || true) since=$(date +%H:%M:%S)"
-  mkdir -p "${file:h}"
+  if ! mkdir -p "${file:h}" 2>/dev/null || [[ ! -w "${file:h}" ]]; then
+    print -ru2 -- "==> cannot write the lock directory ${file:h}"
+    return 2
+  fi
   ( setopt noclobber; print -r -- "$stamp" >"$file" ) 2>/dev/null && return 0
   holder="$(cat "$file" 2>/dev/null || true)"
   [[ -z "$holder" ]] && return 1
@@ -83,7 +86,8 @@ ud_lock_try() {
     if [[ "$(cat "$file.$$" 2>/dev/null)" == "$holder" ]]; then
       rm -f "$file.$$"
     else
-      mv -n "$file.$$" "$file" 2>/dev/null || rm -f "$file.$$"
+      mv -n "$file.$$" "$file" 2>/dev/null
+      rm -f "$file.$$"
     fi
   fi
   ( setopt noclobber; print -r -- "$stamp" >"$file" ) 2>/dev/null

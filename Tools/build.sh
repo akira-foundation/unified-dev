@@ -33,6 +33,7 @@ while (( $# )); do
 done
 (( ${BUILD_ARGS[(I)--jobs]} )) || BUILD_ARGS+=($(ud_build_jobs))
 trap ud_queue_release EXIT
+trap 'ud_queue_release; exit 143' TERM
 ud_queue_take
 
 echo "==> swift build -c $CONFIG"

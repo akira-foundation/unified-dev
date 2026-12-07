@@ -139,6 +139,7 @@ ud_refuse_real_app "$DEST"
 echo "==> $RESOLVED  $SUBJECT"
 
 trap finish EXIT
+trap 'finish; exit 143' TERM
 take_build_lock
 ud_queue_take
 

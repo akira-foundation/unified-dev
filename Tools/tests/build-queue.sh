@@ -29,7 +29,7 @@ wait_for() {
 count() { ls "$1" 2>/dev/null | grep -cE "$2" || true; }
 
 run_lib() {
-  env -u CI -u GITHUB_ACTIONS UD_BUILD_QUEUE_POLL=0.1 UD_BUILD_QUEUE_DIR="$1" zsh -c "source '$LIB'; $2"
+  timeout 10 env -u CI -u GITHUB_ACTIONS UD_BUILD_QUEUE_POLL=0.1 UD_BUILD_QUEUE_DIR="$1" zsh -c "source '$LIB'; $2"
 }
 
 jobs_case() {
@@ -114,6 +114,37 @@ else
   grep -q "written by hand" "$work/hand.err" && pass "a reservation written by hand is left alone and reported" || fail "no report for a hand reservation"
 fi
 [[ "$(cat "$orphan/slot.1")" == "kept for the owner" ]] || fail "the hand reservation was changed"
+
+locale_dir="$work/locale"
+cat > "$work/locale-holder.sh" <<EOF
+#!/bin/zsh
+set -euo pipefail
+source '$LIB'
+trap ud_queue_release EXIT
+ud_queue_take
+touch "$work/in.locale"
+while [[ ! -e "$work/go.locale" ]]; do sleep 0.1; done
+EOF
+env -u CI -u GITHUB_ACTIONS LC_ALL=pt_PT.UTF-8 TZ=Asia/Tokyo UD_BUILD_SLOTS=1 UD_BUILD_QUEUE_POLL=0.1 \
+  UD_BUILD_QUEUE_DIR="$locale_dir" zsh "$work/locale-holder.sh" >/dev/null 2>&1 &
+holders+=($!)
+if wait_for '[[ -e "$work/in.locale" ]]'; then
+  if timeout 3 env -u CI -u GITHUB_ACTIONS LC_ALL=C TZ=UTC UD_BUILD_SLOTS=1 UD_BUILD_QUEUE_POLL=0.1 \
+    UD_BUILD_QUEUE_DIR="$locale_dir" zsh -c "source '$LIB'; ud_queue_take" >/dev/null 2>&1; then
+    fail "a live holder under another locale and time zone was taken over"
+  else
+    pass "a live holder under another locale and time zone keeps its slot"
+  fi
+else
+  fail "the locale holder never got a slot"
+fi
+touch "$work/go.locale"
+
+if run_lib "/dev/null/queue" "ud_queue_take" >/dev/null 2>"$work/unwritable.err"; then
+  fail "an unwritable queue directory was accepted"
+else
+  grep -q "cannot write" "$work/unwritable.err" && pass "an unwritable queue directory stops with a message" || fail "no message for an unwritable queue directory"
+fi
 
 full="$work/full"
 mkdir -p "$full"
