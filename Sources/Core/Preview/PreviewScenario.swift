@@ -172,16 +172,18 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
         public var model: String?
         public var messages: [Line]
         public var suggestions: [Suggestion]
+        public var side: Side?
 
         public init(
             title: String, agent: AgentKind? = nil, model: String? = nil, messages: [Line],
-            suggestions: [Suggestion] = []
+            suggestions: [Suggestion] = [], side: Side? = nil
         ) {
             self.title = title
             self.agent = agent
             self.model = model
             self.messages = messages
             self.suggestions = suggestions
+            self.side = side
         }
 
         public init(from decoder: Decoder) throws {
@@ -191,6 +193,7 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
             model = try container.decodeIfPresent(String.self, forKey: .model)
             messages = try container.decodeIfPresent([Line].self, forKey: .messages) ?? []
             suggestions = try container.decodeIfPresent([Suggestion].self, forKey: .suggestions) ?? []
+            side = try container.decodeIfPresent(Side.self, forKey: .side)
         }
     }
 

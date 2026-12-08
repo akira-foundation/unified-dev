@@ -278,6 +278,7 @@ final class WorkspaceModel {
             prepareActiveTranscript()
         }
         SwitchTrace.mark("sessions.prepared", workspace: workspace.id)
+        if isFirstRead { await adoptSeededSideConversations(in: fresh) }
         if isFirstRead { Task { await wakeQueuedCanvasComments() } }
         Task { await sendOpenCanvasCommentsAwaitingChat() }
     }

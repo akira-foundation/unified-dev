@@ -138,3 +138,25 @@ extension WorkspaceModel {
         }
     }
 }
+
+extension WorkspaceModel {
+    func adoptSeededSideConversations(in sessions: [Session]) async {
+        guard let store else { return }
+        for child in sessions {
+            guard let parentID = child.sideConversationParentID, sideConversations[parentID] == nil,
+                  let parentSession = sessions.first(where: { $0.id == parentID }),
+                  (try? await store.setting(PreviewScenario.shownSideConversationKey(child.id))) == "1"
+            else { continue }
+            let state = SideConversationState()
+            guard case .open(let opening) = state.lifecycle.start(),
+                  state.lifecycle.opened(child.id, generation: opening.generation),
+                  state.lifecycle.ready(generation: opening.generation) != nil else { continue }
+            sideConversations[parentID] = state
+            let side = transcript(for: child)
+            state.transcript = side
+            state.snapshot = try? await store.sideConversationSnapshot(sessionID: child.id)
+            await side.load()
+            if parentID == activeSessionID { showSideConversation(of: transcript(for: parentSession)) }
+        }
+    }
+}
