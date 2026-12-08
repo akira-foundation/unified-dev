@@ -5,7 +5,7 @@ import Core
 struct AgentsSettingsView: View {
     @Environment(AppModel.self) private var app
 
-    @State private var selection: AgentKind = .claudeCode
+    @State private var selection: AgentKind
     @State private var statuses: [AgentKind: AgentStatus] = [:]
     @State private var overrides: [AgentKind: String] = [:]
     @State private var catalog: AgentCatalog?
@@ -16,6 +16,11 @@ struct AgentsSettingsView: View {
     @State private var pathDraft = ""
     @State private var draftKind: AgentKind = .claudeCode
     @FocusState private var isEditingPath: Bool
+
+    init(selection: AgentKind = .claudeCode) {
+        _selection = State(initialValue: selection)
+        _draftKind = State(initialValue: selection)
+    }
 
     private var status: AgentStatus? { statuses[selection] }
 
@@ -31,17 +36,9 @@ struct AgentsSettingsView: View {
         Form {
             ProviderIdleSettingsSection()
             Section {
-                Picker("Agent", selection: $selection) {
-                    ForEach(AgentKind.allCases) { kind in
-                        Text(kind.label)
-                            .tag(kind)
-                            .accessibilityValue(
-                                statuses[kind].map { stateTitle($0.connection) } ?? "Checking"
-                            )
-                    }
+                AgentSwitcher(selection: $selection) { kind in
+                    statuses[kind].map { stateTitle($0.connection) } ?? "Checking"
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
             }
 
             if let saveFailure {
