@@ -168,6 +168,9 @@ jobs:
       - name: Check a release waits for the tests on its tagged commit
         run: zsh Tools/release/tests/test-gate.sh
 
+      - name: Check the compile queue, the job limit and the background priority
+        run: zsh Tools/tests/build-queue.sh
+
       - name: Install git-cliff
         uses: taiki-e/install-action@9114bf4d891761788c546334fd37538eae1bf8b3 # v2.87.16
         with:
