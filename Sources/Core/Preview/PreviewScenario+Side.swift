@@ -18,10 +18,12 @@ extension PreviewScenario {
 
         public func texts() -> [(speaker: Line.Speaker, text: String)] {
             messages.enumerated().map { place, line in
-                guard place == 0, let reply = ReplyQuote(selection: quote) else { return (line.from, line.text) }
+                guard place == 0, let reply = ReplyQuote(selection: trimmedQuote) else { return (line.from, line.text) }
                 return (line.from, ReplyQuote.message(line.text, quoting: [reply]))
             }
         }
+
+        var trimmedQuote: String { quote.trimmingCharacters(in: .whitespacesAndNewlines) }
 
         func problems(in chat: Chat) -> [String] {
             var found = quoteProblems(in: chat)
@@ -38,7 +40,7 @@ extension PreviewScenario {
         }
 
         private func quoteProblems(in chat: Chat) -> [String] {
-            let quoted = quote.trimmingCharacters(in: .whitespacesAndNewlines)
+            let quoted = trimmedQuote
             guard !quoted.isEmpty else { return ["the side conversation of \"\(chat.title)\" quotes nothing"] }
             guard chat.messages.contains(where: { $0.from == .agent && $0.text.contains(quoted) }) else {
                 return ["the side conversation of \"\(chat.title)\" quotes a passage no agent reply in it says"]

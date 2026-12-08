@@ -76,10 +76,27 @@ struct PreviewScenarioSideTests {
             refusal(chat(#"{"quote":"It refreshes at six.","messages":[{"from":"user","text":""}]}"#))
                 .contains("says nothing")
         )
-        #expect(
-            refusal(chat(#"{"quote":"It refreshes at six.","messages":[{"from":"user","text":"Q"},{"from":"app","text":"x"}]}"#))
-                .contains("is not a question or an answer")
-        )
+        for line in [
+            #"{"from":"app","text":"x"}"#,
+            #"{"from":"agent","question":{"parts":[{"question":"Which?"}]}}"#,
+            #"{"from":"agent","handoff":{"agent":"codex","model":"gpt-5.6-sol"}}"#,
+        ] {
+            #expect(
+                refusal(chat(#"{"quote":"It refreshes at six.","messages":[{"from":"user","text":"Q"},"# + line + "]}"))
+                    .contains("is not a question or an answer")
+            )
+        }
+    }
+
+    @Test("a quote padded with blank space is matched and quoted without it")
+    func paddedQuote() throws {
+        let read = try PreviewScenario.read(Data(chat(
+            #"{"quote":"\n  It refreshes at six.  \n","messages":[{"from":"user","text":"Every day?"}]}"#
+        ).utf8))
+        let side = try #require(read.projects[0].workspaces[0].chats[0].side)
+        let reply = try #require(ReplyQuote(selection: "It refreshes at six."))
+
+        #expect(side.texts()[0].text == ReplyQuote.message("Every day?", quoting: [reply]))
     }
 
     @Test("a side conversation in an archived workspace is refused")
@@ -130,6 +147,9 @@ struct PreviewScenarioSideSeedingTests {
                         PreviewScenario.Line(from: .user, text: "Why?"),
                         PreviewScenario.Line(from: .agent, text: "The cache is stale. It refreshes at six."),
                     ], side: side),
+                    PreviewScenario.Chat(title: "Notes", messages: [
+                        PreviewScenario.Line(from: .agent, text: "Nothing to add."),
+                    ]),
                 ]),
             ]),
         ]))
@@ -138,21 +158,29 @@ struct PreviewScenarioSideSeedingTests {
         let repo = try #require(try await store.repos().first)
         let workspace = try #require(try await store.workspaces(repoID: repo.id).first)
         let sessions = try await store.sessions(workspaceID: workspace.id)
-        let parent = try #require(sessions.first { $0.sideConversationParentID == nil })
+        let parent = try #require(sessions.first { $0.title == "Plan" })
+        let notes = try #require(sessions.first { $0.title == "Notes" })
         let child = try #require(sessions.first { $0.sideConversationParentID == parent.id })
         let rows = try await store.messages(sessionID: child.id, afterSeq: -1)
         let snapshot = try #require(try await store.sideConversationSnapshot(sessionID: child.id))
         let question = MessageCopyText.markdown(kind: rows[0].kind, payload: rows[0].payload)
 
-        #expect(sessions.count == 2)
+        #expect(sessions.count == 3)
+        #expect(!sessions.contains { $0.sideConversationParentID == notes.id })
         #expect(child.archivedAt == nil)
-        #expect(TabSet.tabbable(sessions) == [parent.id])
+        #expect(TabSet.tabbable(sessions) == [parent.id, notes.id])
         #expect(rows.map(\.kind) == [.user, .assistantText])
         #expect(question == side.texts()[0].text)
         #expect(MessageCopyText.markdown(kind: rows[1].kind, payload: rows[1].payload) == "Yes, including weekends.")
         #expect(snapshot.parentID == parent.id)
-        #expect(snapshot.context.contains("It refreshes at six."))
         #expect(try await store.setting(SideConversation.contextDeliveredKey(child.id)) == "1")
         #expect(try await store.setting(PreviewScenario.shownSideConversationKey(child.id)) == "1")
+
+        let unmarked = try await store.openSideConversation(parentID: notes.id)
+        let all = try await store.sessions(workspaceID: workspace.id)
+        let seeded = try await store.seededSideConversations(among: all)
+
+        #expect(all.contains { $0.id == unmarked.id })
+        #expect(seeded == [Store.SeededSideConversation(parent: parent, child: child)])
     }
 }

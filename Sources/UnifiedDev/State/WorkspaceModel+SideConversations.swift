@@ -141,22 +141,22 @@ extension WorkspaceModel {
 
 extension WorkspaceModel {
     func adoptSeededSideConversations(in sessions: [Session]) async {
-        guard let store else { return }
-        for child in sessions {
-            guard let parentID = child.sideConversationParentID, sideConversations[parentID] == nil,
-                  let parentSession = sessions.first(where: { $0.id == parentID }),
-                  (try? await store.setting(PreviewScenario.shownSideConversationKey(child.id))) == "1"
-            else { continue }
+        guard let store, PreviewIdentity.isPreview(bundleIdentifier: Bundle.main.bundleIdentifier),
+              let seeded = try? await store.seededSideConversations(among: sessions) else { return }
+        for pair in seeded where sideConversations[pair.parent.id] == nil {
             let state = SideConversationState()
             guard case .open(let opening) = state.lifecycle.start(),
-                  state.lifecycle.opened(child.id, generation: opening.generation),
+                  state.lifecycle.opened(pair.child.id, generation: opening.generation),
                   state.lifecycle.ready(generation: opening.generation) != nil else { continue }
-            sideConversations[parentID] = state
-            let side = transcript(for: child)
-            state.transcript = side
-            state.snapshot = try? await store.sideConversationSnapshot(sessionID: child.id)
-            await side.load()
-            if parentID == activeSessionID { showSideConversation(of: transcript(for: parentSession)) }
+            sideConversations[pair.parent.id] = state
+            state.transcript = transcript(for: pair.child)
+            state.snapshot = try? await store.sideConversationSnapshot(sessionID: pair.child.id)
+            await state.transcript?.load()
+            guard pair.parent.id == activeSessionID else {
+                state.lifecycle.hide()
+                continue
+            }
+            showSideConversation(of: transcript(for: pair.parent))
         }
     }
 }
