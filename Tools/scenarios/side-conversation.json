@@ -1,0 +1,38 @@
+{
+  "welcome": false,
+  "projects": [
+    {
+      "name": "harbour-tides",
+      "files": {
+        "README.md": "# Harbour Tides\n\nReads tide tables and tells the harbour office when the next berth window opens.\n",
+        "Sources/TideTable.swift": "struct TideTable {\n    var readings: [Reading]\n}\n"
+      },
+      "commits": ["Read the tide table", "Cache the morning readings"],
+      "workspaces": [
+        {
+          "name": "Berth windows",
+          "branch": "berth-windows",
+          "chats": [
+            {
+              "title": "Berth windows",
+              "messages": [
+                { "from": "user", "text": "Why does the berth window sometimes open an hour late?" },
+                {
+                  "from": "agent",
+                  "text": "The window is computed from the cached morning readings rather than the live table. `TideTable` is loaded once at six and never refreshed, so when the harbour office publishes a correction later in the day the window keeps using the old high water.\n\nThe hour comes from daylight saving. The cached readings are stored in local time without an offset, and on the days the clocks change the comparison against the live clock is out by exactly sixty minutes.\n\nThe fix is to store each reading with its offset and to refresh the table whenever the office publishes a correction. I have a draft of both changes ready to show you."
+                }
+              ],
+              "side": {
+                "quote": "The cached readings are stored in local time without an offset, and on the days the clocks change the comparison against the live clock is out by exactly sixty minutes.",
+                "messages": [
+                  { "from": "user", "text": "Does this affect the readings already in the cache?" },
+                  { "from": "agent", "text": "Only the ones taken on the two changeover days each year. The rest compare correctly, so the cache can stay and those two days are rebuilt when the table refreshes." }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
