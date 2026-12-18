@@ -230,6 +230,12 @@ what agents now have to do instead. `Tools/release/tests/breaking-bump.sh` holds
 commit derives no major and that any other break after a 1.x tag still derives 2.0.0, and the
 `lint` job runs it.
 
+The same mechanism excuses a feature from the minor. `d8c58634` on `release/1.3.1` is the cherry-pick of
+`fa9cad05`, a scenario that seeds the preview app for the quick search panel: nobody running the app
+gets anything from it, so 1.3.1 lists it as the `test` it is. The pattern names the cherry-pick's
+trailer, so the original on `develop` stays a feature and reaches 1.4.0.
+`Tools/release/tests/excused-feature.sh` holds both halves.
+
 An excuse is for a mistake already merged, not a way to keep marking commits breaking and waving
 them through. Removing a symbol nothing outside the repository can import is not a break in the
 first place, and the commit should say so before it lands.
