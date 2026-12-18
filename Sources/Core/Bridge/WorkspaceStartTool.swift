@@ -99,7 +99,7 @@ public struct WorkspaceStartTool: BridgeToolHandling {
                     "type": .string("string"),
                     "description": .string(
                         "What to call it in the sidebar, in a few words on one line, up to \(WorkspaceName.limit) "
-                            + "characters. Its branch is named after it too. Leave it out and Unified Dev "
+                            + "characters. A new branch is named after it too. Leave it out and Unified Dev "
                             + "names both from the task."
                     ),
                 ]),

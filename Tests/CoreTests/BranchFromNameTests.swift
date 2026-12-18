@@ -6,12 +6,18 @@ import Foundation
 struct BranchFromNameTests {
     private let orchestratorPrompt = "Fala português com o owner. Código, commits e PRs em inglês.\n\nWork on #50."
 
-    @Test("a slug folds accents into plain ASCII", arguments: [
+    @Test("a slug is plain ASCII, whatever the script it was written in", arguments: [
         ("Fala português com o owner. Código", "fala-portugues-com-owner-codigo"),
         ("Corrigir a extração do ficheiro", "corrigir-extracao-do-ficheiro"),
         ("Ligar import GTFS à app", "ligar-import-gtfs-app"),
+        ("Größe ändern", "grosse-andern"),
+        ("Øresund crossing", "oresund-crossing"),
+        ("Ｆｉｘ ｂｕｇ", "fix-bug"),
+        ("Исправить баг", "ispravit-bag"),
+        ("Пользователь объект", "polzovatel-obekt"),
+        ("Ђорђе", "dorde"),
     ])
-    func foldsAccents(prompt: String, expected: String) {
+    func slugIsASCII(prompt: String, expected: String) {
         let slug = Git.slug(from: prompt)
         #expect(slug == expected)
         let isASCII = slug.unicodeScalars.allSatisfy { $0.isASCII }
@@ -28,6 +34,8 @@ struct BranchFromNameTests {
         ("#46 Acessibilidade", "46-acessibilidade"),
         ("#50 Verificar extração Plan session", "50-verificar-extracao-plan-session"),
         ("#43 Ligar import GTFS à app", "43-ligar-import-gtfs-app"),
+        ("#4 Acessibilidade", "4-acessibilidade"),
+        ("Workspace", "workspace"),
     ])
     func nameDecides(name: String, expected: String) {
         #expect(Git.branchStem(prompt: orchestratorPrompt, prefix: nil, name: name) == expected)
@@ -43,9 +51,15 @@ struct BranchFromNameTests {
         #expect(Git.branchStem(prompt: orchestratorPrompt, prefix: "kid", branch: "chosen", name: "#46 Acessibilidade") == "chosen")
     }
 
+    @Test("the namer's branch is refused when it holds no word a branch can carry")
+    func namerBranchWithNoWordsIsRefused() {
+        #expect(WorkspaceNaming.cleanBranch("🚀✨") == nil)
+        #expect(WorkspaceNaming.cleanBranch("feature/Ђорђе") == "dorde")
+    }
+
     @Test("a name with nothing a branch can carry falls back to the prompt")
     func unusableNameFallsBack() {
-        #expect(Git.branchStem(prompt: "Fix the flaky test", prefix: nil, name: "日本語") == "fix-flaky-test")
+        #expect(Git.branchStem(prompt: "Fix the flaky test", prefix: nil, name: "🚀✨") == "fix-flaky-test")
     }
 }
 
