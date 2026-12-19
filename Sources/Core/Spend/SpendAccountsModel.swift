@@ -59,13 +59,13 @@ public final class SpendAccountsModel {
         generation += 1
         let ticket = generation
         task?.cancel()
-        let task = Task { [weak self] in
+        let reading = Task { [weak self] in
             let state = await read(span, now)
             guard let self, self.generation == ticket else { return }
             if self.stamped != now { self.stamped = now }
             if self.state != state { self.state = state }
         }
-        self.task = task
-        return task
+        task = reading
+        return reading
     }
 }
