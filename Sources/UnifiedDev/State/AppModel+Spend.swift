@@ -39,7 +39,7 @@ extension AppModel {
         var loaded = spendDaysState
         loaded.apply(read)
         if spendDaysState != loaded { spendDaysState = loaded }
-        if let span = spendAccountsSpan { loadSpendAccounts(span: span) }
+        reloadSpendAccounts()
         let census = (try? await store.setting(SpendCensus.settingKey))
             .flatMap { try? JSONDecoder().decode(SpendCensus.self, from: Data($0.utf8)) }
         if let census, spendCensus != census { spendCensus = census }
@@ -49,26 +49,28 @@ extension AppModel {
         SpendBoard.make(spendInput(span: span, at: now))
     }
 
-    func loadSpendAccounts(span: SpendSpan, at now: Date = Date()) {
-        guard let store else { return }
-        spendAccountsSpan = span
-        spendAccountsTask?.cancel()
-        let input = SpendBoard.Input(
-            days: profileSpendDays, standing: spendDaysState.standing, window: span, now: now, calendar: .current
-        )
-        let profile = activeProfileID
-        spendAccountsTask = Task { [weak self] in
-            let state = await SpendBoard.accountsState(input, reading: store, in: profile)
-            guard !Task.isCancelled, let self, self.spendAccounts != state else { return }
-            self.spendAccounts = state
-        }
+    func showSpendAccounts(span: SpendSpan, as viewer: SpendViewerID) {
+        guard let read = spendAccountsReader() else { return }
+        spendAccounts.show(viewer, span: span, read: read)
     }
 
-    func unloadSpendAccounts() {
-        spendAccountsSpan = nil
-        spendAccountsTask?.cancel()
-        spendAccountsTask = nil
-        spendAccounts = .notRead
+    func reloadSpendAccounts() {
+        guard let read = spendAccountsReader() else { return }
+        spendAccounts.reload(read: read)
+    }
+
+    private func spendAccountsReader() -> SpendAccountsModel.Reader? {
+        guard let store else { return nil }
+        let days = profileSpendDays
+        let standing = spendDaysState.standing
+        let profile = activeProfileID
+        return { span, now in
+            await SpendBoard.accountsState(
+                SpendBoard.Input(days: days, standing: standing, window: span, now: now, calendar: .current),
+                reading: store,
+                in: profile
+            )
+        }
     }
 
     private var profileSpendDays: [SpendDay] {
