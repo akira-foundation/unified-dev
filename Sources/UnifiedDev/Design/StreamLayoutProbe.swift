@@ -11,6 +11,7 @@ enum StreamLayoutProbe {
 
     private static var characters: Int { ProbeHarness.count("--stream-layout-characters", or: 20_000) }
     private static var chunk: Int { ProbeHarness.count("--stream-layout-chunk", or: 20) }
+    private static var width: CGFloat { ProbeHarness.points("--stream-layout-width", or: 560) }
 
     static func runAndExit() -> Never {
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -23,7 +24,7 @@ enum StreamLayoutProbe {
     private static func run() async {
         let text = StreamMarkdownProbe.reply(characters: characters)
         let window = NSWindow(
-            contentRect: NSRect(x: -9000, y: -9000, width: 820, height: 900),
+            contentRect: NSRect(x: -9000, y: -9000, width: width, height: 900),
             styleMask: [.borderless], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
@@ -31,7 +32,7 @@ enum StreamLayoutProbe {
             AnyView(MarkdownSelectionProbe.root(actions: TranscriptLinkActions(), text: shown, isStreaming: streaming))
         }
         let host = NSHostingView(rootView: answer("", streaming: true))
-        host.frame = NSRect(x: 0, y: 0, width: 820, height: 900)
+        host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
 
@@ -55,17 +56,23 @@ enum StreamLayoutProbe {
         let views = MarkdownSelectionProbe.textViews(in: host)
         let streamed = views.first?.textStorage?.string ?? ""
         let streamedHeight = views.first?.frame.height ?? 0
+        let heights = shownAndMeasured(views.first)
         host.rootView = answer(text, streaming: false)
         host.layoutSubtreeIfNeeded()
         let finished = MarkdownSelectionProbe.textViews(in: host).first
         let tenths = buckets(samples)
         let first = tenths.first?.layout ?? 0, last = tenths.last?.layout ?? 0
         let matches = streamed == finished?.textStorage?.string && streamedHeight == finished?.frame.height
+            && heights.shown == heights.measured && heights.shown == streamedHeight
         harness.write(.object([
-            "passed": .bool(matches && views.count == 1 && last <= first * 4 + 1),
+            "passed": .bool(matches && views.count == 1 && last <= first * 3 + 0.5),
             "characters": .integer(text.count),
             "flushes": .integer(samples.count),
             "chunkCharacters": .integer(chunk),
+            "windowWidth": .number(Double(width)),
+            "textWidth": .number(Double(views.first?.frame.width ?? 0)),
+            "shownLayoutHeight": .number(Double(heights.shown)),
+            "measuredLayoutHeight": .number(Double(heights.measured)),
             "textViews": .integer(views.count),
             "streamedMatchesFinished": .bool(matches),
             "streamedHeight": .number(Double(streamedHeight)),
@@ -76,6 +83,14 @@ enum StreamLayoutProbe {
         ]), echo: true)
         window.close()
         exit(0)
+    }
+
+    private static func shownAndMeasured(_ view: LinkTextView?) -> (shown: CGFloat, measured: CGFloat) {
+        guard let view, let storage = view.textStorage, let layout = view.layoutManager,
+              let container = view.textContainer, let overlay = view.markdown else { return (-1, -2) }
+        layout.ensureLayout(for: container)
+        let shown = ceil(layout.usedRect(for: container).height)
+        return (shown, overlay.measuring.height(at: Double(container.containerSize.width), of: storage))
     }
 
     private struct Sample {

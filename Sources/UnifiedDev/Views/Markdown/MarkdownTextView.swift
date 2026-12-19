@@ -3,8 +3,6 @@ import Core
 import SwiftUI
 
 struct MarkdownTextView: NSViewRepresentable {
-    static var probeLayoutTap: ((Double) -> Void)?
-
     var content: MarkdownText
     var actions: TranscriptLinkActions
     var runsCommands: Bool
@@ -41,25 +39,6 @@ struct MarkdownTextView: NSViewRepresentable {
         view.markdown?.apply(content, to: view)
         if view.markdown?.hostsAreStale == true { view.needsLayout = true }
     }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: LinkTextView, context: Context) -> CGSize? {
-        let started = Self.probeLayoutTap == nil ? 0 : ProcessInfo.processInfo.systemUptime
-        defer { Self.probeLayoutTap?(ProcessInfo.processInfo.systemUptime - started) }
-        guard let container = nsView.textContainer, let layout = nsView.layoutManager else { return nil }
-        let plan = TextMeasurePlan.plan(
-            proposed: proposal.width.map(Double.init), ideal: Double(TranscriptLayout.proseMeasure),
-            laidOut: Double(container.containerSize.width)
-        )
-        let wanted = CGSize(width: CGFloat(plan.layoutWidth), height: CGFloat.greatestFiniteMagnitude)
-        if container.containerSize != wanted {
-            container.containerSize = wanted
-            nsView.needsLayout = true
-        }
-        layout.ensureLayout(for: container)
-        let width = CGFloat(plan.reportedWidth)
-        guard nsView.textStorage?.length ?? 0 > 0 else { return CGSize(width: width, height: 0) }
-        return CGSize(width: width, height: ceil(layout.usedRect(for: container).height))
-    }
 }
 
 @MainActor
@@ -74,6 +53,7 @@ final class MarkdownTextOverlay {
     }
 
     var chrome: Chrome?
+    let measuring = MarkdownMeasuringLayouts()
     private var content: MarkdownText?
     private var hosts: [Int: (header: MarkdownChromeHost, footer: MarkdownChromeHost)] = [:]
     private var signatures: [Int: HostSignature] = [:]
