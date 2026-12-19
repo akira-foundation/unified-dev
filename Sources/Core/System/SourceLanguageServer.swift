@@ -15,7 +15,7 @@ public actor SourceLanguageServer {
     private let laravel: Bool
     private var root: String?
     private var fileRegistrations: Set<String> = []
-    private let process = Process()
+    private var child: WatchedChild?
     private let input = Pipe()
     private let output = Pipe()
     private var reader: Task<Void, Never>?
@@ -34,7 +34,12 @@ public actor SourceLanguageServer {
     public var isStopped: Bool { stopped }
     public func close() { stop() }
 
-    public init(laravel: Bool = false) { self.laravel = laravel }
+    private let environment: [String: String]?
+
+    public init(laravel: Bool = false, environment: [String: String]? = nil) {
+        self.laravel = laravel
+        self.environment = environment
+    }
 
     public func definition(root: String, path: String, text: String, offset: Int, language: Language) async throws -> [CodeLocation] {
         try await lookup(root: root, path: path, text: text, offset: offset, language: language, references: false)
@@ -183,16 +188,22 @@ public actor SourceLanguageServer {
             let data = handle.availableData
             if data.isEmpty { continuation.finish() } else { continuation.yield(data) }
         }
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.currentDirectoryURL = URL(fileURLWithPath: root)
-        process.environment = Shell.environment()
-        process.standardInput = input
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        let discarded = open("/dev/null", O_WRONLY | O_CLOEXEC)
+        defer {
+            if discarded >= 0 { Darwin.close(discarded) }
+            try? input.fileHandleForReading.close()
+            try? output.fileHandleForWriting.close()
+        }
         Shell.countSpawn()
-        do { try process.run() } catch { stop(); throw error }
+        do {
+            child = try WatchedChild.start(
+                executable: executable, arguments: arguments, environment: environment ?? Shell.environment(),
+                cwd: root, qualityOfService: .default,
+                standardInput: input.fileHandleForReading.fileDescriptor,
+                standardOutput: output.fileHandleForWriting.fileDescriptor, standardError: discarded
+            )
+        } catch { stop(); throw error }
         reader = Task { [weak self] in
             for await data in stream {
                 guard !Task.isCancelled else { return }
@@ -307,7 +318,7 @@ public actor SourceLanguageServer {
         pending.removeAll()
         for continuation in requests { continuation.resume(throwing: SourceLanguageServerError.failed("The language server stopped.")) }
         try? input.fileHandleForWriting.close()
-        if process.isRunning { process.terminate() }
+        child?.signalGroup(SIGTERM)
     }
 }
 
