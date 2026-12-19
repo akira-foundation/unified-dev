@@ -25,6 +25,7 @@ struct UnifiedDevApp: App {
         if RepoOrchestratorProbe.isRequested { RepoOrchestratorProbe.runAndExit() }
         if UpdateAlertProbe.isRequested { UpdateAlertProbe.runAndExit() }
         if DiscardAlertProbe.isRequested { DiscardAlertProbe.runAndExit() }
+        if AboutPanelProbe.isRequested { AboutPanelProbe.runAndExit() }
         if ArchiveRetentionProbe.isRequested { ArchiveRetentionProbe.runAndExit() }
         if ProfileProbe.isRequested { ProfileProbe.runAndExit() }
         if NotificationBellProbe.isRequested { NotificationBellProbe.runAndExit() }
