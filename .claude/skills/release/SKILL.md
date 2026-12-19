@@ -42,10 +42,12 @@ Run app commands from this repository root. `.github/workflows/release.yml` is t
    history. A squash leaves the base with the right tree and none of the history, and the tag
    stops being reachable from it.
 
-   - `fix/*` into `release/<version>`: squash, as usual.
-   - `main` synced into `release/<version>`, whatever the head is called: merge commit, never squash.
+   - `fix/*` holding only its own work, into `release/<version>`: squash, as usual.
+   - `main` synced into `release/<version>` through a `fix/*` or `chore/*` branch: merge commit,
+     never squash.
    - `release/<version>` into `main`: merge commit, never squash.
    - `merge/<version>-into-develop` into `develop`: merge commit, never squash.
+   - `milestone/*` into `develop`: merge commit, never squash.
 
    The **Merge Method** workflow warns on each of these pull requests, and fails on the push when
    one was squashed anyway, with the commands that repair it. `RELEASING.md` says what is prevented
