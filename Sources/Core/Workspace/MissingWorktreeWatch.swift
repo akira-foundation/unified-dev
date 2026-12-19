@@ -50,10 +50,10 @@ public struct MissingWorktreeWatch: Sendable {
         guard let first = missing.first else { return nil }
         let message = missing.count == 1
             ? "The folder of `\(first.name)` is not on disk any more, so git and the agents cannot work there. "
-                + "Restore it, or archive the workspace and start a new one from its branch."
+                + "Choose Recreate Folder in its changes list to build it again, or archive the workspace."
             : "The folders of \(missing.count) workspaces are not on disk any more: "
                 + missing.map { "`\($0.name)`" }.joined(separator: ", ")
-                + ". Restore them, or archive them and start new ones from their branches."
+                + ". Choose Recreate Folder in the changes list of each to build them again, or archive them."
         return Notice(message: message, tone: .warning, dismissal: .untilDismissed)
     }
 }
