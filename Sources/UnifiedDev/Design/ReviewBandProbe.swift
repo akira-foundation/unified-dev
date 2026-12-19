@@ -23,17 +23,24 @@ enum ReviewBandProbe {
         let deferred = await measure(model: model, file: file, deferred: true, check: check)
         check(eager.bands.first == hunkCount,
               "the eager diff drew \(eager.bands.first ?? -1) bands, expected one per hunk, \(hunkCount)")
+        check((eager.expanders.first ?? 0) >= hunkCount - 1,
+              "the eager diff drew \(eager.expanders.first ?? -1) expanders, expected one between every two hunks")
         check(abs(deferred.height - eager.height) < 1,
               "the deferred diff is \(deferred.height) tall, the drawn one \(eager.height)")
-        for (offset, count) in zip(deferred.offsets, deferred.bands) {
+        for (index, offset) in deferred.offsets.enumerated() {
+            let count = deferred.bands[index]
             check(count > 0, "no band was drawn near offset \(offset)")
             check(count < hunkCount / 4, "\(count) of \(hunkCount) bands were drawn at offset \(offset)")
+            check(deferred.expanders[index] < hunkCount / 4,
+                  "\(deferred.expanders[index]) expanders were drawn at offset \(offset)")
         }
         withExtendedLifetime(app) {}
         return .object([
             "hunks": .integer(hunkCount),
             "eager": .array(eager.bands.map(JSONValue.integer)),
             "deferred": .array(deferred.bands.map(JSONValue.integer)),
+            "eagerExpanders": .array(eager.expanders.map(JSONValue.integer)),
+            "deferredExpanders": .array(deferred.expanders.map(JSONValue.integer)),
             "eagerHeight": .number(Double(eager.height)),
             "deferredHeight": .number(Double(deferred.height)),
         ])
@@ -43,6 +50,7 @@ enum ReviewBandProbe {
         var height: CGFloat = 0
         var offsets: [CGFloat] = []
         var bands: [Int] = []
+        var expanders: [Int] = []
     }
 
     private static func measure(
@@ -57,7 +65,7 @@ enum ReviewBandProbe {
         var result = Measurement()
         for _ in 0..<40 {
             await settle(window)
-            if bands(in: host) > 0 { break }
+            if buttons(in: host, labelled: { $0 == "Discard" }) > 0 { break }
         }
         guard let scroll = scrollView(in: host) else {
             check(false, "band fixture has no scroll view")
@@ -76,16 +84,17 @@ enum ReviewBandProbe {
             check(abs(height - result.height) < 1,
                   "the diff height moved from \(result.height) to \(height) at \(target), deferred: \(deferred)")
             result.offsets.append(target)
-            result.bands.append(bands(in: host))
+            result.bands.append(buttons(in: host) { $0 == "Discard" })
+            result.expanders.append(buttons(in: host) { $0.hasPrefix("Expand ") })
         }
         check(!window.isVisible && !window.isKeyWindow, "band probe activated its window")
         return result
     }
 
-    private static func bands(in root: Any?) -> Int {
+    private static func buttons(in root: Any?, labelled matches: (String) -> Bool) -> Int {
         guard let element = root as? any NSAccessibilityProtocol else { return 0 }
-        let own = element.accessibilityRole() == .button && element.accessibilityLabel() == "Discard" ? 1 : 0
-        return (element.accessibilityChildren() ?? []).reduce(own) { $0 + bands(in: $1) }
+        let own = element.accessibilityRole() == .button && matches(element.accessibilityLabel() ?? "") ? 1 : 0
+        return (element.accessibilityChildren() ?? []).reduce(own) { $0 + buttons(in: $1, labelled: matches) }
     }
 
     private static func settle(_ window: NSWindow) async {

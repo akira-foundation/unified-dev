@@ -32,7 +32,8 @@ enum ReviewRunProbe {
             await ReviewFoldProbe.runAndExit(directory: directory)
         }
         var realisedBands: JSONValue = .null
-        if let directory = ProbeHarness.value(for: "--review-run-probe") {
+        if !CommandLine.arguments.contains("--review-navigation-only"),
+           let directory = ProbeHarness.value(for: "--review-run-probe") {
             progress("Checking the bands of a diff with many hunks")
             realisedBands = await ReviewBandProbe.run(directory: directory, check: check)
         }
