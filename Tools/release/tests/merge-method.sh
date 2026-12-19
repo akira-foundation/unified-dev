@@ -90,13 +90,18 @@ squashed="$(squash_onto develop fix/pulled)"
 expect_verified "a squashed fix that pulled its own remote" "kept:" fix/pulled "$squashed" fix/pulled
 
 git checkout -q main
-change "a commit only main holds" only-main.txt
+change "a commit main is about to release" only-main.txt
+merge_onto develop main >/dev/null
 git checkout -q -b fix/sync-main release/1.0.1
 git merge -q --no-ff -m "merge main into release/1.0.1" main
 base="$(git rev-parse release/1.0.1)"
 expect_classified "main synced into a release from a fix branch" "merge commit:" fix/sync-main "$base" fix/sync-main
+[[ "$(zsh "$tool" classify fix/sync-main "$base" fix/sync-main)" == *"main already holds" ]] \
+  || no "main synced into a release does not name main"
 squashed="$(squash_onto release/1.0.1 fix/sync-main)"
 expect_verified "main squashed into a release" "squashed:" fix/sync-main "$squashed" fix/sync-main
+
+expect_classified "a fork's branch named main" "any method" someone:main develop develop
 
 git checkout -q -b fix/cut-from-main main
 change "a fix cut from main for a release" cut.txt

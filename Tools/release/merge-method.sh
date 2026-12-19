@@ -2,11 +2,7 @@
 set -euo pipefail
 
 program="${0:t}"
-history_lines=(
-  refs/heads/main refs/heads/master refs/heads/develop refs/heads/release refs/heads/milestone
-  refs/remotes/origin/main refs/remotes/origin/master refs/remotes/origin/develop
-  refs/remotes/origin/release refs/remotes/origin/milestone
-)
+history_lines=(main master release milestone develop)
 
 usage() {
   print -u2 -- "usage: $program classify <head-ref> <base> <head>"
@@ -19,12 +15,14 @@ commit_of() {
 }
 
 line_holding() {
-  local commit=$1 line
-  for line in $(git for-each-ref --format='%(refname)' "${history_lines[@]}"); do
-    if git merge-base --is-ancestor "$commit" "$line"; then
-      print -r -- "${line#refs/(heads|remotes/origin)/}"
-      return 0
-    fi
+  local commit=$1 name line
+  for name in "${history_lines[@]}"; do
+    for line in $(git for-each-ref --format='%(refname)' "refs/heads/$name" "refs/remotes/origin/$name"); do
+      if git merge-base --is-ancestor "$commit" "$line"; then
+        print -r -- "${line#refs/(heads|remotes/origin)/}"
+        return 0
+      fi
+    done
   done
   return 1
 }
