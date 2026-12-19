@@ -3,26 +3,23 @@ import Core
 
 @MainActor
 final class MarkdownMeasuringLayouts {
-    private var order = MarkdownMeasureWidths(capacity: 2)
-    private var layouts: [Double: NSLayoutManager] = [:]
+    private var measuring: (width: Double, layout: NSLayoutManager)?
 
     func height(at width: Double, of storage: NSTextStorage) -> CGFloat {
-        for gone in order.use(width) {
-            if let layout = layouts.removeValue(forKey: gone) { storage.removeLayoutManager(layout) }
-        }
-        let layout = layouts[width] ?? attach(width, to: storage)
-        guard let container = layout.textContainers.first else { return 0 }
+        let layout = measuring?.width == width ? measuring?.layout : attach(width, to: storage)
+        guard let layout, let container = layout.textContainers.first else { return 0 }
         layout.ensureLayout(for: container)
         return ceil(layout.usedRect(for: container).height)
     }
 
     private func attach(_ width: Double, to storage: NSTextStorage) -> NSLayoutManager {
+        if let old = measuring?.layout { storage.removeLayoutManager(old) }
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)
-        layouts[width] = layout
+        measuring = (width, layout)
         return layout
     }
 }

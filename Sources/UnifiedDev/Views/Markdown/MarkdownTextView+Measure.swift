@@ -20,8 +20,14 @@ extension MarkdownTextView {
         )
         let width = CGFloat(plan.reportedWidth)
         guard storage.length > 0 else { return CGSize(width: width, height: 0) }
-        guard plan.usesShownLayout else {
-            return CGSize(width: width, height: overlay.measuring.height(at: plan.layoutWidth, of: storage))
+        switch plan.layout {
+        case let .apart(ideal):
+            return CGSize(width: width, height: overlay.measuring.height(at: ideal, of: storage))
+        case let .resized(wanted):
+            container.containerSize = CGSize(width: CGFloat(wanted), height: CGFloat.greatestFiniteMagnitude)
+            nsView.needsLayout = true
+        case .shown:
+            break
         }
         layout.ensureLayout(for: container)
         return CGSize(width: width, height: ceil(layout.usedRect(for: container).height))

@@ -1,30 +1,33 @@
 import Foundation
 
 public struct MarkdownTextMeasure: Equatable, Sendable {
-    public var layoutWidth: Double
+    public enum Layout: Equatable, Sendable {
+        case shown
+        case resized(Double)
+        case apart(Double)
+    }
+
+    public var layout: Layout
     public var reportedWidth: Double
-    public var usesShownLayout: Bool
 
     public static func plan(proposed: Double?, ideal: Double, shown: Double) -> MarkdownTextMeasure {
         let ideal = max(ideal, 1)
         guard let proposed, proposed.isFinite else {
-            return MarkdownTextMeasure(at: ideal, reporting: ideal, shown: shown)
+            return MarkdownTextMeasure(layout: layout(at: ideal, ideal: ideal, shown: shown), reportedWidth: ideal)
         }
         guard proposed < 1 else {
-            return MarkdownTextMeasure(at: proposed, reporting: proposed, shown: shown)
+            return MarkdownTextMeasure(layout: layout(at: proposed, ideal: ideal, shown: shown), reportedWidth: proposed)
         }
-        return MarkdownTextMeasure(at: shown >= 1 ? shown : ideal, reporting: 1, shown: shown)
+        return MarkdownTextMeasure(layout: layout(at: shown >= 1 ? shown : ideal, ideal: ideal, shown: shown), reportedWidth: 1)
     }
 
-    private init(at width: Double, reporting reported: Double, shown: Double) {
-        layoutWidth = width
-        reportedWidth = reported
-        usesShownLayout = shown >= 1 && width == shown
+    private static func layout(at width: Double, ideal: Double, shown: Double) -> Layout {
+        if shown >= 1, abs(width - shown) < 1 { return .shown }
+        return width == ideal ? .apart(ideal) : .resized(width)
     }
 
-    public init(layoutWidth: Double, reportedWidth: Double, usesShownLayout: Bool) {
-        self.layoutWidth = layoutWidth
+    public init(layout: Layout, reportedWidth: Double) {
+        self.layout = layout
         self.reportedWidth = reportedWidth
-        self.usesShownLayout = usesShownLayout
     }
 }

@@ -9,46 +9,56 @@ struct MarkdownTextMeasureTests {
 
     @Test("A minimum width probe is answered from the width on screen, not by laying out at one point")
     func minimumProbeUsesShownLayout() {
-        #expect(plan(0, shown: 520) == MarkdownTextMeasure(layoutWidth: 520, reportedWidth: 1, usesShownLayout: true))
-        #expect(plan(0.4, shown: 300) == MarkdownTextMeasure(layoutWidth: 300, reportedWidth: 1, usesShownLayout: true))
+        #expect(plan(0, shown: 520) == MarkdownTextMeasure(layout: .shown, reportedWidth: 1))
+        #expect(plan(0.4, shown: 300) == MarkdownTextMeasure(layout: .shown, reportedWidth: 1))
     }
 
-    @Test("A proposal at the width on screen uses the layout on screen")
-    func shownWidthUsesShownLayout() {
-        #expect(plan(548, shown: 548) == MarkdownTextMeasure(layoutWidth: 548, reportedWidth: 548, usesShownLayout: true))
+    @Test("A proposal at the width on screen, or within a point of it, uses the layout on screen", arguments: [548.0, 548.4, 547.6])
+    func shownWidthUsesShownLayout(_ proposed: Double) {
+        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layout: .shown, reportedWidth: proposed))
     }
 
-    @Test("Any other width is measured apart, so the layout on screen keeps its width", arguments: [680.0, 400, 900, 1])
-    func otherWidthMeasuredApart(_ proposed: Double) {
-        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layoutWidth: proposed, reportedWidth: proposed, usesShownLayout: false))
+    @Test("The ideal width is measured apart, so the layout on screen keeps its width", arguments: [nil, Double.infinity, Double.nan, 680])
+    func idealMeasuredApart(_ proposed: Double?) {
+        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layout: .apart(680), reportedWidth: 680))
     }
 
-    @Test("An ideal size probe measures at the ideal width", arguments: [nil, Double.infinity, Double.nan])
-    func idealProbe(_ proposed: Double?) {
-        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layoutWidth: 680, reportedWidth: 680, usesShownLayout: false))
-        #expect(plan(proposed, shown: 680) == MarkdownTextMeasure(layoutWidth: 680, reportedWidth: 680, usesShownLayout: true))
+    @Test("At the ideal width on screen the ideal probe uses the layout on screen")
+    func idealShown() {
+        #expect(plan(nil, shown: 680) == MarkdownTextMeasure(layout: .shown, reportedWidth: 680))
     }
 
-    @Test("Before the answer is on screen nothing uses its layout")
+    @Test("Another real width resizes the layout on screen, which the frame then follows", arguments: [400.0, 900, 1, 549])
+    func otherWidthResizes(_ proposed: Double) {
+        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layout: .resized(proposed), reportedWidth: proposed))
+    }
+
+    @Test("Before the answer is on screen probes measure apart at the ideal width and a real width lays it out")
     func beforeShown() {
-        #expect(plan(0, shown: 0) == MarkdownTextMeasure(layoutWidth: 680, reportedWidth: 1, usesShownLayout: false))
-        #expect(plan(0, shown: 0.5) == MarkdownTextMeasure(layoutWidth: 680, reportedWidth: 1, usesShownLayout: false))
-        #expect(plan(500, shown: 0) == MarkdownTextMeasure(layoutWidth: 500, reportedWidth: 500, usesShownLayout: false))
+        #expect(plan(0, shown: 0) == MarkdownTextMeasure(layout: .apart(680), reportedWidth: 1))
+        #expect(plan(nil, shown: 0.5) == MarkdownTextMeasure(layout: .apart(680), reportedWidth: 680))
+        #expect(plan(500, shown: 0) == MarkdownTextMeasure(layout: .resized(500), reportedWidth: 500))
     }
 
     @Test("A width on screen of exactly one point is a real width")
     func onePointShown() {
-        #expect(plan(0, shown: 1) == MarkdownTextMeasure(layoutWidth: 1, reportedWidth: 1, usesShownLayout: true))
+        #expect(plan(0, shown: 1) == MarkdownTextMeasure(layout: .shown, reportedWidth: 1))
     }
 
     @Test("An ideal width under one point is held at one")
     func idealFloor() {
-        #expect(MarkdownTextMeasure.plan(proposed: nil, ideal: 0, shown: 0) == MarkdownTextMeasure(layoutWidth: 1, reportedWidth: 1, usesShownLayout: false))
+        #expect(MarkdownTextMeasure.plan(proposed: nil, ideal: 0, shown: 0) == MarkdownTextMeasure(layout: .apart(1), reportedWidth: 1))
     }
 
-    @Test("A pass's proposals, at, under or over the ideal, never ask the layout on screen for another width", arguments: [680.0, 548, 900])
-    func passNeverMovesShownLayout(_ shown: Double) {
-        let widths = [0, 680, nil, shown].map { plan($0, shown: shown) }.filter(\.usesShownLayout).map(\.layoutWidth)
-        #expect(!widths.isEmpty && Set(widths) == [shown])
+    @Test("A streaming pass never resizes the layout on screen, at, under or over the ideal width", arguments: [680.0, 548, 900])
+    func passNeverResizes(_ shown: Double) {
+        let layouts = [0, 680, nil, shown].map { plan($0, shown: shown).layout }
+        #expect(!layouts.contains { if case .resized = $0 { return true } else { return false } })
+    }
+
+    @Test("Each step of a live resize resizes once and keeps the ideal apart")
+    func liveResizeStep() {
+        let layouts = [0, 680, nil, 600].map { plan($0, shown: 548).layout }
+        #expect(layouts == [.shown, .apart(680), .apart(680), .resized(600)])
     }
 }
