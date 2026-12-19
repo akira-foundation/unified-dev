@@ -11,11 +11,11 @@ struct AppRepositoryTests {
 
     @Test("the slug is owner and name, and the page is built from it")
     func slugAndPage() {
-        #expect(AppRepository.slug == "akira-foundation/unified-dev-swift")
-        #expect(AppRepository.page.absoluteString == "https://github.com/akira-foundation/unified-dev-swift")
+        #expect(AppRepository.slug == "akira-foundation/unified-dev")
+        #expect(AppRepository.page.absoluteString == "https://github.com/akira-foundation/unified-dev")
         #expect(
             AppRepository.issuesURL.absoluteString
-                == "https://github.com/akira-foundation/unified-dev-swift/issues"
+                == "https://github.com/akira-foundation/unified-dev/issues"
         )
     }
 
@@ -23,7 +23,7 @@ struct AppRepositoryTests {
     func helpGoesToTheReadme() {
         #expect(
             AppRepository.readmeURL.absoluteString
-                == "https://github.com/akira-foundation/unified-dev-swift/blob/main/README.md"
+                == "https://github.com/akira-foundation/unified-dev/blob/main/README.md"
         )
     }
 
@@ -31,7 +31,26 @@ struct AppRepositoryTests {
     func theUpdaterAgrees() {
         #expect(
             SoftwareUpdate.latestReleaseURL.absoluteString
-                == "https://api.github.com/repos/akira-foundation/unified-dev-swift/releases/latest"
+                == "https://api.github.com/repos/akira-foundation/unified-dev/releases/latest"
+        )
+    }
+
+    @Test("no link this app builds still names the repository by its old name")
+    func theOldNameIsGone() {
+        let built = [
+            AppRepository.page, AppRepository.issuesURL, AppRepository.readmeURL,
+            AppRepository.releasesURL, AppRepository.releaseURL(tag: "v1.3.2"),
+            AppRepository.newIssueURL(title: "t", body: "b"), SoftwareUpdate.latestReleaseURL,
+        ]
+
+        #expect(built.allSatisfy { !$0.absoluteString.contains("unified-dev-swift") })
+    }
+
+    @Test("a release page is the tag under the releases page")
+    func releasePageIsTheTag() {
+        #expect(
+            AppRepository.releaseURL(tag: "v1.3.2").absoluteString
+                == "https://github.com/akira-foundation/unified-dev/releases/tag/v1.3.2"
         )
     }
 
