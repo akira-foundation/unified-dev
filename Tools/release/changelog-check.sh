@@ -112,9 +112,14 @@ section_of() {
   awk -v own="## [$2]" 'index($0, own) == 1 { inside = 1; print; next } /^## / { inside = 0 } inside' "$1"
 }
 
-released_elsewhere() {
-  git rev-parse -q --verify "refs/tags/v$1^{commit}" >/dev/null && ! git merge-base --is-ancestor "v$1" HEAD
+released_on_another_line() {
+  [ "${1%%.*}" != "$line_major" ] \
+    && git rev-parse -q --verify "refs/tags/v$1^{commit}" >/dev/null \
+    && ! git merge-base --is-ancestor "v$1" HEAD
 }
+
+line_major="${previous#v}"
+line_major="${line_major%%.*}"
 
 changed=()
 for ref in "${published_refs[@]}"; do
@@ -123,7 +128,7 @@ for ref in "${published_refs[@]}"; do
   while IFS= read -r version; do
     [ -n "$version" ] || continue
     [ "$ref" = HEAD ] && [ "$version" = "${next#v}" ] && continue
-    released_elsewhere "$version" && continue
+    released_on_another_line "$version" && continue
     section_of "$scratch/published.md" "$version" >"$scratch/before.md"
     section_of "$scratch/generated.md" "$version" >"$scratch/after.md"
     cmp -s "$scratch/before.md" "$scratch/after.md" || changed+=("$version, as it stands on $ref")
