@@ -129,16 +129,21 @@ enum FormFooterProbe {
             FileHandle.standardError.write(Data("\(directory): \(error)\n".utf8))
             exit(1)
         }
-        var written = 0
+        var shots: [String: NSBitmapImageRep] = [:]
         var wanted = 0
         for scene in scenes {
             for scheme in [ColorScheme.light, .dark] {
                 wanted += 1
-                if await shoot(scene, scheme: scheme) { written += 1 }
+                if let shot = await shoot(scene, scheme: scheme) { shots["\(scene.name)-\(scheme)"] = shot }
             }
         }
-        FileHandle.standardError.write(Data("wrote \(written) of \(wanted)\n".utf8))
-        exit(written == wanted ? 0 : 1)
+        FileHandle.standardError.write(Data("wrote \(shots.count) of \(wanted)\n".utf8))
+        let report = FormFooterComparison.report(shots: shots, complete: shots.count == wanted)
+        let path = directory + "/report.json"
+        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]),
+              (try? data.write(to: URL(filePath: path))) != nil else { exit(1) }
+        FileHandle.standardError.write(data + Data("\n".utf8))
+        exit(report["passed"] as? Bool == true ? 0 : 1)
     }
 
     private static var scenes: [Scene] {
@@ -175,21 +180,21 @@ enum FormFooterProbe {
         }
     }
 
-    private static func shoot(_ scene: Scene, scheme: ColorScheme) async -> Bool {
-        let size = size(scene.screen)
+    private static func shoot(_ scene: Scene, scheme: ColorScheme) async -> NSBitmapImageRep? {
+        let canvas = size(scene.screen)
         let notes = Notes(scene.start)
         let host = NSHostingController(rootView: view(scene.screen, notes: notes)
-            .frame(width: size.width, height: size.height)
+            .frame(width: canvas.width, height: canvas.height)
             .background(Palette.surface)
             .transaction { $0.disablesAnimations = true }
             .environment(\.colorScheme, scheme))
         host.sizingOptions = []
         let window = NSWindow(
-            contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false
+            contentRect: CGRect(origin: .zero, size: canvas), styleMask: [.borderless], backing: .buffered, defer: false
         )
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         window.contentViewController = host
-        host.view.frame = CGRect(origin: .zero, size: size)
+        host.view.frame = CGRect(origin: .zero, size: canvas)
         host.view.layoutSubtreeIfNeeded()
         try? await Task.sleep(for: .milliseconds(400))
         host.view.displayIfNeeded()
@@ -199,10 +204,12 @@ enum FormFooterProbe {
             host.view.layoutSubtreeIfNeeded()
             host.view.displayIfNeeded()
         }
-        guard let bitmap = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) else { return false }
+        guard let bitmap = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) else { return nil }
         host.view.cacheDisplay(in: host.view.bounds, to: bitmap)
-        guard let png = bitmap.representation(using: .png, properties: [:]) else { return false }
-        return (try? png.write(to: URL(filePath: "\(directory)/\(scene.name)-\(scheme).png"))) != nil
+        guard let png = bitmap.representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(filePath: "\(directory)/\(scene.name)-\(scheme).png"))) != nil else { return nil }
+        withExtendedLifetime(window) {}
+        return bitmap
     }
 }
 #endif
