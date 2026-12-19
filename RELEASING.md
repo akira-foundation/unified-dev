@@ -301,12 +301,13 @@ the table's second row is about.
 
 `Tools/release/merge-method.sh` decides which pull requests carry history: a head named
 `release/*`, `merge/*`, `milestone/*`, `main`, `master` or `develop` in this repository rather
-than a fork, or a head holding a commit that `main`, a `release/*` or `milestone/*` branch or
-`develop` already holds and the base does not. The check names the first of those lines, in that
-order, so a sync of `main` names `main` even though `develop` holds it too after every merge-back.
-That second rule is what catches #735, a `fix/*` head that merged `main` in, and a fix cut from
-`main` for a release that does not hold `main` yet. A fix brought up to date with its own base by the Update branch button, or
-one that pulled its own remote, holds nothing of another line and stays free to squash.
+than a fork, or a head holding a commit that `main`, `master`, a `release/*` or `milestone/*`
+branch or `develop` already holds and the base does not. The check names the first of those
+lines, in that order, so a sync of `main` names `main` even though `develop` holds it too after
+every merge-back. That second rule is what catches #735, a `fix/*` head that merged `main` in,
+and a fix cut from `main` for a release that does not hold `main` yet. A fix brought up to date
+with its own base by the Update branch button, or one that pulled its own remote, holds nothing
+of another line and stays free to squash.
 `Tools/release/tests/merge-method.sh` holds both halves.
 
 The **Merge Method** check names the line a pull request brings in. If that line is not one the
