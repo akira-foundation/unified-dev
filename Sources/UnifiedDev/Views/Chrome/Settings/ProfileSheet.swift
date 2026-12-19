@@ -181,11 +181,7 @@ struct ProfileSheetBody<Accounts: View>: View {
         Section {
             Button("Delete Profile", role: .destructive, action: onDelete)
                 .disabled(deletionRefusal != nil)
-        } footer: {
-            if let deletionRefusal {
-                Text(deletionRefusal)
-                    .settingsFootnote()
-            }
+            SectionNoteRows(notes: .profileDeletion(refusal: deletionRefusal))
         }
     }
 }

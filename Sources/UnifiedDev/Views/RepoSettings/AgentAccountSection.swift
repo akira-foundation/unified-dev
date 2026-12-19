@@ -79,14 +79,9 @@ struct AgentAccountRows: View {
             } else {
                 SettingsRow("Account") { ProgressView().controlSize(.small) }
             }
+            SectionNoteRows(notes: .agentAccount(failure: failure))
         } header: {
             Text("Agent account")
-        } footer: {
-            if let failure {
-                Text(failure)
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.negative)
-            }
         }
     }
 
