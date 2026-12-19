@@ -20,7 +20,13 @@ struct SpawnedChild {
         for (descriptor, target) in [(standardInput, STDIN_FILENO), (standardOutput, STDOUT_FILENO), (standardError, STDERR_FILENO)] {
             try check(posix_spawn_file_actions_adddup2(&actions, descriptor, target), executable)
         }
-        if let cwd { try check(posix_spawn_file_actions_addchdir(&actions, cwd), executable) }
+        if let cwd {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: cwd, isDirectory: &isDirectory), isDirectory.boolValue else {
+                throw ShellFailure.pipe(command: executable, operation: "enter the working directory \(cwd)", code: ENOENT)
+            }
+            try check(posix_spawn_file_actions_addchdir(&actions, cwd), executable)
+        }
 
         let flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT
         try check(posix_spawnattr_setflags(&attributes, Int16(flags)), executable)

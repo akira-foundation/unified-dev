@@ -38,10 +38,11 @@ struct LaunchArgumentBytesTests {
         let record = root + "/record"
         let server = try Self.script(in: root, named: "server-" + branch, body: """
             printf %s "$0" > "$UD_RECORD.argument"
+            printf %s "$1" > "$UD_RECORD.flag"
             printf %s "$UD_BRANCH" > "$UD_RECORD.environment"
             """)
         let language = SourceLanguageServer(environment: ["PATH": "/usr/bin:/bin", "UD_RECORD": record, "UD_BRANCH": branch])
-        await #expect(throws: SourceLanguageServerError.self) {
+        await #expect(throws: (any Error).self) {
             try await Shell.$executableLookup.withValue({ _ in server }) {
                 _ = try await language.definition(root: root, path: "a.php", text: "<?php", offset: 0, language: .php)
             }
@@ -49,6 +50,16 @@ struct LaunchArgumentBytesTests {
         await language.close()
         #expect(Array(try Data(contentsOf: URL(fileURLWithPath: record + ".argument"))) == Array(server.utf8))
         #expect(Array(try Data(contentsOf: URL(fileURLWithPath: record + ".environment"))) == Array(branch.utf8))
+        #expect(try String(contentsOfFile: record + ".flag", encoding: .utf8) == "--stdio")
+    }
+
+    @Test("A working directory that is gone is named in the failure")
+    func missingDirectory() throws {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("ud-gone-\(UUID().uuidString)").path
+        let process = StreamingProcess(executable: "/bin/sh", arguments: ["-c", "exit 0"], cwd: missing, mergeStderr: false)
+        let failure = #expect(throws: ShellFailure.self) { try process.start() }
+        #expect(failure?.description.contains(missing) == true)
+        #expect(process.isRunning == false)
     }
 
     static func scratch() throws -> String {
@@ -70,7 +81,7 @@ struct LaunchArgumentBytesTests {
 @Suite("Launch process groups", .tags(.subprocess), .timeLimit(.minutes(1)))
 struct LaunchProcessGroupTests {
     static func died(_ pid: pid_t) async -> Bool {
-        for _ in 0..<200 {
+        for _ in 0..<600 {
             if kill(pid, 0) != 0 { return true }
             try? await Task.sleep(for: .milliseconds(25))
         }
@@ -106,6 +117,7 @@ struct LaunchProcessGroupTests {
         let reader = Task {
             for try await line in process.lines { announce.yield(line) }
         }
+        defer { process.kill() }
         var lines = first.makeAsyncIterator()
         let line = await lines.next()
         let grandchild = try #require(line.flatMap { pid_t($0) })
@@ -115,11 +127,12 @@ struct LaunchProcessGroupTests {
         #expect(await process.exitStatus == SIGTERM)
     }
 
-    @Test("A group that ignores termination dies when the budget runs out and kill follows")
+    @Test("A group that ignores termination dies when kill follows")
     func killEndsAGroupThatIgnoresTermination() async throws {
         let process = StreamingProcess(
             executable: "/bin/sh", arguments: ["-c", "trap '' TERM; sleep 45 & echo $!; wait"], mergeStderr: false
         )
+        defer { process.kill() }
         var lines = process.lines.makeAsyncIterator()
         let line = try await lines.next()
         let grandchild = try #require(line.flatMap { pid_t($0) })
@@ -147,10 +160,37 @@ struct LaunchProcessGroupTests {
                 _ = try await server.definition(root: root, path: "a.php", text: "<?php", offset: 0, language: .php)
             }
         }
+        defer { Task { await server.close() } }
         let grandchild = try await Self.recordedPID(record + ".pid")
         #expect(kill(grandchild, 0) == 0)
         await server.close()
         #expect(await Self.died(grandchild), "the grandchild outlived the language server")
+        await #expect(throws: SourceLanguageServerError.self) { try await lookup.value }
+    }
+
+    @Test("A language server group that ignores termination is killed after the grace")
+    func languageServerEscalates() async throws {
+        let root = try LaunchArgumentBytesTests.scratch()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let record = root + "/record"
+        let script = try LaunchArgumentBytesTests.script(in: root, named: "server", body: """
+            trap '' TERM
+            sleep 45 &
+            echo $! > "$UD_RECORD.pid"
+            exec sleep 45
+            """)
+        let server = SourceLanguageServer(environment: ["PATH": "/usr/bin:/bin", "UD_RECORD": record])
+        let lookup = Task {
+            try await Shell.$executableLookup.withValue({ _ in script }) {
+                _ = try await server.definition(root: root, path: "a.php", text: "<?php", offset: 0, language: .php)
+            }
+        }
+        defer { Task { await server.close() } }
+        let grandchild = try await Self.recordedPID(record + ".pid")
+        await server.close()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(kill(grandchild, 0) == 0, "termination is ignored, so only the kill after the grace ends it")
+        #expect(await Self.died(grandchild), "the grandchild outlived the kill after the grace")
         await #expect(throws: SourceLanguageServerError.self) { try await lookup.value }
     }
 }

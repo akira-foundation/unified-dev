@@ -3,7 +3,7 @@ import Synchronization
 
 final class WatchedChild: Sendable {
     let pid: pid_t
-    private let exited = Mutex(false)
+    private let reaped = Mutex(false)
 
     private init(pid: pid_t) { self.pid = pid }
 
@@ -19,24 +19,34 @@ final class WatchedChild: Sendable {
         )
         let child = WatchedChild(pid: launched.pid)
         let reaper = Thread {
-            var reaped = launched
+            var exited = launched
             var info = siginfo_t()
-            while waitid(P_PID, id_t(reaped.pid), &info, WEXITED | WNOWAIT) != 0, errno == EINTR {}
-            child.exited.withLock { $0 = true }
-            reaped.waitUntilExit()
-            onExit(reaped.terminationStatus ?? -1)
+            while waitid(P_PID, id_t(exited.pid), &info, WEXITED | WNOWAIT) != 0, errno == EINTR {}
+            child.reaped.withLock { reaped in
+                exited.waitUntilExit()
+                reaped = true
+            }
+            onExit(exited.terminationStatus ?? -1)
         }
         reaper.stackSize = 256 * 1_024
         reaper.start()
         return child
     }
 
-    var isRunning: Bool { !exited.withLock { $0 } }
+    var isRunning: Bool { !reaped.withLock { $0 } }
 
     func signalGroup(_ signal: Int32) {
-        exited.withLock { exited in
-            guard !exited else { return }
+        reaped.withLock { reaped in
+            guard !reaped else { return }
             _ = killpg(pid, signal)
+        }
+    }
+
+    func stop(grace: Duration) {
+        signalGroup(SIGTERM)
+        Task.detached { [self] in
+            try? await Task.sleep(for: grace)
+            signalGroup(SIGKILL)
         }
     }
 }

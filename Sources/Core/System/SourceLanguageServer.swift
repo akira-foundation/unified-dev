@@ -197,6 +197,9 @@ public actor SourceLanguageServer {
         }
         Shell.countSpawn()
         do {
+            guard discarded >= 0 else {
+                throw ShellFailure.pipe(command: executable, operation: "open /dev/null", code: errno)
+            }
             child = try WatchedChild.start(
                 executable: executable, arguments: arguments, environment: environment ?? Shell.environment(),
                 cwd: root, qualityOfService: .default,
@@ -318,7 +321,7 @@ public actor SourceLanguageServer {
         pending.removeAll()
         for continuation in requests { continuation.resume(throwing: SourceLanguageServerError.failed("The language server stopped.")) }
         try? input.fileHandleForWriting.close()
-        child?.signalGroup(SIGTERM)
+        child?.stop(grace: .seconds(2))
     }
 }
 

@@ -20,6 +20,7 @@ public final class StreamingProcess: Sendable {
         var lastOutputAt = DispatchTime.now()
         var exitedAt: DispatchTime?
         var child: WatchedChild?
+        var pendingSignal: Int32?
     }
 
     private let state = Mutex(State())
@@ -151,7 +152,12 @@ public final class StreamingProcess: Sendable {
             ) { [weak self] status in
                 self?.settle(status: status, deadline: nil)
             }
-            state.withLock { $0.child = child }
+            let pending = state.withLock { state -> Int32? in
+                state.child = child
+                defer { state.pendingSignal = nil }
+                return state.pendingSignal
+            }
+            if let pending { child.signalGroup(pending) }
         } catch {
             finish(status: -1, error: error)
             throw error
@@ -213,7 +219,13 @@ public final class StreamingProcess: Sendable {
     }
 
     private func signalGroup(_ signal: Int32) {
-        state.withLock { $0.child }?.signalGroup(signal)
+        let child = state.withLock { state -> WatchedChild? in
+            if state.child == nil, state.started, state.status == nil, state.pendingSignal != SIGKILL {
+                state.pendingSignal = signal
+            }
+            return state.child
+        }
+        child?.signalGroup(signal)
     }
 
     public var exitStatus: Int32 {
