@@ -293,16 +293,19 @@ a single-parent commit that holds neither the release nor `v1.3.1`.
 | `release/X.Y.Z` into `main` | merge commit, never squash |
 | `merge/X.Y.Z-into-develop` into `develop` | merge commit, never squash |
 | `milestone/*` into `develop` | merge commit, never squash |
+| `main` straight into `develop` | merge commit, never squash |
 
 `branch-policy.yml` lets only a known work prefix such as `fix/*` or `chore/*` into a release
 branch, so `main` is synced into one through a branch of that kind, and that is the pull request
 the table's second row is about.
 
 `Tools/release/merge-method.sh` decides which pull requests carry history: a head named
-`release/*`, `merge/*`, `milestone/*`, `main` or `develop`, or a head holding a commit that
-`main`, `develop`, a `release/*` or a `milestone/*` branch already holds and the base does not.
+`release/*`, `merge/*`, `milestone/*`, `main`, `master` or `develop` in this repository rather
+than a fork, or a head holding a commit that `main`, a `release/*` or `milestone/*` branch or
+`develop` already holds and the base does not. The check names the first of those lines, in that
+order, so a sync of `main` names `main` even though `develop` holds it too after every merge-back.
 That second rule is what catches #735, a `fix/*` head that merged `main` in, and a fix cut from
-`main` for a release. A fix brought up to date with its own base by the Update branch button, or
+`main` for a release that does not hold `main` yet. A fix brought up to date with its own base by the Update branch button, or
 one that pulled its own remote, holds nothing of another line and stays free to squash.
 `Tools/release/tests/merge-method.sh` holds both halves.
 
@@ -317,7 +320,7 @@ head, so it cannot keep squash for `fix/*` and refuse it for `merge/*` on the sa
 
 - **`main` is prevented**, once its ruleset allows the merge commit alone. Only `release/*`
   merges there, so nothing is lost by it. That ruleset is a repository setting the owner applies.
-- **`develop` and `release/*` are only detected.** The **Merge Method** workflow warns on the pull
+- **`develop`, `release/*` and `milestone/*` are only detected.** The **Merge Method** workflow warns on the pull
   request, and on the push that lands it fails with the pull request, the reason and the commands
   that repair it. The repair merges the pull request's head into the branch again with
   `git merge -s ours --no-ff`, through a pull request merged with a merge commit: the tree stays
