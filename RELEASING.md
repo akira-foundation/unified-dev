@@ -278,6 +278,57 @@ take new files, so a broken one is followed by a new version. `gh run rerun <id>
 already published skips the upload with a warning and carries on to the announcement. A full rerun
 stops at the changelog job, which refuses to replace a published release.
 
+## Landing a release: merge commit, never squash
+
+A release reaches `main` and comes back to `develop` through pull requests, and every one that
+carries history is merged with **Create a merge commit, never squash**. A squash leaves the base
+with the right tree and none of the history, so the tag stops being reachable from it. That is
+what happened to v1.3.1: #735, #736 and #734 were squashed, and `main` and `develop` each ended on
+a single-parent commit that holds neither the release nor `v1.3.1`.
+
+| Pull request | Method |
+| --- | --- |
+| `fix/*` or `feat/*` holding only its own work, into `release/X.Y.Z` or `develop` | squash, as usual |
+| any head that brings in another line's commits, such as `main` synced into `release/X.Y.Z` through a `fix/*` branch | merge commit, never squash |
+| `release/X.Y.Z` into `main` | merge commit, never squash |
+| `merge/X.Y.Z-into-develop` into `develop` | merge commit, never squash |
+| `milestone/*` into `develop` | merge commit, never squash |
+| `main` straight into `develop` | merge commit, never squash |
+
+`branch-policy.yml` lets only a known work prefix such as `fix/*` or `chore/*` into a release
+branch, so `main` is synced into one through a branch of that kind, and that is the pull request
+the table's second row is about.
+
+`Tools/release/merge-method.sh` decides which pull requests carry history: a head named
+`release/*`, `merge/*`, `milestone/*`, `main`, `master` or `develop` in this repository rather
+than a fork, or a head holding a commit that `main`, `master`, a `release/*` or `milestone/*`
+branch or `develop` already holds and the base does not. The check names the first of those
+lines, in that order, so a sync of `main` names `main` even though `develop` holds it too after
+every merge-back. That second rule is what catches #735, a `fix/*` head that merged `main` in,
+and a fix cut from `main` for a release that does not hold `main` yet. A fix brought up to date
+with its own base by the Update branch button, or one that pulled its own remote, holds nothing
+of another line and stays free to squash.
+`Tools/release/tests/merge-method.sh` holds both halves.
+
+The **Merge Method** check names the line a pull request brings in. If that line is not one the
+base should receive, `develop` reaching a release branch above all, the pull request is wrong and
+is not merged by any method.
+
+What it can and cannot do is set by GitHub, not by the script. A pull request check runs before
+anybody picks a merge method, so no check can refuse a squash. A ruleset can, through the allowed
+merge methods of its pull request rule, but a ruleset matches the target branch and never the
+head, so it cannot keep squash for `fix/*` and refuse it for `merge/*` on the same branch.
+
+- **`main` is prevented**, once its ruleset allows the merge commit alone. Only `release/*`
+  merges there, so nothing is lost by it. That ruleset is a repository setting the owner applies.
+- **`develop`, `release/*` and `milestone/*` are only detected.** The **Merge Method** workflow warns on the pull
+  request, and on the push that lands it fails with the pull request, the reason and the commands
+  that repair it. The repair merges the pull request's head into the branch again with
+  `git merge -s ours --no-ff`, through a pull request merged with a merge commit: the tree stays
+  exactly as it is, including anything that landed after the squash, and the history and the tag
+  become reachable again. A commit whose message says `[skip ci]` skips the check, so a squash
+  whose body carries those words is not seen.
+
 ## When it goes wrong
 
 - **`No signing identity matches UD_CODESIGN_IDENTITY`.** Compare the two byte lines it prints,
