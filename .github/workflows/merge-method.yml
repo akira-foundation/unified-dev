@@ -1,0 +1,110 @@
+name: Merge Method
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main, develop, 'release/**']
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  announce:
+    name: Say which merge method this pull request needs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify the pull request
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          command -v zsh >/dev/null || sudo apt-get install -y -qq zsh
+          verdict="$(zsh Tools/release/merge-method.sh classify "$HEAD_REF" "$BASE_SHA" "$HEAD_SHA")"
+          echo "$HEAD_REF into $BASE_REF: $verdict"
+          case "$verdict" in
+            "merge commit:"*)
+              echo "::warning title=Merge with a merge commit, never squash::$HEAD_REF carries history (${verdict#merge commit: }). Squashing it into $BASE_REF drops that history and every tag on it. Use Create a merge commit."
+              {
+                echo "### Merge with a merge commit, never squash"
+                echo
+                echo "\`$HEAD_REF\` carries history: ${verdict#merge commit: }."
+                echo "Squashing it into \`$BASE_REF\` drops that history and leaves every tag on it unreachable."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
+  detect:
+    name: Refuse a squash that dropped history
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check every pull request merged by this push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          command -v zsh >/dev/null || sudo apt-get install -y -qq zsh
+
+          if [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            commits="$AFTER"
+          else
+            commits="$(git rev-list --first-parent "$BEFORE..$AFTER")"
+          fi
+
+          failed=0
+          for sha in $commits; do
+            while IFS=$'\t' read -r number head_ref merged; do
+              [ "$merged" = "$sha" ] || continue
+              git fetch -q origin "refs/pull/$number/head"
+              head="$(git rev-parse FETCH_HEAD)"
+              if verdict="$(zsh Tools/release/merge-method.sh verify "$head_ref" "$sha" "$head")"; then
+                echo "#$number ($head_ref): $verdict"
+                continue
+              fi
+              failed=1
+              case "$BRANCH" in
+                develop) repair="merge/repair-$number" ;;
+                main) repair="release/repair-$number" ;;
+                *) repair="fix/repair-$number" ;;
+              esac
+              echo "::error title=#$number was squashed into $BRANCH::$verdict. $BRANCH no longer holds the history of $head_ref, and no tag on it is reachable from $BRANCH. Repair it with a merge commit, never a squash: git fetch origin refs/pull/$number/head && git checkout -b $repair --no-track origin/$BRANCH && git merge --no-ff $head, push it, open a pull request into $BRANCH and merge it with Create a merge commit. The tree does not change."
+              {
+                echo "### #$number was squashed into \`$BRANCH\`"
+                echo
+                echo "$verdict."
+                echo
+                echo "\`$BRANCH\` no longer holds the history of \`$head_ref\`, and no tag on it is reachable from \`$BRANCH\`. Repair it with a merge commit, never a squash:"
+                echo
+                echo '```bash'
+                echo "git fetch origin refs/pull/$number/head"
+                echo "git checkout -b $repair --no-track origin/$BRANCH"
+                echo "git merge --no-ff $head"
+                echo "git push -u origin $repair"
+                echo '```'
+                echo
+                echo "Open a pull request into \`$BRANCH\` and merge it with **Create a merge commit**. The tree does not change."
+              } >> "$GITHUB_STEP_SUMMARY"
+            done < <(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null) | [.number, .head.ref, .merge_commit_sha] | @tsv')
+          done
+
+          exit "$failed"
