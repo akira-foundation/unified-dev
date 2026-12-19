@@ -44,8 +44,7 @@ public enum WorkspaceDefaults {
 
         var keys = named(workspaceID)
         keys.formUnion(roots.map(TabDefaults.tabKey))
-        let terminals = TerminalPaneCensus.terminalTabs(of: workspaceID, in: defaults) ?? []
-        keys.formUnion(terminals.map(TabDefaults.splitKey))
+        keys.formUnion(tabs.map { TabDefaults.splitKey($0.tab) })
         return keys.filter { defaults.object(forKey: $0) != nil }
     }
 
@@ -73,8 +72,8 @@ public enum WorkspaceDefaults {
 
     public static func maySweep(databasePath: String, ownDirectory: URL, workspaces: [Workspace]) -> Bool {
         guard !workspaces.isEmpty else { return false }
-        let directory = URL(filePath: databasePath).deletingLastPathComponent().standardizedFileURL
-        return directory.path == ownDirectory.standardizedFileURL.path
+        let own = ownDirectory.appendingPathComponent(Store.databaseFileName).standardizedFileURL
+        return URL(filePath: databasePath).standardizedFileURL.path == own.path
     }
 
     @discardableResult

@@ -47,7 +47,6 @@ struct WorkspaceDefaultsTests {
         let (name, defaults) = TestDefaults.make("forget")
         defer { clean(name) }
         try seed(gone, prefix: "g", in: defaults)
-        defaults.set("v1|a", forKey: TabDefaults.splitKey("g-web"))
 
         let removed = WorkspaceDefaults.forget(gone, in: defaults)
 
@@ -56,7 +55,7 @@ struct WorkspaceDefaultsTests {
             "workspace.opensOn.gone", "workspace.opensOnTerminal.gone",
             "center.tab.g-chat", "center.tab.g-web", "center.tab.g-canvas", "terminal.split.g-term",
         ])
-        #expect(keys(name) == ["terminal.split.g-web"])
+        #expect(keys(name).isEmpty)
     }
 
     @Test("an archived workspace is not live, an active one is")
@@ -78,6 +77,9 @@ struct WorkspaceDefaultsTests {
         ))
         #expect(!WorkspaceDefaults.maySweep(
             databasePath: "/tmp/rc/unifieddev.sqlite", ownDirectory: own, workspaces: rows
+        ))
+        #expect(!WorkspaceDefaults.maySweep(
+            databasePath: "/Library/Unified Dev/rc-copy.sqlite", ownDirectory: own, workspaces: rows
         ))
         #expect(!WorkspaceDefaults.maySweep(
             databasePath: "/Library/Unified Dev/unifieddev.sqlite", ownDirectory: own, workspaces: []
@@ -181,6 +183,20 @@ struct WorkspaceDefaultsTests {
 
         #expect(WorkspaceDefaults.sweep(keeping: [live], keys: before, in: defaults).isEmpty)
         #expect(Set(keys(name)) == before)
+    }
+
+    @Test("one malformed tab does not keep the splits of the tabs around it")
+    func malformedTab() {
+        let (name, defaults) = TestDefaults.make("malformed")
+        defer { clean(name) }
+        let json = #"[{"id":"t1","kind":"terminal"},{"kind":"terminal"},{"id":"t2","kind":"terminal"}]"#
+        defaults.set(Data(json.utf8), forKey: TabDefaults.tabListKey(gone))
+        defaults.set("v1|a", forKey: TabDefaults.splitKey("t1"))
+        defaults.set("v1|a", forKey: TabDefaults.splitKey("t2"))
+
+        WorkspaceDefaults.forget(gone, in: defaults)
+
+        #expect(keys(name).isEmpty)
     }
 
     @Test("an unreadable tab list is still removed with the workspace that owned it")
