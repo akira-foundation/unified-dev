@@ -506,6 +506,12 @@ struct DiffView: View {
         }
     }
 
+    private func asksToDiscard(_ row: DiffRow, in document: DiffDocument) -> Bool {
+        guard let pendingHunk, case let .header(index, _) = row,
+              document.file.hunks.indices.contains(index) else { return false }
+        return document.file.hunks[index] == pendingHunk
+    }
+
     private func discard(_ hunk: DiffHunk, in diff: FileDiff) {
         Task { revertAlert = await model.discard(hunk, of: file, in: diff) }
     }
@@ -630,7 +636,8 @@ struct DiffView: View {
                     ForEach(prepared.rows) { row in
                         let tracksRow = isDiffDestination(row) && navigationTarget
                         Group {
-                            if defersDistantBlocks, let block = prepared.layout.blocks[row.id] {
+                            if defersDistantBlocks, !asksToDiscard(row, in: prepared.document),
+                               let block = prepared.layout.blocks[row.id] {
                                 ReviewDiffBlock(height: block) {
                                     rowView(row, document: prepared.document, width: prepared.width,
                                             wrappedHeights: prepared.heights[row.id])
@@ -897,14 +904,15 @@ struct DiffView: View {
             await Task.yield()
         }
         guard !Task.isCancelled else { return }
+        let layout = DeferredDiffLayout(rows: deferral, rowHeight: CodeMetrics.rowHeight)
         wrappedPresentation = WrappedPresentation(
             revision: revision, document: document, rows: currentRows, width: width, heights: heights,
-            layout: DeferredDiffLayout(rows: deferral, rowHeight: CodeMetrics.rowHeight)
+            layout: layout
         )
         onPrepared?()
         #if DEBUG
         if CommandLine.arguments.contains("--review-run-probe") {
-            ReviewRunProbe.preparedLayouts[file.path] = "rows=\(currentRows.count), blocks=\(heights.count), height=\(heights.values.flatMap { $0 }.reduce(0, +)), width=\(width)"
+            ReviewRunProbe.preparedLayouts[file.path] = "rows=\(currentRows.count), blocks=\(layout.blocks.count), height=\(layout.height), width=\(width)"
         }
         #endif
     }
