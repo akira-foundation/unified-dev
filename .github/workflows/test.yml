@@ -355,6 +355,19 @@ jobs:
       - name: Check welcome navigation and window sizing
         run: ./Tools/welcome-layout-probe.sh
 
+      - name: Photograph the About panel and check what it says
+        timeout-minutes: 5
+        run: ./Tools/about-panel-probe.sh "$RUNNER_TEMP/unifieddev-about-probe"
+
+      - name: Keep the About panel photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: about-panel-probe
+          path: ${{ runner.temp }}/unifieddev-about-probe
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Check clicks on an answer's code blocks and the reply card
         run: ./Tools/transcript-click-probes.sh
 
