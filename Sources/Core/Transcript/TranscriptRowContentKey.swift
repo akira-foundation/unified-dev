@@ -19,6 +19,7 @@ public struct TranscriptRowContentKey: Hashable, Sendable {
     public var closesTranscript: Bool
     public var stillRunning: String?
     public var suggestion: WorkSuggestion?
+    public var missingFolder: String?
 
     public init(
         id: Int64,
@@ -38,7 +39,8 @@ public struct TranscriptRowContentKey: Hashable, Sendable {
         wasRecovered: Bool,
         closesTranscript: Bool,
         stillRunning: String?,
-        suggestion: WorkSuggestion?
+        suggestion: WorkSuggestion?,
+        missingFolder: String? = nil
     ) {
         self.id = id
         self.seq = seq
@@ -58,6 +60,7 @@ public struct TranscriptRowContentKey: Hashable, Sendable {
         self.closesTranscript = closesTranscript
         self.stillRunning = stillRunning
         self.suggestion = suggestion
+        self.missingFolder = missingFolder
     }
 
     public var contentKey: TranscriptContentKey {

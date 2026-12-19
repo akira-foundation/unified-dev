@@ -51,4 +51,32 @@ struct MissingWorktreeLaunchTests {
         let notStarted = AgentExit.decode(AgentError.notStarted(message: "The agent process could not start.").raw)
         #expect(notStarted.missingWorktreePath == nil)
     }
+
+    private let olderRow = AgentError.notStarted(
+        message: "The file \u{201C}harbour-mouth\u{201D} could not be opened because there is no such file."
+    )
+
+    @Test("a row recorded before the folder had a row of its own reads as the folder missing while it is gone")
+    func olderRowReadsAsMissingFolder() {
+        let exit = MissingWorktreeLaunch.row(AgentExit.decode(olderRow.raw), folderMissingAt: path)
+
+        #expect(exit.missingWorktreePath == path)
+        #expect(exit.title == "Folder missing")
+        #expect(exit.advice.contains("Recreate Folder"))
+        #expect(exit.detail.contains("no such file"))
+    }
+
+    @Test("the same older row reads as it was once the folder is back")
+    func olderRowWithTheFolderBack() {
+        let exit = MissingWorktreeLaunch.row(AgentExit.decode(olderRow.raw), folderMissingAt: nil)
+
+        #expect(exit.missingWorktreePath == nil)
+        #expect(exit.title == "Not sent")
+    }
+
+    @Test("a crash or a refusal from the agent is not taken for a missing folder")
+    func otherCausesStayAsTheyWere() {
+        let crash = AgentExit(status: 1, cause: .reported("rate limited"), detail: "rate limited")
+        #expect(MissingWorktreeLaunch.row(crash, folderMissingAt: path) == crash)
+    }
 }
