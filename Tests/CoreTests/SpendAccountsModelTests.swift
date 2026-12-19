@@ -157,4 +157,35 @@ struct SpendAccountsModelTests {
 
         #expect(accounts.now(for: SpendViewerID()) == pastMidnight)
     }
+
+    @Test func aScreenThatShowsNothingYetIsStampedBeforeItsReadLands() async {
+        let accounts = model()
+        let viewer = SpendViewerID()
+        let gate = Gate()
+
+        let reading = accounts.show(viewer, span: .week) { _, _ in
+            await gate.pass()
+            return .read([line])
+        }
+
+        #expect(accounts.now(for: viewer) == lateEvening)
+        await gate.open()
+        await reading?.value
+    }
+
+    @Test func aReadThatLandsAfterTheScreenLeftIsDropped() async {
+        let accounts = model()
+        let viewer = SpendViewerID()
+        let gate = Gate()
+        let reading = accounts.show(viewer, span: .week) { _, _ in
+            await gate.pass()
+            return .read([line])
+        }
+
+        accounts.hide(viewer)
+        await gate.open()
+        await reading?.value
+
+        #expect(accounts.state == .notRead)
+    }
 }
