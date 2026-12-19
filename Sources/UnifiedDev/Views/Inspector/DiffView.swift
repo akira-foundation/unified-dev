@@ -41,7 +41,7 @@ struct DiffView: View {
         var rows: [DiffRow]
         var width: CGFloat
         var heights: [String: [CGFloat]]
-        var codeHeight: CGFloat
+        var layout: DeferredDiffLayout
     }
     @State private var findText = ""
     @State private var findIndex = 0
@@ -630,9 +630,10 @@ struct DiffView: View {
                     ForEach(prepared.rows) { row in
                         let tracksRow = isDiffDestination(row) && navigationTarget
                         Group {
-                            if let heights = prepared.heights[row.id], defersDistantBlocks {
-                                ReviewDiffBlock(height: heights.reduce(0, +)) {
-                                    rowView(row, document: prepared.document, width: prepared.width, wrappedHeights: heights)
+                            if defersDistantBlocks, let block = prepared.layout.blocks[row.id] {
+                                ReviewDiffBlock(height: block) {
+                                    rowView(row, document: prepared.document, width: prepared.width,
+                                            wrappedHeights: prepared.heights[row.id])
                                 }
                             } else {
                                 rowView(row, document: prepared.document, width: prepared.width)
@@ -648,7 +649,7 @@ struct DiffView: View {
                 }
                 .id(prepared.document.file)
                 .frame(width: embeddedWidth, alignment: .leading)
-                .frame(minHeight: prepared.codeHeight, alignment: .top)
+                .frame(minHeight: prepared.layout.height, alignment: .top)
                 .fixedSize(horizontal: false, vertical: true)
                 .clipped()
                 .disabled(prepared.revision != rowRevision)
@@ -887,15 +888,18 @@ struct DiffView: View {
         let currentRows = rows
         let revision = rowRevision
         var heights: [String: [CGFloat]] = [:]
+        var deferral: [(id: String, row: DeferredDiffLayout.Row)] = []
         for row in currentRows {
             guard !Task.isCancelled else { return }
-            if let measured = wrappedHeights(for: row, width: width) { heights[row.id] = measured }
+            let measured = wrappedHeights(for: row, width: width)
+            if let measured { heights[row.id] = measured }
+            deferral.append((row.id, row.deferral(measured: measured)))
             await Task.yield()
         }
         guard !Task.isCancelled else { return }
         wrappedPresentation = WrappedPresentation(
             revision: revision, document: document, rows: currentRows, width: width, heights: heights,
-            codeHeight: heights.values.reduce(0) { $0 + $1.reduce(0, +) }
+            layout: DeferredDiffLayout(rows: deferral, rowHeight: CodeMetrics.rowHeight)
         )
         onPrepared?()
         #if DEBUG
