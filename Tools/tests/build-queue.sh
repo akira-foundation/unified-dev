@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT="$PWD"
 LIB="$ROOT/Tools/build-queue.sh"
+unset UD_BUILD_JOBS UD_BUILD_SLOTS UD_BUILD_QUEUE UD_BUILD_QUEUE_HELD UD_BUILD_BACKGROUND
 
 work="$(mktemp -d)"
 holders=()
@@ -57,7 +58,7 @@ touch "$work/in.\$1"
 while [[ ! -e "$work/go.\$1" ]]; do sleep 0.1; done
 EOF
 for n in 1 2 3 4; do
-  env -u CI -u GITHUB_ACTIONS -u UD_BUILD_SLOTS UD_BUILD_QUEUE_POLL=0.1 UD_BUILD_QUEUE_DIR="$queue" \
+  env -u CI -u GITHUB_ACTIONS UD_BUILD_QUEUE_POLL=0.1 UD_BUILD_QUEUE_DIR="$queue" \
     zsh "$work/holder.sh" "$n" >"$work/out.$n" 2>&1 &
   holders+=($!)
 done
