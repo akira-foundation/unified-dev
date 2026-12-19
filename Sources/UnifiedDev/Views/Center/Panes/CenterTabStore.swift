@@ -70,6 +70,11 @@ final class CenterTabStore {
         }
     }
 
+    func forget(_ workspaceID: WorkspaceID) {
+        tabsByWorkspace[workspaceID] = nil
+        unreadable.remove(workspaceID)
+    }
+
     func load(workspaceID: WorkspaceID) {
         guard tabsByWorkspace[workspaceID] == nil else { return }
         guard let restored = Self.restore(workspaceID: workspaceID) else {
