@@ -27,9 +27,9 @@ public actor SpendIndexer {
         try await store.pruneSpend(before: SpendRetention.oldestKept(from: now, calendar: calendar))
 
         var census = SpendCensus()
-        let sources = TranscriptSources.sources(accounts: try await SpendRoster.homes(
-            store: store, defaults: SpendAccounts.defaultHomes(home: home)
-        ))
+        let accounts = try await SpendRoster.homes(store: store, defaults: SpendAccounts.defaultHomes(home: home))
+        let sources = TranscriptSources.sources(accounts: accounts)
+        try await forgetAliases(TranscriptSources.aliases(accounts: accounts))
 
         for kind in AgentKind.allCases where !sources.contains(where: { $0.provider == kind }) {
             census[kind] = SpendProviderCensus(keepsTranscripts: false, files: 0, pending: 0)
@@ -77,7 +77,8 @@ public actor SpendIndexer {
 
     public func read(account home: AgentAccountHome, calendar: Calendar = .current) async throws -> [String] {
         var unread: [String] = []
-        for source in TranscriptSources.sources(accounts: [home]) {
+        let others = try await SpendRoster.homes(store: store, defaults: SpendAccounts.defaultHomes(home: self.home))
+        for source in TranscriptSources.sources(of: home, apartFrom: others) {
             for page in TranscriptCursorSweep.pages(of: TranscriptSources.files(in: source)) {
                 let cursors = try await store.transcriptCursors(forPaths: page.map(\.url.path))
                 for file in page {
@@ -90,6 +91,15 @@ public actor SpendIndexer {
             }
         }
         return unread
+    }
+
+    private func forgetAliases(_ aliases: [TranscriptSource]) async throws {
+        for alias in aliases {
+            for page in TranscriptCursorSweep.pages(of: TranscriptSources.files(in: alias)) {
+                let read = try await store.transcriptCursors(forPaths: page.map(\.url.path))
+                try await store.forgetAliasedSpend(ofFiles: read.keys.sorted())
+            }
+        }
     }
 
     private func forgetVanishedCursors() async throws {

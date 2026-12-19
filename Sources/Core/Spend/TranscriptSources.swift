@@ -47,7 +47,46 @@ public enum TranscriptSources {
     }
 
     public static func sources(accounts: [AgentAccountHome]) -> [TranscriptSource] {
-        accounts.compactMap { source(provider: $0.provider, home: $0.directory) }
+        partition(accounts: accounts).kept
+    }
+
+    public static func aliases(accounts: [AgentAccountHome]) -> [TranscriptSource] {
+        partition(accounts: accounts).aliases
+    }
+
+    public static func sources(of account: AgentAccountHome, apartFrom others: [AgentAccountHome]) -> [TranscriptSource] {
+        let taken = Set(sources(accounts: others.filter { $0.id != account.id }).map(SettledRoot.init))
+        return sources(accounts: [account]).filter { !taken.contains(SettledRoot($0)) }
+    }
+
+    private static func partition(
+        accounts: [AgentAccountHome]
+    ) -> (kept: [TranscriptSource], aliases: [TranscriptSource]) {
+        var kept: [SettledRoot: TranscriptSource] = [:]
+        var order: [TranscriptSource] = []
+        var aliases: [TranscriptSource] = []
+        for source in accounts.compactMap({ source(provider: $0.provider, home: $0.directory) }) {
+            let key = SettledRoot(source)
+            guard let first = kept[key] else {
+                kept[key] = source
+                order.append(source)
+                continue
+            }
+            if first.root.path != source.root.path, !aliases.contains(where: { $0.root.path == source.root.path }) {
+                aliases.append(source)
+            }
+        }
+        return (order, aliases)
+    }
+
+    private struct SettledRoot: Hashable {
+        let provider: AgentKind
+        let path: String
+
+        init(_ source: TranscriptSource) {
+            provider = source.provider
+            path = TranscriptHome.settled(source.root)
+        }
     }
 
     private static func source(provider: AgentKind, home: URL) -> TranscriptSource? {

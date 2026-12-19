@@ -3491,6 +3491,16 @@ public actor Store {
         try db.run(SpendColumns.forget, [.text(path)])
     }
 
+    public func forgetAliasedSpend(ofFiles paths: [String]) throws {
+        guard !paths.isEmpty else { return }
+        try db.transaction {
+            for path in paths {
+                try db.run(SpendColumns.forgetTranscriptScoped, [.text(path)])
+            }
+            try forgetTranscriptCursors(paths: paths)
+        }
+    }
+
     public func record(
         _ turns: [SpendTurn],
         reaching cursor: TranscriptCursor,
