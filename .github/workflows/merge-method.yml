@@ -4,7 +4,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
   push:
-    branches: [main, develop, 'release/**']
+    branches: [main, develop, 'release/**', 'milestone/**']
 
 permissions:
   contents: read
@@ -25,12 +25,11 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           command -v zsh >/dev/null || sudo apt-get install -y -qq zsh
-          verdict="$(zsh Tools/release/merge-method.sh classify "$HEAD_REF" "$BASE_SHA" "$HEAD_SHA")"
+          verdict="$(zsh Tools/release/merge-method.sh classify "$HEAD_REF" "origin/$BASE_REF" "$HEAD_SHA")"
           echo "$HEAD_REF into $BASE_REF: $verdict"
           case "$verdict" in
             "merge commit:"*)
@@ -73,21 +72,25 @@ jobs:
 
           failed=0
           for sha in $commits; do
+            pulls="$(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null) | [.number, .head.ref, .merge_commit_sha] | @tsv')"
             while IFS=$'\t' read -r number head_ref merged; do
-              [ "$merged" = "$sha" ] || continue
+              [ -n "$number" ] && [ "$merged" = "$sha" ] || continue
               git fetch -q origin "refs/pull/$number/head"
               head="$(git rev-parse FETCH_HEAD)"
-              if verdict="$(zsh Tools/release/merge-method.sh verify "$head_ref" "$sha" "$head")"; then
+              code=0
+              verdict="$(zsh Tools/release/merge-method.sh verify "$head_ref" "$sha" "$head")" || code=$?
+              if [ "$code" -eq 0 ]; then
                 echo "#$number ($head_ref): $verdict"
                 continue
               fi
+              [ "$code" -eq 1 ] || { echo "::error::Could not judge #$number ($head_ref) merged as $sha"; exit "$code"; }
               failed=1
               case "$BRANCH" in
                 develop) repair="merge/repair-$number" ;;
                 main) repair="release/repair-$number" ;;
                 *) repair="fix/repair-$number" ;;
               esac
-              echo "::error title=#$number was squashed into $BRANCH::$verdict. $BRANCH no longer holds the history of $head_ref, and no tag on it is reachable from $BRANCH. Repair it with a merge commit, never a squash: git fetch origin refs/pull/$number/head && git checkout -b $repair --no-track origin/$BRANCH && git merge --no-ff $head, push it, open a pull request into $BRANCH and merge it with Create a merge commit. The tree does not change."
+              echo "::error title=#$number was squashed into $BRANCH::$verdict. $BRANCH no longer holds the history of $head_ref, and no tag on it is reachable from $BRANCH. Repair it with a merge commit, never a squash: git fetch origin refs/pull/$number/head && git checkout -b $repair --no-track origin/$BRANCH && git merge -s ours --no-ff $head, push it, open a pull request into $BRANCH and merge it with Create a merge commit. The tree does not change: -s ours records the history and keeps every line as it is now."
               {
                 echo "### #$number was squashed into \`$BRANCH\`"
                 echo
@@ -98,13 +101,13 @@ jobs:
                 echo '```bash'
                 echo "git fetch origin refs/pull/$number/head"
                 echo "git checkout -b $repair --no-track origin/$BRANCH"
-                echo "git merge --no-ff $head"
+                echo "git merge -s ours --no-ff $head"
                 echo "git push -u origin $repair"
                 echo '```'
                 echo
-                echo "Open a pull request into \`$BRANCH\` and merge it with **Create a merge commit**. The tree does not change."
+                echo "Open a pull request into \`$BRANCH\` and merge it with **Create a merge commit**. \`-s ours\` records the history and keeps every line of \`$BRANCH\` as it is now."
               } >> "$GITHUB_STEP_SUMMARY"
-            done < <(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null) | [.number, .head.ref, .merge_commit_sha] | @tsv')
+            done <<< "$pulls"
           done
 
           exit "$failed"

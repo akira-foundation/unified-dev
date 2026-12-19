@@ -1,19 +1,36 @@
 #!/bin/zsh
 set -euo pipefail
 
+program="${0:t}"
+history_lines=(
+  refs/heads/main refs/heads/master refs/heads/develop refs/heads/release refs/heads/milestone
+  refs/remotes/origin/main refs/remotes/origin/master refs/remotes/origin/develop
+  refs/remotes/origin/release refs/remotes/origin/milestone
+)
+
 usage() {
-  print -u2 -- "usage: ${0:t} classify <head-ref> <base> <head>"
-  print -u2 -- "       ${0:t} verify <head-ref> <merged> <head>"
+  print -u2 -- "usage: $program classify <head-ref> <base> <head>"
+  print -u2 -- "       $program verify <head-ref> <merged> <head>"
   exit 2
 }
 
 commit_of() {
-  git rev-parse --verify --quiet "$1^{commit}" || { print -u2 -- "${0:t}: no commit named '$1'"; exit 2; }
+  git rev-parse --verify --quiet "$1^{commit}" || { print -u2 -- "$program: no commit named '$1'"; exit 2; }
+}
+
+line_holding() {
+  local commit=$1 line
+  for line in $(git for-each-ref --format='%(refname)' "${history_lines[@]}"); do
+    if git merge-base --is-ancestor "$commit" "$line"; then
+      print -r -- "${line#refs/(heads|remotes/origin)/}"
+      return 0
+    fi
+  done
+  return 1
 }
 
 carries_history() {
-  local head_ref=$1 base=$2 head=$3 merge parent
-  local -a fields
+  local head_ref=$1 base=$2 head=$3 commit line
 
   case "$head_ref" in
     release/*|merge/*|milestone/*|main|master|develop)
@@ -22,14 +39,11 @@ carries_history() {
       ;;
   esac
 
-  for merge in $(git rev-list --merges "$base..$head"); do
-    fields=(${(z)"$(git rev-list --parents -n 1 "$merge")"})
-    for parent in "${(@)fields[3,-1]}"; do
-      if ! git merge-base --is-ancestor "$parent" "$base"; then
-        print -r -- "merge ${merge[1,8]} brings in ${parent[1,8]}, which the base did not hold"
-        return 0
-      fi
-    done
+  for commit in $(git rev-list --topo-order "$base..$head"); do
+    if line="$(line_holding "$commit")"; then
+      print -r -- "it brings in ${commit[1,8]}, which $line already holds"
+      return 0
+    fi
   done
 
   return 1
