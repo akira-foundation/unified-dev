@@ -44,7 +44,7 @@ fi
 cat "$probe_root/probe.log"
 count="$(find "$out" -name '*.png' | wc -l | tr -d ' ')"
 echo "Form footer probe wrote $count images and a report to $out"
-if ! /usr/bin/python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("passed") else 1)' "$out/report.json"; then
+if ! /usr/bin/python3 -I -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("passed") else 1)' "$out/report.json"; then
   echo "The form footer probe failed; report: $out/report.json, evidence: $probe_root" >&2
   exit 1
 fi

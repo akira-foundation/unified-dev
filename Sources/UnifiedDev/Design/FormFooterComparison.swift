@@ -15,14 +15,22 @@ enum FormFooterComparison {
         ("control-clear", "control-none"),
     ]
 
+    private static let distinct: [(changed: String, drawn: String)] = [
+        ("profile-none", "profile-both"),
+        ("project-none", "project-failure"),
+    ]
+
     static func report(shots: [String: NSBitmapImageRep], complete: Bool) -> [String: Any] {
         let measured = measure(settled, in: shots)
+        let sensitivity = measure(distinct, in: shots)
         let fixed = measured.allSatisfy { ($0["same"] as? Bool) == true }
+        let sees = sensitivity.allSatisfy { ($0["share"] as? Double ?? 0) > PixelDifference.allowedShare }
         return [
-            "passed": complete && fixed,
+            "passed": complete && fixed && sees,
             "complete": complete,
             "allowedShare": PixelDifference.allowedShare,
             "settled": measured,
+            "sensitivity": sensitivity,
             "control": measure(control, in: shots),
         ]
     }
@@ -35,11 +43,12 @@ enum FormFooterComparison {
                 let changed = shots["\(pair.changed)-\(scheme)"].map(grid)
                 let drawn = shots["\(pair.drawn)-\(scheme)"].map(grid)
                 let share = changed.flatMap { one in drawn.flatMap { PixelDifference.share(one, $0) } }
+                let same = changed.flatMap { one in drawn.map { PixelDifference.isSame(one, $0) } } ?? false
                 let row: [String: Any] = [
                     "changed": "\(pair.changed)-\(scheme)",
                     "drawn": "\(pair.drawn)-\(scheme)",
                     "share": share ?? -1,
-                    "same": share.map { $0 <= PixelDifference.allowedShare } ?? false,
+                    "same": same,
                 ]
                 return row
             }

@@ -20,7 +20,7 @@ public enum PixelDifference {
     public static let tolerance: UInt8 = 8
     public static let allowedShare = 0.001
 
-    public static func share(_ first: PixelGrid, _ second: PixelGrid, tolerance: UInt8 = tolerance) -> Double? {
+    public static func share(_ first: PixelGrid, _ second: PixelGrid, tolerance: UInt8 = PixelDifference.tolerance) -> Double? {
         guard first.width == second.width, first.height == second.height,
               first.bytesPerPixel == second.bytesPerPixel, first.bytesPerPixel > 0, first.width > 0, first.height > 0,
               fits(first), fits(second) else { return nil }
