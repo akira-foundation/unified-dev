@@ -21,7 +21,8 @@ extension WorkSuggestionCard.Context {
             workspaceName: workspace?.name,
             projectIsHidden: project?.hidden ?? false,
             chatIsSubagent: chatIsSubagent,
-            workspaceWasStartedByAnAgent: workspace?.origin.isAgentSpawned ?? false
+            workspaceWasStartedByAnAgent: workspace?.origin.isAgentSpawned ?? false,
+            projectIsInUnifiedDev: project != nil
         )
     }
 }

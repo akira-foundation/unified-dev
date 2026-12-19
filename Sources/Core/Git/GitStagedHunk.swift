@@ -4,19 +4,18 @@ extension Git {
     public static func stagedHunk(
         _ hunk: DiffHunk, of file: ChangedFile, worktree: String, base: String, scope: DiffScope
     ) async -> HunkDiscard.Staged {
+        let plan: HunkDiscardPlan?
+        do {
+            plan = try await hunkDiscardPlan(hunk, of: file, worktree: worktree, base: base, scope: scope)
+        } catch HunkDiscardRefusal.addsLinesThatAreNotUTF8 {
+            return .addsLinesThatAreNotUTF8
+        } catch {
+            plan = nil
+        }
         do {
             guard try await stagedContentDiffers(file, in: worktree) else { return .clean }
-
-            let plan = try await hunkDiscardPlan(
-                hunk, of: file, worktree: worktree, base: base, scope: scope
-            )
-            guard plan.hasPreimage else { return .holdsAnotherVersion }
-
-            let held = try await run(
-                ["apply", "--reverse", "--whitespace=nowarn", "--cached", "--check"],
-                in: worktree, stdin: plan.isolated
-            )
-            return held.ok ? .holdsTheHunk : .holdsAnotherVersion
+            guard let plan else { return .unreadable }
+            return try await route(plan, in: worktree).staged
         } catch {
             return .unreadable
         }

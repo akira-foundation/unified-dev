@@ -29,11 +29,19 @@
 #                       not the ordinary one: the nightly workflow passes --sanitize=thread and
 #                       --enable-code-coverage through here rather than reimplementing the
 #                       mirrored package it needs to avoid building the app target.
+#   UD_BUILD_JOBS    jobs per compile (default 4, 0 for no limit, no limit on CI)
+#   UD_BUILD_SLOTS   compiles allowed at once across every worktree (default 2)
+#   UD_BUILD_QUEUE   =0 skips the compile queue, =1 forces it
+#   UD_BUILD_BACKGROUND =1 runs at background priority. Tools/build-queue.sh has the whole list.
+#                       The run waits for a compile slot and holds it until the suite ends
 #
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+source "$ROOT/Tools/build-queue.sh"
+ud_build_background
+job_args=($(ud_build_jobs))
 TMP="${TMPDIR:-/tmp}"
 ID="${UD_TEST_ID:-$$}"
 
@@ -54,9 +62,15 @@ SCRATCH="$TMP/unifieddev-core-build-$ID"
 #
 # `EXIT` alone covers the ordinary end and a `set -e` failure; the signals are the ones a person or
 # an editor sends, and without them a cancelled run keeps its 750MB for ever.
-if [[ -z "${UD_TEST_ID:-}" ]]; then
-  trap 'rm -rf "$WORK" "$SCRATCH"' EXIT INT TERM HUP
-fi
+finish() {
+  ud_queue_release
+  if [[ -z "${UD_TEST_ID:-}" ]]; then
+    rm -rf "$WORK" "$SCRATCH"
+  fi
+}
+trap finish EXIT
+trap 'finish; exit 130' INT TERM HUP
+ud_queue_take
 
 # What a previous run left when it was killed outright, which no trap can cover. A day, so a run
 # still going on somebody else's terminal is never swept out from under them, and quiet because
@@ -123,7 +137,7 @@ mkdir -p "$UD_SETTINGS_HOME"
 # beside the running executable and the running executable here is the test bundle's. Failing to
 # build it is fatal: `BridgeAskIdentityTests` registers a chat through the shim and would fail with
 # a message about the registry rather than about the build.
-if ! bridge_log="$(swift build --scratch-path "$SCRATCH" --product bridge 2>&1)"; then
+if ! bridge_log="$(swift build --scratch-path "$SCRATCH" "${job_args[@]}" --product bridge 2>&1)"; then
   print -r -- "$bridge_log" | tail -n 40 >&2
   print -r -- "===> could not build bridge, and the suite cannot run without it" >&2
   exit 1
@@ -136,7 +150,7 @@ for run in $(seq 1 "$runs"); do
   if [[ "$runs" -gt 1 ]]; then
     print -r -- "===> run $run of $runs"
   fi
-  if ! swift test --scratch-path "$SCRATCH" "${extra[@]}" "${filters[@]}"; then
+  if ! swift test --scratch-path "$SCRATCH" "${job_args[@]}" "${extra[@]}" "${filters[@]}"; then
     failed=$((failed + 1))
   fi
 done

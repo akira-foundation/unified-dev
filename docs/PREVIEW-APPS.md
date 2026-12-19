@@ -192,6 +192,12 @@ every state a question can be in: one answered with a listed option, one answere
 words, one of three parts answered whole, one secret, and one still waiting. The answered ones draw
 as their closed line and reopen with the choice marked; the waiting one closes as it is answered.
 
+`Tools/scenarios/welcome-blocking-check.json` seeds one project and leaves the Welcome window to
+open on its own, since nothing marks onboarding complete. A scenario cannot say what the setup
+check finds, so the checks come from `--setup-rehearsal no-agent` at the same launch: every agent
+missing, which blocks, and the GitHub CLI missing, which does not. The checks step opens straight
+onto the Claude Code install, and the GitHub CLI's row and its detail both read optional.
+
 `Tools/scenarios/unbounded-height.json` seeds `lantern` with the state
 `Tools/unbounded-height-probe.sh` reads: one workspace whose name and whose waiting question both
 carry a sentence long enough to wrap in any column, and a second holding the same question with
@@ -339,6 +345,13 @@ worktree, the branch and the start time. A reservation whose pid has gone is tak
 it aside and checking it is still the one that was read; one written by hand with no pid is left
 alone and reported, because the rule before this one was a reservation held until the owner had
 finished looking. `subagents-build.sh`, `master.sh` and `make app` do not take it.
+
+That reservation keeps dev builds from sharing a directory. Holding it, a build then waits for one
+of the machine's compile slots in `.claude/build-queue/`, the same queue `make test` and `make app`
+wait in; see "Where a green answer comes from" in `CLAUDE.md`. A fast build's own
+lock is `/tmp/unifieddev-dev-fast-<hash>/lock.pid`, stamped with the same pid and start time, so a
+build that died leaves nothing that has to be removed by hand, and `make preview-clean` refuses only
+while the build named in it is alive.
 
 Opening needs no reservation. Every preview open with agents running adds its processes to the
 machine, so say so when handing over a second or third.

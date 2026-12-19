@@ -84,7 +84,8 @@ use it when requested.
 Do not bypass `Tools/guard.sh`. If installation is refused because Unified Dev (Dev) hosts this session,
 use `--no-install` for verification or install from an external terminal. Every mode of
 `Tools/dev-build.sh` compiles under the machine wide reservation in the main checkout's
-`.claude/preview.lock`, and waits for it. Run only
+`.claude/preview.lock`, and waits for it, then for a slot in the shared compile queue under
+`.claude/build-queue/`. Run only
 one dev installation at a time because both dev modes share the destination. Fast mode also locks its cache per checkout;
 release mode shares `/tmp/unifieddev-dev-src` and `/tmp/unifieddev-dev-build` across checkouts.
 

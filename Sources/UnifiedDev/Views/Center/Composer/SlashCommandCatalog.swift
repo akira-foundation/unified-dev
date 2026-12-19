@@ -24,6 +24,14 @@ final class SlashCommandCatalog {
         }
     }
 
+    var refused: Set<AgentKind> = [] {
+        didSet {
+            guard refused != oldValue else { return }
+            restartScan()
+            codexPath = nil
+        }
+    }
+
     var claudeAccount: AgentAccountHome? {
         didSet {
             guard claudeAccount != oldValue else { return }
@@ -85,8 +93,10 @@ final class SlashCommandCatalog {
             let home = NSHomeDirectory()
             let claudeHome = claudeAccount?.directory.path
             let codexHome = AgentAccountEnvironment.codexHome(for: account, inheriting: Shell.environment())
+            let refused = refused
             if codexPath != workspacePath {
-                codexCatalog = CodexSkillCatalog.live(project: workspacePath, account: account)
+                codexCatalog = refused.contains(.codex)
+                    ? nil : CodexSkillCatalog.live(project: workspacePath, account: account)
                 codexPath = workspacePath
             }
             let codex = codexCatalog
@@ -94,7 +104,7 @@ final class SlashCommandCatalog {
                 let skills = await codex?.skills()
                 return SlashCommandIndex.discover(
                     home: home, project: workspacePath, codexSkills: skills,
-                    codexHome: codexHome, claudeHome: claudeHome
+                    codexHome: codexHome, claudeHome: claudeHome, refusing: refused
                 )
             }
             running = task
