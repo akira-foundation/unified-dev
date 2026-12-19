@@ -83,6 +83,7 @@ public extension PreviewScenario {
                     problems.append("workspace \"\(workspace.name)\" in \"\(name)\" opens \"\(browser)\", which is not an address")
                 }
                 problems += Self.questionProblems(in: workspace)
+                problems += Self.sideProblems(in: workspace)
                 if workspace.orchestrator, workspace.state.isArchived {
                     problems.append(
                         "workspace \"\(workspace.name)\" in \"\(name)\" is seeded archived "
@@ -151,6 +152,7 @@ public extension PreviewScenario {
         problems += accountProblems
         problems += updateProblems
         problems += agentSettingsProblems
+        problems += gitHostingProblems
         return problems
     }
 

@@ -5,10 +5,10 @@ extension ConversationHandoff {
         var results: [String: AgentToolResult] = [:]
         var uses: [AgentToolUse] = []
         for row in rows {
-            switch event(row) {
-            case .toolResult(let result)? where row.kind == .toolResult: results[result.toolUseID] = result
-            case .toolUse(let use)? where row.kind == .toolUse: uses.append(use)
-            default: continue
+            switch TranscriptToolEvent.read(row) {
+            case .result(let result)?: results[result.toolUseID] = result
+            case .use(let use)?: uses.append(use)
+            case nil: continue
             }
         }
         let names = Dictionary(uses.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })

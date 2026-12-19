@@ -188,6 +188,7 @@ public struct PreviewScenarioSeeder: Sendable {
                     payload: try Self.payload(line.text, from: line.from)
                 )
             }
+            try await seedSide(chat.side, of: session)
         }
         try await seedRecord(of: workspace.recordMegabytes, in: started.workspace.id)
         try await manager.store.touch(

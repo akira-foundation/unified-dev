@@ -172,16 +172,18 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
         public var model: String?
         public var messages: [Line]
         public var suggestions: [Suggestion]
+        public var side: Side?
 
         public init(
             title: String, agent: AgentKind? = nil, model: String? = nil, messages: [Line],
-            suggestions: [Suggestion] = []
+            suggestions: [Suggestion] = [], side: Side? = nil
         ) {
             self.title = title
             self.agent = agent
             self.model = model
             self.messages = messages
             self.suggestions = suggestions
+            self.side = side
         }
 
         public init(from decoder: Decoder) throws {
@@ -191,6 +193,7 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
             model = try container.decodeIfPresent(String.self, forKey: .model)
             messages = try container.decodeIfPresent([Line].self, forKey: .messages) ?? []
             suggestions = try container.decodeIfPresent([Suggestion].self, forKey: .suggestions) ?? []
+            side = try container.decodeIfPresent(Side.self, forKey: .side)
         }
     }
 
@@ -250,6 +253,7 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
     public var profiles: [Profile]
     public var activeProfile: String?
     public var reachableProfiles: [String]
+    public var gitHosting: GitHosting?
 
     public init(
         welcome: Bool = true,
@@ -267,7 +271,8 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
         agentSettings: AgentSettings? = nil,
         profiles: [Profile] = [],
         activeProfile: String? = nil,
-        reachableProfiles: [String] = []
+        reachableProfiles: [String] = [],
+        gitHosting: GitHosting? = nil
     ) {
         self.welcome = welcome
         self.projects = projects
@@ -285,6 +290,7 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
         self.profiles = profiles
         self.activeProfile = activeProfile
         self.reachableProfiles = reachableProfiles
+        self.gitHosting = gitHosting
     }
 
     public init(from decoder: Decoder) throws {
@@ -305,6 +311,7 @@ public struct PreviewScenario: Sendable, Equatable, Codable {
         profiles = try container.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
         activeProfile = try container.decodeIfPresent(String.self, forKey: .activeProfile)
         reachableProfiles = try container.decodeIfPresent([String].self, forKey: .reachableProfiles) ?? []
+        gitHosting = try container.decodeIfPresent(GitHosting.self, forKey: .gitHosting)
     }
 
     public static func read(_ data: Data) throws -> PreviewScenario {

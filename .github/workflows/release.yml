@@ -155,10 +155,13 @@ jobs:
             exit 1
           fi
 
-      - name: Generate CHANGELOG
+      - name: Generate the section of this version
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: git-cliff --config cliff.toml --use-branch-tags --tag "${TAG_NAME}" --output CHANGELOG.md
+        run: |
+          set -euo pipefail
+          git-cliff --config cliff.toml --use-branch-tags --current --strip header > "${RUNNER_TEMP}/changelog-section.md"
+          cp Tools/release/changelog-section.sh "${RUNNER_TEMP}/changelog-section.sh"
 
       - name: Extract release notes
         id: notes
@@ -290,12 +293,12 @@ jobs:
 
           git config user.name "kid"
           git config user.email "kidiatoliny@gmail.com"
-          mv CHANGELOG.md "${RUNNER_TEMP}/CHANGELOG.md"
           git checkout -f -B "${BRANCH}" "origin/${BRANCH}"
+          "${RUNNER_TEMP}/changelog-section.sh" CHANGELOG.md "${RUNNER_TEMP}/changelog-section.md" "${TAG_NAME}" > "${RUNNER_TEMP}/CHANGELOG.md"
           cp "${RUNNER_TEMP}/CHANGELOG.md" CHANGELOG.md
           git add CHANGELOG.md
           git diff --cached --quiet || git commit -m "chore(changelog): ${TAG_NAME}"
-          git push origin "HEAD:refs/heads/${BRANCH}" || echo "::warning::CHANGELOG.md was not pushed to ${BRANCH}; the release goes ahead and the next tag regenerates it."
+          git push origin "HEAD:refs/heads/${BRANCH}" || echo "::warning::CHANGELOG.md was not pushed to ${BRANCH}; the release goes ahead, and no later tag writes the ${TAG_NAME} section, so add it to ${BRANCH} by hand."
 
   release:
     needs: [target, tests, changelog]
