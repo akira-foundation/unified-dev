@@ -71,6 +71,7 @@ final class AppModel {
         narrowHomeFilterToActiveProfile()
         saveActiveProfile(id)
         if let span = spendAccountsSpan { loadSpendAccounts(span: span) }
+        Task { [weak self] in await self?.adoptSelectedAccounts() }
     }
 
     func reloadProfiles() async throws {
@@ -91,7 +92,10 @@ final class AppModel {
     var isSidebarHidden = false
 
     var alert: AppAlert?
-    var notice: Notice?
+    var notice: Notice? {
+        didSet { forgetLostAgentAccountChoicesOnceDismissed(replacing: oldValue) }
+    }
+    @ObservationIgnored var lostAccountChoiceNoticeID: Notice.ID?
     var pendingArchive: ArchiveRequest?
     @ObservationIgnored var acknowledgedCanvasLosses: [RepoID: [String]] = [:]
     var foundTranscripts: [TranscriptWorkspaceMatches] = []
@@ -119,6 +123,11 @@ final class AppModel {
     @ObservationIgnored var undoManager: UndoManager?
 
     @ObservationIgnored var workspaceModels: [WorkspaceID: WorkspaceModel] = [:]
+
+    var setupScriptPresence = SetupScriptPresence()
+    @ObservationIgnored var setupScriptPresenceTask: Task<Void, Never>?
+    @ObservationIgnored var setupScriptPresenceGeneration = 0
+    @ObservationIgnored var setupScriptPresenceActivationTask: Task<Void, Never>?
 
     @ObservationIgnored private var storedAsk: AskModel?
 
@@ -228,6 +237,7 @@ final class AppModel {
             }.value
             Log.launchStep("store open")
             self.store = store
+            AgentLaunchPriority.choose(await AgentLaunchPriority.current(in: store))
             GitHub.adoptLoginResolver { [store] directory in await store.gitHubLogin(forDirectory: directory) }
             ComposerModelCatalog.shared.configure(store: store)
             let manager = WorkspaceManager(store: store)
@@ -272,6 +282,7 @@ final class AppModel {
             Log.launchStep("bridge bound")
             await reload()
             Log.launchStep("reloaded")
+            await tellOfLostAgentAccountChoices()
             await loadDrafts()
             restoreLastSelection()
             isLoaded = true
@@ -299,6 +310,7 @@ final class AppModel {
         adoptSeededQuotaSilence()
         startObservingQuotas()
         startPollingQuotas()
+        followSetupScriptPresenceOnActivation()
         startOwnerRegistrationRepair()
         startProjectIconSearch()
         startTranscriptIndexBackfill()
@@ -365,6 +377,10 @@ final class AppModel {
         identityTask = nil
         iconSearchTask?.cancel()
         iconSearchTask = nil
+        setupScriptPresenceTask?.cancel()
+        setupScriptPresenceTask = nil
+        setupScriptPresenceActivationTask?.cancel()
+        setupScriptPresenceActivationTask = nil
         archiveRetentionTask?.cancel()
         archiveRetentionTask = nil
         bridge?.stop()
@@ -399,8 +415,10 @@ final class AppModel {
                 fresh: loadedWorkspaces, archiving: archivingWorkspaceIDs
             )
             if accountChoices != loadedChoices { accountChoices = loadedChoices }
+            let setupPresenceIsStale = repos != loadedRepos || Set(reconciled.map(\.id)) != known
             if repos != loadedRepos { repos = loadedRepos }
             if workspaces != reconciled { workspaces = reconciled }
+            if setupPresenceIsStale { refreshSetupScriptPresence() }
             settleSelectionInActiveProfile()
             if !pendingWorkspaces.isEmpty {
                 let landed = Set(reconciled.map(\.id))
@@ -460,7 +478,7 @@ final class AppModel {
         guard store != nil, !UserDefaults.standard.bool(forKey: PreviewScenario.holdsQuotasKey) else { return }
         if let quotaScope, quotaLedger.due(quotaScope.holders.values, at: Date(), after: gap).isEmpty { return }
         guard let resolution = await accountResolution(for: selectedAccountScope) else { return }
-        let sources = AgentQuotaSources.all(accounts: resolution.homes)
+        let sources = AgentQuotaSources.all(accounts: resolution.homes, refusing: resolution.refusedProviders)
         let due = quotaLedger.due(sources.map(\.holder), at: Date(), after: gap)
         guard !due.isEmpty else { return }
         quotaLedger.begin(due, at: Date())

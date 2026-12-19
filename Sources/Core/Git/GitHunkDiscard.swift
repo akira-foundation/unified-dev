@@ -1,8 +1,27 @@
 import Foundation
 
+enum HunkDiscardRoute: Equatable, Sendable {
+    case indexAndWorktree
+    case refusedByTheIndex
+    case worktreeOnly
+
+    var staged: HunkDiscard.Staged {
+        switch self {
+        case .indexAndWorktree: .holdsTheHunk
+        case .refusedByTheIndex: .divergesFromTheWorktree
+        case .worktreeOnly: .holdsAnotherVersion
+        }
+    }
+}
+
+struct HunkDiscardPatches: Sendable {
+    let current: Data
+    let whole: Data
+}
+
 struct HunkDiscardPlan: Sendable {
-    let isolated: String
-    let anchored: String
+    let isolated: Data
+    let anchored: Data
     let hasPreimage: Bool
 }
 
@@ -19,42 +38,65 @@ extension Git {
     static func hunkDiscardPlan(
         _ hunk: DiffHunk, of file: ChangedFile, worktree: String, base: String, scope: DiffScope
     ) async throws -> HunkDiscardPlan {
+        let patches = try await hunkDiscardPatches(of: file, worktree: worktree, base: base, scope: scope)
+        return try hunkDiscardPlan(hunk, in: patches)
+    }
+
+    static func hunkDiscardPatches(
+        of file: ChangedFile, worktree: String, base: String, scope: DiffScope
+    ) async throws -> HunkDiscardPatches {
         guard HunkDiscard.offers(file) else { throw HunkDiscardRefusal.notOffered }
 
-        let current = try await patch(worktree: worktree, base: base, file: file, scope: scope)
-        let parsed = DiffParser.parse(current)
+        let current = try await trackedPatch(worktree: worktree, base: base, file: file, scope: scope)
+        let parsed = DiffParser.parse(String(decoding: current, as: UTF8.self))
         guard parsed.count == 1, let shown = parsed.first,
               HunkDiscard.offers(file, in: shown) else { throw HunkDiscardRefusal.notOffered }
 
-        let whole = try await patch(
+        let whole = try await trackedPatch(
             worktree: worktree, base: base, file: file, scope: scope,
             context: HunkPatch.wholeFileContext
         )
-        guard let isolated = HunkPatch.isolate(hunk, from: current),
-              let anchored = HunkPatch.anchor(hunk, in: whole)
+        return HunkDiscardPatches(current: current, whole: whole)
+    }
+
+    static func hunkDiscardPlan(_ hunk: DiffHunk, in patches: HunkDiscardPatches) throws -> HunkDiscardPlan {
+        guard let isolated = HunkPatch.isolate(hunk, from: patches.current),
+              let anchored = HunkPatch.anchor(hunk, in: patches.whole)
         else { throw HunkDiscardRefusal.changed }
+        guard !HunkPatch.addsLinesThatAreNotUTF8(anchored) else {
+            throw HunkDiscardRefusal.addsLinesThatAreNotUTF8
+        }
 
         return HunkDiscardPlan(isolated: isolated, anchored: anchored, hasPreimage: hunk.newCount > 0)
     }
 
     static func apply(_ plan: HunkDiscardPlan, in worktree: String) async throws {
         let reverse = ["apply", "--reverse", "--whitespace=nowarn"]
-        if try await run(reverse + ["--index", "--check"], in: worktree, stdin: plan.anchored).ok {
-            try await check(reverse + ["--index"], in: worktree, stdin: plan.anchored)
-            return
-        }
-
-        if plan.hasPreimage,
-           try await run(reverse + ["--cached", "--check"], in: worktree, stdin: plan.isolated).ok {
+        switch try await route(plan, in: worktree) {
+        case .indexAndWorktree:
+            try await checkRaw(reverse + ["--index"], in: worktree, input: plan.anchored)
+        case .refusedByTheIndex:
             throw HunkDiscardRefusal.indexDiffers
+        case .worktreeOnly:
+            let worktreeCheck = try await runRaw(reverse + ["--check"], in: worktree, input: plan.anchored)
+            guard worktreeCheck.ok else {
+                throw HunkDiscardRefusal.doesNotApply(
+                    worktreeCheck.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                )
+            }
+            try await checkRaw(reverse, in: worktree, input: plan.anchored)
         }
+    }
 
-        let worktreeCheck = try await run(reverse + ["--check"], in: worktree, stdin: plan.anchored)
-        guard worktreeCheck.ok else {
-            throw HunkDiscardRefusal.doesNotApply(
-                worktreeCheck.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
+    static func route(_ plan: HunkDiscardPlan, in worktree: String) async throws -> HunkDiscardRoute {
+        let reverse = ["apply", "--reverse", "--whitespace=nowarn"]
+        if try await runRaw(reverse + ["--index", "--check"], in: worktree, input: plan.anchored).ok {
+            return .indexAndWorktree
         }
-        try await check(reverse, in: worktree, stdin: plan.anchored)
+        if plan.hasPreimage,
+           try await runRaw(reverse + ["--cached", "--check"], in: worktree, input: plan.isolated).ok {
+            return .refusedByTheIndex
+        }
+        return .worktreeOnly
     }
 }

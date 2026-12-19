@@ -10,8 +10,9 @@ dist/
 # somebody else's branch. It happened once, from this session.
 .claude/worktrees/
 
-# The machine wide build reservation Tools/dev-build.sh takes, one build at a time.
+# The machine wide build reservation Tools/dev-build.sh takes, and the compile slots in Tools/build-queue.sh.
 .claude/preview.lock
+.claude/build-queue/
 
 # Scratch. Reports and captures an agent made, which belong to a run rather than to the repository.
 output/

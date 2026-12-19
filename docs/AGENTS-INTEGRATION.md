@@ -47,9 +47,10 @@ Team, Enterprise and Pro keep their own names whatever tier they carry. The logi
 The usage panel asks the same decision and falls back to `get_usage` only when neither file answers:
 that answer carries `subscription_type` and, in the schema shipped with CLI 2.1.309, no tier, so on
 its own it reads a 20x account as Max. A `subscription_type` of `null` means an API key or third-party
-session, which names no plan whatever account is on disk. With `ANTHROPIC_API_KEY` or
-`CLAUDE_CONFIG_DIR` in the session's environment the default files do not describe that session, so
-the panel reads the answer alone.
+session, which names no plan whatever account is on disk. With `ANTHROPIC_API_KEY` in the session's
+environment the default files do not describe that session, so the panel reads the answer alone. A
+`CLAUDE_CONFIG_DIR` the app itself was started with does not count: a launch with no account unsets
+it, so that session runs under `~/.claude` and its files are the default ones.
 An `ANTHROPIC_API_KEY` in the environment means API key auth instead, and takes precedence in
 what is displayed. Config file to offer for opening: `~/.claude/settings.json` (a symlink into
 the user's dotfiles here, so resolve symlinks before revealing it).
@@ -243,7 +244,10 @@ fixed at `exec`, so changing the account of a live session means relaunching the
 That was written before accounts shipped, when Unified Dev read exactly one directory per CLI and
 had no list to choose from. It creates a directory per account now, points a launch at one through
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `GROK_HOME`, and offers the list wherever an account can be
-chosen; what is written above is why it cannot go further than that, not a description of what it
+chosen. A launch with no account unsets its own provider's variable rather than keep the one Unified
+Dev was started with, through the same `AgentAccountEnvironment` decision for a terminal, a headless
+turn, a probe and a sign-in, so it runs under the CLI's own directory, which is also the default
+account the spend screen and the roster show. What is written above is why it cannot go further than that, not a description of what it
 does. The spend screen still groups by the directory a transcript sits under, which is why it can
 show spend from a config directory that has since been changed or removed, as historic spend under
 no account it knows.
@@ -260,6 +264,53 @@ it is talking to. All four answer to `SessionRunner`, and `AgentKind.canRunWorks
 the one place that decides which backends a chat can be started on. Cursor and OpenCode are
 detected and configurable and neither has a runner, so neither is offered anywhere a chat is
 started. The UI must say so plainly rather than implying a connected CLI is a usable backend.
+
+## Background priority
+
+Every agent CLI starts under a background QoS clamp, and so does everything it starts in turn:
+the builds, test suites, git and servers an agent runs inherit the clamp and cannot lift it. On
+Apple silicon that keeps them on the efficiency cores and behind the owner's own apps. The setting
+is "Run agents in the background" under Settings, Agents, on by default, stored as
+`agent.launch.background` and read through `AgentLaunchPriority`. A change applies to agents
+started after it; a running agent keeps the priority it started with.
+
+There are three paths, and all of them read the same `AgentLaunchPriority.chosen`:
+
+- **Headless** launches (Claude Code's stream-json, Codex's app-server, ACP for Grok and
+  Antigravity, and the probes that start one of those for its quota or its models) all go through
+  `AgentLaunch.spawn`, which sets `Process.qualityOfService = .background`. Foundation passes that
+  to `posix_spawnattr_set_qos_class_np`.
+- **One shot** runs of a CLI through `Shell.run`, which are Antigravity's quota and model list,
+  pass the same quality of service to it.
+- **Interactive** launches are run by a tmux server the app does not spawn per chat, so the
+  command `AgentKind.interactiveCommand` writes puts `/usr/sbin/taskpolicy -c background` in front
+  of the CLI. Only the agent is clamped; the pane's shell, and the owner's own terminals, are not.
+
+Workspace setup scripts, the app's own git and `gh` calls and the sign in terminals are not agent
+launches and keep their normal priority. Each CLI's `--version` during detection keeps it too: it
+has five seconds to answer, and clamped on a loaded CI runner it did not, which left detection,
+and the alias refresh that reads the same version, with no version at all.
+
+The mechanism was chosen by measurement. A probe three levels below the launch reported its own
+thread priority and the priority of a thread it created, and a `swiftc` compile of a 4,000
+function file was read with `ps -M` while its `swift-frontend`, a grandchild of the launch, ran:
+
+| Mechanism | Grandchild threads | `swift-frontend` | A descendant can lift it |
+|---|---|---|---|
+| none | 31 | 31 | |
+| `Process.qualityOfService = .background` | 4 | 4 | no |
+| `posix_spawnattr_set_qos_class_np` | 4 | 4 | no |
+| `setpriority(PRIO_DARWIN_PROCESS, pid, PRIO_DARWIN_BG)` after spawn | 4 | 4 | no, but it races the child |
+| `taskpolicy -b` | 4 | 4 | yes |
+| `taskpolicy -c background` | 4 | 4 | no |
+
+A descendant tried three ways out: raising a thread to `USER_INITIATED`, clearing
+`PRIO_DARWIN_BG` on itself, and spawning a child with `USER_INITIATED` QoS. Only `taskpolicy -b`
+gave way, to the second, because it sets the process's own darwin background state, which the
+process may clear. A QoS clamp is not the process's to lift.
+
+`AgentLaunchPriorityTests` launches `/bin/sh` through `AgentLaunch.start` and through
+`interactiveCommand`, and reads the priority of the grandchild with `ps`.
 
 ## Adding a backend
 

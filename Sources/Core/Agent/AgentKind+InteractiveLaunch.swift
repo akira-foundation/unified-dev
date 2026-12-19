@@ -12,6 +12,7 @@ public extension AgentKind {
         account: AgentAccountHome? = nil,
         orchestrates: Bool = false,
         chrome: Bool = false,
+        priority: AgentLaunchPriority = .chosen,
         base: URL? = nil
     ) throws -> String? {
         guard let script = interactiveCommand(
@@ -19,10 +20,11 @@ public extension AgentKind {
             model: model, effort: effort, permissionMode: permissionMode, resuming: resuming,
             account: account,
             orchestrates: orchestrates,
-            chrome: chrome
+            chrome: chrome,
+            priority: priority
         ) else { return nil }
         let folder = try Self.interactiveLaunchDirectory(sessionID: sessionID, base: base)
-        let file = folder.appendingPathComponent(resuming == nil ? "start.sh" : "resume.sh")
+        let file = folder.appendingPathComponent(resuming == nil ? "start.sh" : Self.resumeFileName)
         let command = TerminalLaunchScript.command(
             executable: "/bin/sh", arguments: [file.path]
         )
@@ -41,6 +43,8 @@ public extension AgentKind {
         }
         return command
     }
+
+    static let resumeFileName = "resume.sh"
 
     static func interactiveLaunchDirectory(sessionID: SessionID, base: URL? = nil) throws -> URL {
         let root = try base ?? URL(fileURLWithPath: Store.defaultPath()).deletingLastPathComponent()

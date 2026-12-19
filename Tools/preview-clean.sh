@@ -10,6 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source "$PWD/Tools/guard.sh"
+source "$PWD/Tools/build-queue.sh"
 
 ROOT="$PWD/.build/preview"
 FAST_ROOT="/tmp/unifieddev-dev-fast-$(printf '%s' "$PWD" | shasum | cut -c1-12)"
@@ -80,8 +81,9 @@ if [[ -d "$ROOT" ]]; then
 fi
 
 if [[ -d "$FAST_ROOT" ]]; then
-  if [[ -d "$FAST_ROOT/lock" ]]; then
-    print -ru2 -- "==> a fast build is running in $FAST_ROOT, so its cache was left alone."
+  holder="$(cat "$FAST_ROOT/lock.pid" 2>/dev/null || true)"
+  if [[ -n "$holder" ]] && ud_lock_alive "$holder"; then
+    print -ru2 -- "==> a fast build is running in $FAST_ROOT, so its cache was left alone: $holder"
     exit 1
   fi
   echo "==> removing $FAST_ROOT"

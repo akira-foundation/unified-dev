@@ -51,8 +51,9 @@ public actor ACPClient {
                 alwaysApprove: configuration.alwaysApprove
             ),
             cwd: configuration.cwd,
-            environment: AgentAccountEnvironment.apply(configuration.account, to: configuration.environment)
-                .merging(configuration.dialect.quietEnvironment) { _, ours in ours }
+            environment: AgentAccountEnvironment.apply(
+                launching: configuration.dialect.kind, as: configuration.account, to: configuration.environment
+            ).merging(configuration.dialect.quietEnvironment) { _, ours in ours }
         )
     }
 
@@ -89,15 +90,7 @@ public actor ACPClient {
 
     public static let taskSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
-    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = { launch in
-        StreamingProcess(
-            executable: launch.executable,
-            arguments: launch.arguments,
-            cwd: launch.cwd,
-            environment: launch.environment,
-            mergeStderr: false
-        )
-    }
+    public static let spawn: @Sendable (AgentLaunch) -> any AgentProcessing = AgentLaunch.spawn
 
     public nonisolated var events: AsyncStream<ACPEvent> { sink.stream() }
 

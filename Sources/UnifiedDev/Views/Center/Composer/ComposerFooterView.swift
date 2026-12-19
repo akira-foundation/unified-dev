@@ -25,6 +25,7 @@ struct ComposerFooterView: View {
     var supportsCLIChat: Bool = true
     var account: ComposerAccountSection?
     var accountHomes: ComposerAccountHomes?
+    var settingsCloseRequests: ComposerSettingsCloseRequests
 
     @State private var loadedSpeed: CodexSpeed?
     @State private var loadedSpeedRequest: [String]?
@@ -35,6 +36,7 @@ struct ComposerFooterView: View {
             project ?? "", controls.agentKind.rawValue, controls.model, String(showsAgentControls),
             accountHomes?.codex?.directory.path ?? "",
             String(accountHomes != nil),
+            String(accountHomes?.refused.contains(.codex) ?? false),
         ]
     }
 
@@ -96,7 +98,9 @@ struct ComposerFooterView: View {
             loadedSpeed = nil
             loadedSpeedRequest = request
             speedFailed = false
-            guard showsAgentControls, controls.agentKind == .codex, let accountHomes else { return }
+            guard showsAgentControls, controls.agentKind == .codex, let accountHomes,
+                  !accountHomes.refused.contains(.codex)
+            else { return }
             do {
                 let speed = try await CodexSpeed.read(
                     cwd: project ?? AgentScratchDirectory.current(), modelID: controls.model, account: accountHomes.codex
@@ -108,10 +112,13 @@ struct ComposerFooterView: View {
                 speedFailed = true
             }
         }
-        .task(id: OutputStyleKey(project: project, claude: accountHomes?.claude, known: accountHomes != nil)) {
+        .task(id: OutputStyleKey(
+            project: project, claude: accountHomes?.claude, known: accountHomes != nil,
+            refused: accountHomes?.refused ?? []
+        )) {
             guard showsAgentControls, let accountHomes else { return }
             let catalog = ComposerOutputStyleCatalog.shelves.catalogue(
-                project: project, account: accountHomes.claude
+                project: project, account: accountHomes.claude, refusing: accountHomes.refused
             )
             outputStyles = catalog
             await catalog.refreshIfStale(project: project)
@@ -168,7 +175,8 @@ struct ComposerFooterView: View {
                     onPermissionMode: selectPermissionMode,
                     onContextWindow: { tokens in edit { $0.codexContextWindow = tokens } },
                     onInteractionMode: { mode in edit { $0.interactionMode = mode } },
-                    onOpenInNewChat: newChatOpener(offered: choices.models)
+                    onOpenInNewChat: newChatOpener(offered: choices.models),
+                    closeRequests: settingsCloseRequests
                 )
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlHeight = $0 }
 
@@ -266,4 +274,5 @@ private struct OutputStyleKey: Equatable {
     var project: String?
     var claude: AgentAccountHome?
     var known: Bool
+    var refused: Set<AgentKind>
 }

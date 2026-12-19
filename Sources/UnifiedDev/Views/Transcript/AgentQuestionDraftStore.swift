@@ -31,27 +31,20 @@ func askKey(_ ask: PermissionAsk) -> String {
 }
 
 @MainActor
-enum AgentQuestionDraftStore {
-    private static var boxes: [String: AgentQuestionDraftBox] = [:]
-    private static var ledger = AgentQuestionDraftLedger(limit: 64)
-
-    static func box(for ask: PermissionAsk) -> AgentQuestionDraftBox {
-        let key = askKey(ask)
-        let box = boxes[key] ?? AgentQuestionDraftBox()
-
-        boxes[key] = box
-        ledger.used(key)
-
-        for spare in ledger.dropping(where: { boxes[$0]?.draft.isEmpty ?? true }) {
-            boxes.removeValue(forKey: spare)
-        }
-
-        return box
-    }
-}
-
-@MainActor
 @Observable
-final class AgentQuestionDraftBox {
-    var draft = AgentQuestionDraft()
+final class AgentQuestionDraftStore {
+    static let shared = AgentQuestionDraftStore()
+
+    private(set) var drafts = AgentQuestionDrafts(limit: 64)
+
+    func draft(for ask: PermissionAsk) -> AgentQuestionDraft {
+        drafts.draft(for: askKey(ask))
+    }
+
+    func change(_ ask: PermissionAsk, _ edit: (inout AgentQuestionDraft) -> Void) {
+        let key = askKey(ask)
+        var draft = drafts.draft(for: key)
+        edit(&draft)
+        drafts.change(key) { $0 = draft }
+    }
 }

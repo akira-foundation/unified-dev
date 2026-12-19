@@ -124,7 +124,7 @@ struct OrchestratorRequestLaunchTests {
         let context = WorkSuggestionCard.Context(projectName: ProfileScopeWorld.farProjectName, workspaceName: "Home Workspace")
 
         #expect(WorkSuggestionCard.offers(for: card, in: context).map(\.action) == [.startOrchestrator, .dismiss])
-        #expect(WorkSuggestionCard.Action.startOrchestrator.choice == .newWorkspace)
+        #expect(WorkSuggestionCard.Action.startOrchestrator.press == .start(.newWorkspace))
         #expect(!WorkSuggestionCard.opensAsDraft(card))
         #expect(WorkSuggestionCard.promptLabel(for: card) == "Message")
         #expect(WorkSuggestionCard.heading(for: card) == "Message waiting for an orchestrator")

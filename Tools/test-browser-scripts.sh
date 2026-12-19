@@ -25,6 +25,9 @@
 #   UD_TEST_SWIFT_ARGS  extra flags for `swift test`, split on spaces. The same door
 #                       `test-core.sh` has, and nothing passes through it yet: the nightly
 #                       workflow's sanitiser and coverage runs still name only that script
+#   UD_BUILD_JOBS, UD_BUILD_SLOTS, UD_BUILD_BACKGROUND, UD_BUILD_QUEUE
+#                       the job limit, the shared compile queue and the background priority,
+#                       the same as test-core.sh. Tools/build-queue.sh has the whole list
 #
 # `--no-parallel`, and that is the whole of the serialisation. `.serialized` on a suite orders the
 # tests inside it and nothing more, so eight of them were still scheduled against each other, and
@@ -41,6 +44,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+source "$ROOT/Tools/build-queue.sh"
+ud_build_background
+job_args=($(ud_build_jobs))
 TMP="${TMPDIR:-/tmp}"
 ID="${UD_TEST_ID:-$$}"
 
@@ -50,9 +56,15 @@ ID="${UD_TEST_ID:-$$}"
 WORK="$TMP/unifieddev-browser-tests-$ID"
 SCRATCH="$TMP/unifieddev-browser-build-$ID"
 
-if [[ -z "${UD_TEST_ID:-}" ]]; then
-  trap 'rm -rf "$WORK" "$SCRATCH"' EXIT INT TERM HUP
-fi
+finish() {
+  ud_queue_release
+  if [[ -z "${UD_TEST_ID:-}" ]]; then
+    rm -rf "$WORK" "$SCRATCH"
+  fi
+}
+trap finish EXIT
+trap 'finish; exit 130' INT TERM HUP
+ud_queue_take
 
 # What a run killed outright left behind, which no trap can cover. A day, so a run still going on
 # somebody else's terminal is never swept out from under them.
@@ -97,7 +109,7 @@ for run in $(seq 1 "$runs"); do
   if [[ "$runs" -gt 1 ]]; then
     print -r -- "===> run $run of $runs"
   fi
-  if ! swift test --no-parallel --scratch-path "$SCRATCH" "${extra[@]}" "${filters[@]}"; then
+  if ! swift test --no-parallel --scratch-path "$SCRATCH" "${job_args[@]}" "${extra[@]}" "${filters[@]}"; then
     failed=$((failed + 1))
   fi
 done

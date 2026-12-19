@@ -11,7 +11,8 @@ public extension AgentKind {
         resuming: String? = nil,
         account: AgentAccountHome? = nil,
         orchestrates: Bool = false,
-        chrome: Bool = false
+        chrome: Bool = false,
+        priority: AgentLaunchPriority = .chosen
     ) -> String? {
         guard let arguments = interactiveArguments(
             prompt: prompt, sessionID: sessionID, model: model,
@@ -20,9 +21,10 @@ public extension AgentKind {
         ) else { return nil }
         let command = AgentAccountEnvironment.subshell(around: TerminalLaunchScript.shellCommand(
             directory: directory,
+            prefix: priority.commandPrefix,
             executable: "/usr/bin/env",
             unquoted: AgentAccountEnvironment.shellUnsets,
-            arguments: ["-u", "NO_COLOR"] + AgentAccountEnvironment.shellArguments(for: account) + [
+            arguments: ["-u", "NO_COLOR"] + AgentAccountEnvironment.shellArguments(launching: self, as: account) + [
                 "TERM=xterm-256color", "COLORTERM=truecolor",
                 "UD_CLI_STATUS_FILE=\(Self.interactiveStatusURL(sessionID: sessionID).path)",
             ] + [executableName] + arguments

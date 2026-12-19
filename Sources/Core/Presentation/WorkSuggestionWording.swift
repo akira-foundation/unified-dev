@@ -57,6 +57,14 @@ public enum WorkSuggestionWording {
         "\(slug) is only on GitHub. Clone it and add it as a project, and then it can be started from here."
     }
 
+    public static func folderFromAgentWorkspace(_ path: String) -> String {
+        """
+        In \(path), which is not in Unified Dev yet. An agent started this workspace, so this card cannot \
+        add the folder and start a workspace in it. Add it with Add Project and start the work from \
+        there, with the prompt below.
+        """
+    }
+
     public static func notARepository(_ path: String) -> String {
         """
         \(path) is not a git repository, and Unified Dev does not make one from a suggestion. Add it \

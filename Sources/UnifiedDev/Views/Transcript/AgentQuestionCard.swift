@@ -10,7 +10,11 @@ struct AgentQuestionCard: View {
     var onToggle: () -> Void = {}
     var onAnswer: (PermissionDecision) -> Void = { _ in }
 
-    private var box: AgentQuestionDraftBox { AgentQuestionDraftStore.box(for: ask) }
+    private var draft: AgentQuestionDraft { AgentQuestionDraftStore.shared.draft(for: ask) }
+
+    private func edit(_ change: (inout AgentQuestionDraft) -> Void) {
+        AgentQuestionDraftStore.shared.change(ask, change)
+    }
 
     @State private var openedOther: Set<String> = []
     @State private var isHovered = false
@@ -34,7 +38,7 @@ struct AgentQuestionCard: View {
 
     private var recorded: [String: String] {
         guard isAnswered else { return [:] }
-        return answers.isEmpty ? box.draft.answers(to: questions) : answers
+        return answers.isEmpty ? draft.answers(to: questions) : answers
     }
 
     var body: some View {
@@ -92,7 +96,7 @@ struct AgentQuestionCard: View {
     }
 
     private var step: AgentQuestionStep {
-        box.draft.step(through: questions, given: given)
+        draft.step(through: questions, given: given)
     }
 
     private var shown: AgentQuestion? {
@@ -101,13 +105,13 @@ struct AgentQuestionCard: View {
     }
 
     private var given: [String: String] {
-        isAnswered ? recorded : box.draft.answers(to: questions)
+        isAnswered ? recorded : draft.answers(to: questions)
     }
 
     private func walk(_ change: (inout AgentQuestionStep) -> Void) {
         var next = step
         change(&next)
-        box.draft.walked = next.index
+        edit { $0.walked = next.index }
     }
 
     private var header: some View {
@@ -246,7 +250,7 @@ struct AgentQuestionCard: View {
     private func otherRow(_ question: AgentQuestion) -> some View {
         let written = typed(on: question)
         let isWriting = question.options.isEmpty
-            || box.draft.isWritingOther.contains(question.id)
+            || draft.isWritingOther.contains(question.id)
             || !written.isEmpty
         if isWriting {
             HStack(alignment: .firstTextBaseline, spacing: TranscriptLayout.glyphGap) {
@@ -256,10 +260,12 @@ struct AgentQuestionCard: View {
                 )
 
                 let answer = Binding(
-                        get: { box.draft.other[question.id] ?? "" },
-                        set: {
-                            box.draft.hold(step)
-                            box.draft.other[question.id] = $0
+                        get: { draft.other[question.id] ?? "" },
+                        set: { typed in
+                            edit {
+                                $0.hold(step)
+                                $0.other[question.id] = typed
+                            }
                         }
                 )
                 if !isLive, !question.isSecret, !written.isEmpty {
@@ -300,8 +306,10 @@ struct AgentQuestionCard: View {
         if !isWriting, isLive {
             Button {
                 openedOther.insert(question.id)
-                box.draft.hold(step)
-                box.draft.writeOther(on: question)
+                edit {
+                    $0.hold(step)
+                    $0.writeOther(on: question)
+                }
             } label: {
                 rowLabel(
                     mark: markName(isChosen: false, multiSelect: question.multiSelect),
@@ -351,7 +359,7 @@ struct AgentQuestionCard: View {
     }
 
     private var stillToAnswer: String {
-        AgentQuestionStep.stillToAnswer(questions, answers: box.draft.answers(to: questions))
+        AgentQuestionStep.stillToAnswer(questions, answers: draft.answers(to: questions))
     }
 
     private var settledLine: some View {
@@ -393,26 +401,26 @@ struct AgentQuestionCard: View {
             + "and carry on without asking again."
 
     private var isComplete: Bool {
-        box.draft.isComplete(questions)
+        draft.isComplete(questions)
     }
 
     private func send() {
         guard isComplete else { return }
-        let drafted = box.draft.answers(to: questions)
+        let drafted = draft.answers(to: questions)
         onAnswer(.answer(input: AgentQuestionnaire.answered(ask.input, answers: drafted)))
     }
 
     private func toggle(_ question: AgentQuestion, _ label: String) {
-        box.draft.choose(label, on: question, at: step)
+        edit { $0.choose(label, on: question, at: step) }
     }
 
     private func chosen(on question: AgentQuestion) -> Set<String> {
-        guard isAnswered else { return box.draft.chosen[question.id] ?? [] }
-        return digest(of: question)?.chosen ?? box.draft.chosen[question.id] ?? []
+        guard isAnswered else { return draft.chosen[question.id] ?? [] }
+        return digest(of: question)?.chosen ?? draft.chosen[question.id] ?? []
     }
 
     private func typed(on question: AgentQuestion) -> String {
-        let drafted = box.draft.other[question.id] ?? ""
+        let drafted = draft.other[question.id] ?? ""
         guard isAnswered, drafted.isEmpty else { return drafted }
         return digest(of: question)?.typed ?? ""
     }
@@ -437,7 +445,7 @@ struct AgentQuestionCard: View {
         guard Self.forcesStates, isLive else { return }
         for question in questions {
             if let first = question.options.first {
-                box.draft.chosen[question.id] = [first.label]
+                edit { $0.chosen[question.id] = [first.label] }
             }
         }
         #endif

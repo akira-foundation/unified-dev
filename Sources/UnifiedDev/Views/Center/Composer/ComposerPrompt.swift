@@ -175,6 +175,7 @@ struct ComposerPrompt<Footer: View>: View {
             let catalog = SlashCommandCatalog.shared(for: mentionRoot)
             catalog.claudeAccount = accountHomes.claude
             catalog.account = accountHomes.codex
+            catalog.refused = accountHomes.refused
             slashCatalog = catalog
             await catalog.load(workspacePath: mentionRoot)
         }

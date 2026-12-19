@@ -37,6 +37,7 @@ public final class StreamingProcess: Sendable {
     private let arguments: [String]
     private let cwd: String?
     private let environment: [String: String]
+    private let qualityOfService: QualityOfService
 
     private static let eofQuietPeriod = DispatchTimeInterval.milliseconds(200)
     private static let eofHardLimit = DispatchTimeInterval.seconds(5)
@@ -47,12 +48,14 @@ public final class StreamingProcess: Sendable {
         arguments: [String],
         cwd: String? = nil,
         environment: [String: String] = Shell.environment(),
-        mergeStderr: Bool = true
+        mergeStderr: Bool = true,
+        qualityOfService: QualityOfService = .default
     ) {
         self.executable = executable
         self.arguments = arguments
         self.cwd = cwd
         self.environment = environment
+        self.qualityOfService = qualityOfService
         self.mergeStderr = mergeStderr
 
         (linesStream, linesContinuation) = AsyncThrowingStream.makeStream(
@@ -101,6 +104,7 @@ public final class StreamingProcess: Sendable {
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.environment = environment
+        process.qualityOfService = qualityOfService
         if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         process.standardInput = stdinPipe
         process.standardOutput = stdoutPipe

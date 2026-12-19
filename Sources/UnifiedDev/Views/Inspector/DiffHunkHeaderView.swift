@@ -10,6 +10,7 @@ struct DiffHunkHeaderView: View {
     var isConfirming: Binding<Bool> = .constant(false)
     var staged: HunkDiscard.Staged = .clean
     var onAsk: () -> Void = {}
+    var onRecheck: () -> Void = {}
     var onDiscard: () -> Void = {}
 
     private var filename: String { (path as NSString).lastPathComponent }
@@ -31,6 +32,7 @@ struct DiffHunkHeaderView: View {
         .padding(.horizontal, CodeMetrics.textInset)
         .frame(width: width, height: CodeMetrics.rowHeight, alignment: .leading)
         .background(Palette.surfaceSunken)
+        .onHover { inside in if inside { onRecheck() } }
     }
 
     @ViewBuilder
@@ -60,8 +62,7 @@ struct DiffHunkHeaderView: View {
         .fixedSize()
         .discardConfirmation(
             isPresented: isConfirming,
-            title: HunkDiscard.question(path: path),
-            message: { hunk.map { HunkDiscard.losses(of: $0, staged: staged) } ?? "" },
+            alert: { hunk.map { DiscardAlert.hunk($0, path: path, staged: staged) } },
             onConfirm: onDiscard
         )
     }
