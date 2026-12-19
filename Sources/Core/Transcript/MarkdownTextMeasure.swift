@@ -16,9 +16,14 @@ public struct MarkdownTextMeasure: Equatable, Sendable {
             return MarkdownTextMeasure(layout: layout(at: ideal, ideal: ideal, shown: shown), reportedWidth: ideal)
         }
         guard proposed < 1 else {
-            return MarkdownTextMeasure(layout: layout(at: proposed, ideal: ideal, shown: shown), reportedWidth: proposed)
+            let layout = layout(at: proposed, ideal: ideal, shown: shown)
+            return MarkdownTextMeasure(layout: layout, reportedWidth: layout == .shown ? shown : proposed)
         }
         return MarkdownTextMeasure(layout: layout(at: shown >= 1 ? shown : ideal, ideal: ideal, shown: shown), reportedWidth: 1)
+    }
+
+    public static func needsApartLayout(ideal: Double, shown: Double) -> Bool {
+        shown < 1 || abs(max(ideal, 1) - shown) >= 1
     }
 
     private static func layout(at width: Double, ideal: Double, shown: Double) -> Layout {

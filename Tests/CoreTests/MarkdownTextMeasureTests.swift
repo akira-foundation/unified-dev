@@ -13,9 +13,19 @@ struct MarkdownTextMeasureTests {
         #expect(plan(0.4, shown: 300) == MarkdownTextMeasure(layout: .shown, reportedWidth: 1))
     }
 
-    @Test("A proposal at the width on screen, or within a point of it, uses the layout on screen", arguments: [548.0, 548.4, 547.6])
+    @Test("A proposal within a point of the width on screen uses that layout and reports its width, so the frame cannot rewrap it", arguments: [548.0, 548.4, 547.6])
     func shownWidthUsesShownLayout(_ proposed: Double) {
-        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layout: .shown, reportedWidth: proposed))
+        #expect(plan(proposed, shown: 548) == MarkdownTextMeasure(layout: .shown, reportedWidth: 548))
+    }
+
+    @Test("The layout apart is needed only while the answer is not shown at the ideal width")
+    func apartLayoutNeeded() {
+        #expect(MarkdownTextMeasure.needsApartLayout(ideal: 680, shown: 548))
+        #expect(MarkdownTextMeasure.needsApartLayout(ideal: 680, shown: 0))
+        #expect(MarkdownTextMeasure.needsApartLayout(ideal: 680, shown: 681))
+        #expect(!MarkdownTextMeasure.needsApartLayout(ideal: 680, shown: 680))
+        #expect(!MarkdownTextMeasure.needsApartLayout(ideal: 680, shown: 680.6))
+        #expect(!MarkdownTextMeasure.needsApartLayout(ideal: 0, shown: 1))
     }
 
     @Test("The ideal width is measured apart, so the layout on screen keeps its width", arguments: [nil, Double.infinity, Double.nan, 680])

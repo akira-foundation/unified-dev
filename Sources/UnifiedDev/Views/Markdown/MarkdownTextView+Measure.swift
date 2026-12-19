@@ -14,15 +14,14 @@ extension MarkdownTextView {
         #endif
         guard let storage = nsView.textStorage, let container = nsView.textContainer,
               let layout = nsView.layoutManager, let overlay = nsView.markdown else { return nil }
-        let plan = MarkdownTextMeasure.plan(
-            proposed: proposal.width.map(Double.init), ideal: Double(TranscriptLayout.proseMeasure),
-            shown: Double(container.containerSize.width)
-        )
+        let ideal = Double(TranscriptLayout.proseMeasure), shown = Double(container.containerSize.width)
+        let plan = MarkdownTextMeasure.plan(proposed: proposal.width.map(Double.init), ideal: ideal, shown: shown)
+        if !MarkdownTextMeasure.needsApartLayout(ideal: ideal, shown: shown) { overlay.measuring.release(from: storage) }
         let width = CGFloat(plan.reportedWidth)
         guard storage.length > 0 else { return CGSize(width: width, height: 0) }
         switch plan.layout {
-        case let .apart(ideal):
-            return CGSize(width: width, height: overlay.measuring.height(at: ideal, of: storage))
+        case let .apart(apartWidth):
+            return CGSize(width: width, height: overlay.measuring.height(at: apartWidth, of: storage))
         case let .resized(wanted):
             container.containerSize = CGSize(width: CGFloat(wanted), height: CGFloat.greatestFiniteMagnitude)
             nsView.needsLayout = true

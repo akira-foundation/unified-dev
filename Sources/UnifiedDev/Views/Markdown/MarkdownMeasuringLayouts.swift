@@ -12,6 +12,12 @@ final class MarkdownMeasuringLayouts {
         return ceil(layout.usedRect(for: container).height)
     }
 
+    func release(from storage: NSTextStorage) {
+        guard let layout = measuring?.layout else { return }
+        storage.removeLayoutManager(layout)
+        measuring = nil
+    }
+
     private func attach(_ width: Double, to storage: NSTextStorage) -> NSLayoutManager {
         if let old = measuring?.layout { storage.removeLayoutManager(old) }
         let layout = NSLayoutManager()
