@@ -265,8 +265,7 @@ The section is `git-cliff --use-branch-tags --current --strip header`, run on th
 section of an earlier release, including the corrections made to them by hand. A rerun for a tag
 that was moved before it was published replaces that tag's own section rather than adding a second
 one, and a version with no entries leaves the file untouched. So does a section git-cliff heads with
-another version, which is what a stable tag on its candidate's commit gets: the script is told the
-tag and writes nothing else. Nothing regenerates the whole file,
+another version: the script is told the tag and writes nothing else. Nothing regenerates the whole file,
 because git-cliff rebuilds every past section from history, and history is exactly what those
 corrections work around. A push of the commit that fails leaves the branch without the
 section, and no later tag writes it, so add it by hand.
@@ -276,8 +275,9 @@ already published. It writes the next version's section into `HEAD`'s `CHANGELOG
 and compares every section of `CHANGELOG.md` on `origin/main` and on `HEAD` with what comes out,
 byte for byte. A section that differs or is missing is named with the ref it was compared against,
 and is restored from that ref before the tag, never regenerated. Two sections are left out of the
-comparison: one whose tag exists and is not in `HEAD`'s history, which is a later major seen from a
-maintenance line, and on `HEAD` the section of the version about to be written, which a first run
+comparison: one whose tag is not in `HEAD`'s history and is of another major than the last tag
+behind `HEAD`, which is how a
+maintenance line sees the next major, and on `HEAD` the section of the version about to be written, which a first run
 for a tag since moved left there.
 
 The order is forced. Immutable Releases is on for this repository, so a release is sealed the moment

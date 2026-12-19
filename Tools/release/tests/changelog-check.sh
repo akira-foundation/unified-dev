@@ -209,6 +209,21 @@ git --git-dir "$origin" show main:CHANGELOG.md | grep -q '^## \[2.0.0\]' || fail
 output="$(run_check "$repo")" || fail "a maintenance line was refused for not carrying a later major's section: $output"
 [[ "$output" == *"every published section kept"* ]] || fail "the maintenance line did not keep its sections: $output"
 
+corrected_on_main
+git -C "$repo" checkout -q -b hotfix release/1.2.1
+commit "$repo" "fix(bridge): answer the orchestrator once (#580)"
+git -C "$repo" tag v1.2.2
+git-cliff --offline --config "$real_config" --repository "$repo" --use-branch-tags --current --strip header 2>/dev/null >"$work/next-section.md"
+"$splice" "$repo/CHANGELOG.md" "$work/next-section.md" v1.2.2 >"$work/hotfix.md"
+cp "$work/hotfix.md" "$repo/CHANGELOG.md"
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "chore(changelog): v1.2.2"
+git -C "$repo" push -q origin hotfix:main
+git -C "$repo" checkout -q develop
+commit "$repo" "feat(bridge)!: let any workspace reach another orchestrator (#560)"
+if output="$(run_check "$repo")"; then fail "a hotfix published on main and never merged back went through: $output"; fi
+[[ "$output" == *"1.2.2, as it stands on origin/main"* ]] || fail "the hotfix section missing from HEAD is not named: $output"
+
 released_repository
 merged_back "$repo"
 commit "$repo" "feat(bridge): let any workspace reach another orchestrator (#560)"
