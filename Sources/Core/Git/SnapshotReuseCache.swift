@@ -9,7 +9,10 @@ struct SnapshotReuseCache {
     var index: String { path(for: snapshotID, "index") }
     var hasWorkIndex: Bool { FileManager.default.fileExists(atPath: workIndex) }
 
-    private var name: String { "unifieddev-reuse-\(sessionID)-" }
+    static let prefix = "unifieddev-reuse-"
+    static let abandonedAfter: TimeInterval = 7 * 24 * 60 * 60
+
+    private var name: String { Self.prefix + "\(sessionID)-" }
 
     private func path(for id: GitSnapshotID, _ kind: String) -> String {
         (gitDirectory as NSString).appendingPathComponent(name + "\(id)-\(kind)")
@@ -47,10 +50,29 @@ struct SnapshotReuseCache {
     }
 
     private func removeOthers() {
+        let now = Date()
+        if FileManager.default.fileExists(atPath: index) {
+            try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: index)
+        }
         let own = name + "\(snapshotID)-"
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: gitDirectory)) ?? []
-        for entry in entries where entry.hasPrefix(name) && !entry.hasPrefix(own) {
+        let entries = ((try? FileManager.default.contentsOfDirectory(atPath: gitDirectory)) ?? [])
+            .filter { $0.hasPrefix(Self.prefix) && !$0.hasPrefix(own) }
+        let lastUsed = Dictionary(grouping: entries, by: Self.pairName).mapValues { pair in
+            pair.compactMap { modified(at: $0) }.max() ?? now
+        }
+        let abandoned = now.addingTimeInterval(-Self.abandonedAfter)
+        for entry in entries where entry.hasPrefix(name) || lastUsed[Self.pairName(entry), default: now] < abandoned {
             try? FileManager.default.removeItem(atPath: (gitDirectory as NSString).appendingPathComponent(entry))
         }
+    }
+
+    private func modified(at entry: String) -> Date? {
+        let path = (gitDirectory as NSString).appendingPathComponent(entry)
+        return (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
+
+    private static func pairName(_ entry: String) -> String {
+        guard let dash = entry.lastIndex(of: "-") else { return entry }
+        return String(entry[..<dash])
     }
 }

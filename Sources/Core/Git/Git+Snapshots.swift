@@ -61,6 +61,7 @@ extension Git {
             return snapshot
         } catch {
             reuse.discard()
+            await Task.detached { try? await deleteSnapshot(snapshot, in: worktree) }.value
             throw error
         }
     }
