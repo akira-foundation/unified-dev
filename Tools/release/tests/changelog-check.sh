@@ -3,6 +3,7 @@ set -euo pipefail
 
 root="${0:A:h}/../../.."
 check="$root/Tools/release/changelog-check.sh"
+splice="$root/Tools/release/changelog-section.sh"
 real_config="${1:-$root/cliff.toml}"
 real_config="${real_config:A}"
 work="$(mktemp -d)"
@@ -154,4 +155,87 @@ commit "$repo" "fix(bridge): answer the orchestrator once (#562)"
 output="$(run_check "$repo")" || fail "a range after a prerelease tag was refused: $output"
 [[ "$output" == *"v1.3.0-beta.1..HEAD: 1 for the notes"* ]] || fail "the prerelease tag is not where the range starts: $output"
 
-echo "changelog-check: an unconventional subject and an entry already published are both refused, and a clean range passes."
+corrected_on_main() {
+  released_repository
+  git -C "$repo" checkout -q release/1.2.1
+  sed -i.bak 's/Show the version each Claude alias runs/Show which version each Claude alias runs, corrected by hand/' "$repo/CHANGELOG.md"
+  rm "$repo/CHANGELOG.md.bak"
+  git -C "$repo" add CHANGELOG.md
+  commit "$repo" "docs(changelog): correct the 1.2.1 section by hand"
+  git -C "$repo" checkout -q develop
+  origin="$(mktemp -d "$work/origin.XXXXXX")"
+  git init -q --bare "$origin"
+  git -C "$repo" remote add origin "$origin"
+  git -C "$repo" push -q origin release/1.2.1:main
+  merged_back "$repo"
+}
+
+corrected_on_main
+commit "$repo" "feat(bridge): let any workspace reach another orchestrator (#560)"
+output="$(run_check "$repo")" || fail "a hand correction published on origin/main and kept on HEAD was refused: $output"
+[[ "$output" == *"every published section kept"* ]] || fail "the kept sections are not reported: $output"
+
+corrected_on_main
+git-cliff --offline --config "$real_config" --repository "$repo" --use-branch-tags --output "$repo/CHANGELOG.md" 2>/dev/null
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "chore(changelog): v1.2.1"
+commit "$repo" "feat(bridge): let any workspace reach another orchestrator (#560)"
+if output="$(run_check "$repo")"; then fail "a regenerated changelog that undid a published hand correction went through: $output"; fi
+[[ "$output" == *"would change sections already published"* && "$output" == *"1.2.1, as it stands on origin/main"* ]] \
+  || fail "the published section the regeneration changed is not named: $output"
+[[ "$output" != *"1.2.0, as it stands"* ]] || fail "an untouched section was reported: $output"
+
+corrected_on_main
+sed -i.bak '/^## \[1.2.1\]/,$d' "$repo/CHANGELOG.md"
+rm "$repo/CHANGELOG.md.bak"
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "docs(changelog): drop a section"
+if output="$(run_check "$repo")"; then fail "a changelog that dropped a published section went through: $output"; fi
+[[ "$output" == *"1.2.1, as it stands on origin/main"* ]] || fail "the dropped section is not named: $output"
+
+corrected_on_main
+git -C "$repo" checkout -q -b next-major release/1.2.1
+commit "$repo" "feat!: the next major (#590)"
+git -C "$repo" tag v2.0.0
+git-cliff --offline --config "$real_config" --repository "$repo" --use-branch-tags --current --strip header 2>/dev/null >"$work/next-section.md"
+"$splice" "$repo/CHANGELOG.md" "$work/next-section.md" v2.0.0 >"$work/major.md"
+cp "$work/major.md" "$repo/CHANGELOG.md"
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "chore(changelog): v2.0.0"
+git -C "$repo" push -q origin next-major:main
+git -C "$repo" checkout -q develop
+commit "$repo" "fix(bridge): answer the orchestrator once (#562)"
+git --git-dir "$origin" show main:CHANGELOG.md | grep -q '^## \[2.0.0\]' || fail "the fixture published no 2.0.0 section on main"
+output="$(run_check "$repo")" || fail "a maintenance line was refused for not carrying a later major's section: $output"
+[[ "$output" == *"every published section kept"* ]] || fail "the maintenance line did not keep its sections: $output"
+
+corrected_on_main
+git -C "$repo" checkout -q -b hotfix release/1.2.1
+commit "$repo" "fix(bridge): answer the orchestrator once (#580)"
+git -C "$repo" tag v1.2.2
+git-cliff --offline --config "$real_config" --repository "$repo" --use-branch-tags --current --strip header 2>/dev/null >"$work/next-section.md"
+"$splice" "$repo/CHANGELOG.md" "$work/next-section.md" v1.2.2 >"$work/hotfix.md"
+cp "$work/hotfix.md" "$repo/CHANGELOG.md"
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "chore(changelog): v1.2.2"
+git -C "$repo" push -q origin hotfix:main
+git -C "$repo" checkout -q develop
+commit "$repo" "feat(bridge)!: let any workspace reach another orchestrator (#560)"
+if output="$(run_check "$repo")"; then fail "a hotfix published on main and never merged back went through: $output"; fi
+[[ "$output" == *"1.2.2, as it stands on origin/main"* ]] || fail "the hotfix section missing from HEAD is not named: $output"
+
+released_repository
+merged_back "$repo"
+commit "$repo" "feat(bridge): let any workspace reach another orchestrator (#560)"
+git -C "$repo" tag v1.3.0
+git-cliff --offline --config "$real_config" --repository "$repo" --use-branch-tags --current --strip header 2>/dev/null >"$work/next-section.md"
+"$splice" "$repo/CHANGELOG.md" "$work/next-section.md" v1.3.0 >"$work/first-run.md"
+cp "$work/first-run.md" "$repo/CHANGELOG.md"
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "chore(changelog): v1.3.0"
+git -C "$repo" tag -d v1.3.0 >/dev/null
+commit "$repo" "fix(bridge): answer the orchestrator once (#562)"
+output="$(run_check "$repo")" || fail "an unpublished tag moved after its first run was refused: $output"
+[[ "$output" == *"every published section kept"* ]] || fail "the moved tag's rerun did not pass cleanly: $output"
+
+echo "changelog-check: an unconventional subject, an entry already published and a published section changed by a generation are all refused, and a clean range passes."

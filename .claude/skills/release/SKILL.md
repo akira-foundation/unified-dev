@@ -48,7 +48,10 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    non-zero and names each one when a pull request will not reach the notes, because its squash
    subject is not a conventional commit and `filter_unconventional` drops it, or when the notes
    repeat an entry an earlier release already published, which is a fix cherry-picked into a patch
-   release whose original on `develop` does not descend from that tag. A commit inside a branch
+   release whose original on `develop` does not descend from that tag. It also writes the next
+   version's section into `CHANGELOG.md` the way the workflow will, and fails when that would change
+   the text of any section already on `origin/main` or on `HEAD`, a hand correction included; such a
+   section is restored from the ref it is named with, never regenerated. A commit inside a branch
    merged without squashing that will not reach the notes is printed as well, and blocks nothing:
    read it, because the pull request it belongs to may have no other entry.
 
@@ -68,8 +71,10 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    `gh run watch`. The `tests` job runs `test.yml` on the tagged commit and nothing else starts
    until it passes. A real failure there means fix the branch and move the unpublished tag, as
    `RELEASING.md` says, since a rerun tests the same commit; that run made no draft. The
-   `changelog` job regenerates `CHANGELOG.md`, commits it as `chore(changelog): v<version>` to
-   `release/<version>`, the line the tag was cut on, and creates the GitHub Release as a draft with
+   `changelog` job writes only the new version's section into `CHANGELOG.md` on
+   `release/<version>`, the line the tag was cut on, with `Tools/release/changelog-section.sh`,
+   leaving the header and every earlier section byte for byte as they are, commits it as
+   `chore(changelog): v<version>`, and creates the GitHub Release as a draft with
    the git-cliff notes. The `release` job builds, signs, notarises, attaches the DMG and ZIP,
    publishes the draft, and posts to Discord when that secret is set. If it fails, inspect the
    failed job before retrying and prefer `gh run rerun <run-id> --failed`. Do not delete or move a
