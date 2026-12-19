@@ -51,7 +51,7 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    release whose original on `develop` does not descend from that tag. It also writes the next
    version's section into `CHANGELOG.md` the way the workflow will, and fails when that would change
    the text of any section already on `origin/main` or on `HEAD`, a hand correction included; such a
-   section is restored from `origin/main`, never regenerated. A commit inside a branch
+   section is restored from the ref it is named with, never regenerated. A commit inside a branch
    merged without squashing that will not reach the notes is printed as well, and blocks nothing:
    read it, because the pull request it belongs to may have no other entry.
 

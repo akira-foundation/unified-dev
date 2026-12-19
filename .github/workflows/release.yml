@@ -294,7 +294,7 @@ jobs:
           git config user.name "kid"
           git config user.email "kidiatoliny@gmail.com"
           git checkout -f -B "${BRANCH}" "origin/${BRANCH}"
-          "${RUNNER_TEMP}/changelog-section.sh" CHANGELOG.md "${RUNNER_TEMP}/changelog-section.md" > "${RUNNER_TEMP}/CHANGELOG.md"
+          "${RUNNER_TEMP}/changelog-section.sh" CHANGELOG.md "${RUNNER_TEMP}/changelog-section.md" "${TAG_NAME}" > "${RUNNER_TEMP}/CHANGELOG.md"
           cp "${RUNNER_TEMP}/CHANGELOG.md" CHANGELOG.md
           git add CHANGELOG.md
           git diff --cached --quiet || git commit -m "chore(changelog): ${TAG_NAME}"
