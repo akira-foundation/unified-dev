@@ -7,7 +7,7 @@ public enum WorkspaceTrouble: Sendable, Equatable {
     case baseBranchGone(branch: String, project: String)
     case baseNotFetched(BaseNotFetched)
     case createBranchInUse(branch: String, holder: BranchHolder)
-    case worktreeGone(workspace: String)
+    case worktreeGone(workspace: String, branch: String, base: String, branchKept: Bool)
     case worktreeNotACheckout(workspace: String)
     case worktreeBaseBranchGone(branch: String, workspace: String)
     case archiveWorktreeGone(workspace: String)
@@ -80,15 +80,25 @@ public enum WorkspaceTrouble: Sendable, Equatable {
                 which git does allow and which gets you the same code.
                 """
 
-        case let .worktreeGone(workspace):
+        case let .worktreeGone(workspace, branch, base, branchKept):
+            let wayBack = branchKept
+                ? """
+                    Its branch '\(branch)' is still in the project, with every commit on it. Recreate \
+                    Folder builds the worktree again from that branch at the same path.
+                    """
+                : """
+                    Its branch '\(branch)' is gone too. Recreate Folder cuts a new branch of that name \
+                    from '\(base)' at the same path; commits that were only on the old branch are not \
+                    in it.
+                    """
             return """
                 The worktree for '\(workspace)' is not on disk any more.
 
                 Something outside Unified Dev deleted the folder this workspace was working in, so \
                 there are no changes left to read.
 
-                Its branch is still in the project, so archive this workspace and start a new one \
-                from that branch to carry on.
+                \(wayBack) Recreate Folder is in the workspace's changes list and on the error in \
+                its chat. Archive the workspace instead if the work there is finished.
                 """
 
         case let .worktreeNotACheckout(workspace):
@@ -280,11 +290,22 @@ public enum WorkspaceTrouble: Sendable, Equatable {
         }
     }
 
+    static func worktreeGone(
+        workspace: String, branch: String, base: String, projectPath: String
+    ) async -> WorkspaceTrouble {
+        let source = await RestoreSource.find(branch: branch, base: base, in: projectPath, fetching: false)
+        return .worktreeGone(workspace: workspace, branch: branch, base: base, branchKept: source.canRebuild)
+    }
+
     public static func readingChanges(
-        _ error: any Error, workspace: String, path: String, baseBranch: String
+        _ error: any Error, workspace: String, path: String, baseBranch: String,
+        branch: String, projectPath: String
     ) async -> WorkspaceTrouble {
         switch await CheckoutStanding.of(path, branch: baseBranch) {
-        case .missing: return .worktreeGone(workspace: workspace)
+        case .missing:
+            return await worktreeGone(
+                workspace: workspace, branch: branch, base: baseBranch, projectPath: projectPath
+            )
         case .notACheckout: return .worktreeNotACheckout(workspace: workspace)
         case .noCommitsYet: return .worktreeNotACheckout(workspace: workspace)
         case .branchMissing(let branch):
@@ -316,14 +337,18 @@ public enum WorkspaceTrouble: Sendable, Equatable {
     }
 
     public static func continuing(
-        _ error: any Error, workspace: String, path: String, baseBranch: String
+        _ error: any Error, workspace: String, path: String, baseBranch: String,
+        branch: String, projectPath: String
     ) async -> WorkspaceTrouble {
         if error is SQLiteError {
             return .recordUnwritable(workspace: workspace, complaint: complaint(about: error))
         }
 
         switch await CheckoutStanding.of(path, branch: baseBranch) {
-        case .missing: return .worktreeGone(workspace: workspace)
+        case .missing:
+            return await worktreeGone(
+                workspace: workspace, branch: branch, base: baseBranch, projectPath: projectPath
+            )
         case .notACheckout: return .worktreeNotACheckout(workspace: workspace)
         case .noCommitsYet: return .worktreeNotACheckout(workspace: workspace)
         case .branchMissing(let branch):

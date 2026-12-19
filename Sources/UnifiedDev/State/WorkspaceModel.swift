@@ -1193,6 +1193,8 @@ final class WorkspaceModel {
         let path = workspace.path
         let base = workspace.baseBranch
         let name = workspace.name
+        let branch = workspace.branch
+        let projectPath = repo?.path ?? path
         let scope = diffScope
         let wantsCommits = reason == .requested
         let manager = app.manager
@@ -1216,7 +1218,8 @@ final class WorkspaceModel {
                 return .success(ChangesAnswer(files: files, local: local, commits: commits, revisions: revisions))
             } catch {
                 let trouble = await WorkspaceTrouble.readingChanges(
-                    error, workspace: name, path: path, baseBranch: base
+                    error, workspace: name, path: path, baseBranch: base,
+                    branch: branch, projectPath: projectPath
                 )
                 return .failure(GitFailure(message: trouble.sentence))
             }

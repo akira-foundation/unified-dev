@@ -449,17 +449,18 @@ extension AppModel {
         return await manager.restoreSource(workspace: workspace, repo: repo)
     }
 
-    func restore(_ workspace: Workspace) async {
-        guard let manager else { return }
+    @discardableResult
+    func restore(_ workspace: Workspace, recreating: Bool = false) async -> Bool {
+        guard let manager else { return false }
         guard let repo = repo(for: workspace) else {
             alert = AppAlert(
                 title: "Could not bring \(workspace.name) back",
                 message: "Its project is no longer in Unified Dev, so there is no repository to cut a "
                     + "worktree from. Add the project again and try once more."
             )
-            return
+            return false
         }
-        guard !restoring.contains(workspace.id) else { return }
+        guard !restoring.contains(workspace.id) else { return false }
 
         restoring.insert(workspace.id)
         defer { restoring.remove(workspace.id) }
@@ -471,9 +472,11 @@ extension AppModel {
                     title: "Could not bring \(workspace.name) back",
                     message: "Its archived record has been deleted, so there is nothing left to restore."
                 )
-                return
+                return false
             }
-            let outcome = try await manager.restore(workspace: workspace, repo: repo)
+            let outcome = recreating
+                ? try await manager.recreateWorktree(workspace: workspace, repo: repo)
+                : try await manager.restore(workspace: workspace, repo: repo)
             invalidateArchived()
             await reload()
             selection = .workspace(outcome.workspace.id)
@@ -487,6 +490,7 @@ extension AppModel {
                     dismissal: .untilDismissed
                 )
             }
+            return true
         } catch {
             Log.archive.error(
                 "could not restore \(workspace.name, privacy: .public): \(error.readableMessage, privacy: .public)"
@@ -502,6 +506,7 @@ extension AppModel {
                 title: "Could not bring \(workspace.name) back",
                 message: trouble.sentence
             )
+            return false
         }
     }
 }

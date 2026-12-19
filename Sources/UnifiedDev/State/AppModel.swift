@@ -142,6 +142,7 @@ final class AppModel {
 
     private var archivingWorkspaceIDs: Set<WorkspaceID> = []
     @ObservationIgnored var missingWorktrees = MissingWorktreeWatch()
+    var missingWorktreeIDs: Set<WorkspaceID> = []
 
     func isArchiving(_ id: WorkspaceID) -> Bool { archivingWorkspaceIDs.contains(id) }
 

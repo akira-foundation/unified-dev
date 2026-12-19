@@ -8,6 +8,7 @@ public enum AgentExitCause: Sendable, Hashable {
     case endedMidTurn
     case storage(String)
     case notStarted(String)
+    case worktreeMissing(path: String)
     case modelRefused(String)
 }
 
@@ -27,6 +28,7 @@ public struct AgentExit: Sendable, Hashable {
     public var title: String {
         if case .storage = cause { return "Not saved" }
         if case .notStarted = cause { return "Not sent" }
+        if case .worktreeMissing = cause { return "Folder missing" }
         if case .modelRefused = cause { return "Model not available" }
         if case .endedMidTurn = cause { return "Turn never finished" }
         return status.map { "Agent exited (\($0))" } ?? "Agent error"
@@ -49,6 +51,8 @@ public struct AgentExit: Sendable, Hashable {
             Self.oneLine(message)
         case .notStarted(let message):
             Self.oneLine(message)
+        case .worktreeMissing(let path):
+            AgentError.worktreeMissingMessage(path: path)
         case .modelRefused(let model):
             "The CLI does not have \(Self.named(model)). It may not exist, or this account may "
                 + "not have access to it."
@@ -104,6 +108,16 @@ public struct AgentExit: Sendable, Hashable {
             or delete the message. If trying again fails, quit and reopen Unified Dev to restart the \
             agent connection.
             """
+        case .worktreeMissing:
+            """
+            Nothing was said to the agent and no files were touched. Your message is still in the \
+            queue above the composer. Something outside Unified Dev deleted this workspace's folder, \
+            so the agent has nowhere to run, and trying again will fail the same way until the \
+            folder is back. Choose Recreate Folder to build the worktree again at the same path, \
+            from its branch if the branch is still there or from a new branch of the same name cut \
+            from the base branch if it is not, and the message is sent once it is back. Choose \
+            Archive Workspace if the work there is finished.
+            """
         case .modelRefused:
             """
             The agent never ran, so nothing in the worktree changed and nothing in this \
@@ -116,6 +130,11 @@ public struct AgentExit: Sendable, Hashable {
 
     private var ranCommand: String {
         command.isEmpty ? "" : " Unified Dev ran \(command)."
+    }
+
+    public var missingWorktreePath: String? {
+        if case .worktreeMissing(let path) = cause { return path }
+        return nil
     }
 
     public var hasDetail: Bool {
@@ -145,6 +164,11 @@ public struct AgentExit: Sendable, Hashable {
             let message = json?["message"]?.stringValue ?? ""
             let cause: AgentExitCause = message.isEmpty ? .silent : .notStarted(message)
             return AgentExit(status: status, cause: cause, detail: message)
+        }
+
+        if json?["subtype"]?.stringValue == AgentError.worktreeMissingSubtype,
+           let path = json?["path"]?.stringValue, !path.isEmpty {
+            return AgentExit(status: status, cause: .worktreeMissing(path: path), detail: path)
         }
 
         if json?["subtype"]?.stringValue == UnfinishedRun.abandonedSubtype {

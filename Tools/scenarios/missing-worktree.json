@@ -1,0 +1,41 @@
+{
+  "welcome": false,
+  "projects": [
+    {
+      "name": "estuary",
+      "files": {
+        "README.md": "# Estuary\n\nA scratch project whose workspace folders are deleted from outside Unified Dev.\n"
+      },
+      "commits": ["Chart the channel"],
+      "workspaces": [
+        {
+          "name": "Orchestration",
+          "branch": "orchestration",
+          "chats": [
+            {
+              "title": "Chat",
+              "messages": [
+                { "from": "user", "text": "Keep an inventory of the open work." },
+                { "from": "agent", "text": "Inventory kept. Nothing is open yet." }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Tide tables",
+          "branch": "tide-tables",
+          "chats": [
+            {
+              "title": "Chat",
+              "messages": [
+                { "from": "user", "text": "Add the tide tables for the week." },
+                { "from": "agent", "text": "Added on the branch." }
+              ]
+            }
+          ]
+        },
+        { "name": "Buoys", "branch": "buoys" }
+      ]
+    }
+  ]
+}
