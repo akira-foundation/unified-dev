@@ -54,9 +54,9 @@ public enum TranscriptSources {
         partition(accounts: accounts).aliases
     }
 
-    public static func sources(of account: AgentAccountHome, apartFrom others: [AgentAccountHome]) -> [TranscriptSource] {
-        let taken = Set(sources(accounts: others.filter { $0.id != account.id }).map(SettledRoot.init))
-        return sources(accounts: [account]).filter { !taken.contains(SettledRoot($0)) }
+    public static func successor(of source: TranscriptSource, among accounts: [AgentAccountHome]) -> TranscriptSource? {
+        let key = SettledRoot(source)
+        return sources(accounts: accounts).first { SettledRoot($0) == key }
     }
 
     private static func partition(

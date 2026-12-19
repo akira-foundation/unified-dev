@@ -3491,13 +3491,12 @@ public actor Store {
         try db.run(SpendColumns.forget, [.text(path)])
     }
 
-    public func forgetAliasedSpend(ofFiles paths: [String]) throws {
-        guard !paths.isEmpty else { return }
+    public func forgetPathScopedSpend(under root: String) throws {
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        let bounds: [SQLValue] = [.text(prefix), .text(String(prefix.dropLast()) + "0")]
         try db.transaction {
-            for path in paths {
-                try db.run(SpendColumns.forgetTranscriptScoped, [.text(path)])
-            }
-            try forgetTranscriptCursors(paths: paths)
+            try db.run(SpendColumns.forgetPathScopedUnder, bounds)
+            try db.run(SpendColumns.forgetCursorsUnder, bounds)
         }
     }
 
