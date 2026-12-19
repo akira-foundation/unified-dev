@@ -387,6 +387,8 @@ struct TranscriptListView: View {
                                 subagentHasRun: subagentHasRun,
                                 runActions: runActions,
                                 projectName: projectName,
+                                missingFolder: row.kind == .error
+                                    ? MissingFolderActions(transcript: transcript, app: app) : nil,
                                 onToggle: { toggle(row.seq) },
                                 onAnswer: { requestID, decision in
                                     if row.isQuestion { controller.willUnfold(.row(row.seq)) }

@@ -5,6 +5,7 @@ struct AgentErrorRowView: View {
     var exit: AgentExit
     var isExpanded: Bool
     var onToggle: () -> Void
+    var missingFolder: MissingFolderActions?
 
     @State private var isHovered = false
     @State private var showsAll = false
@@ -13,6 +14,16 @@ struct AgentErrorRowView: View {
         VStack(alignment: .leading, spacing: 0) {
             ExpandableRowHeader(isExpanded: isExpanded, onToggle: onToggle) {
                 header
+            }
+
+            if exit.missingWorktreePath != nil, let missingFolder {
+                HStack(spacing: TranscriptLayout.glyphGap) {
+                    Button("Recreate Folder", action: missingFolder.recreate)
+                    Button("Archive Workspace", action: missingFolder.archive)
+                }
+                .controlSize(.small)
+                .padding(.leading, TranscriptLayout.detailIndent)
+                .padding(.bottom, TranscriptLayout.tight)
             }
 
             if isExpanded {

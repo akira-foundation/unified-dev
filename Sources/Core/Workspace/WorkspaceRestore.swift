@@ -14,9 +14,20 @@ public enum WorkspaceRestoreRefusal: Error, CustomStringConvertible, Sendable {
 public enum RestoreSource: Sendable, Equatable {
     case localBranch
     case remoteBranch(ref: String)
+    case baseBranch
     case gone
 
     public var canRebuild: Bool { self != .gone }
+
+    public static func find(branch: String, base: String, in repo: String, fetching: Bool) async -> RestoreSource {
+        if await Git.branchExists(branch, in: repo) { return .localBranch }
+
+        guard let context = try? await Git.repositoryContext(in: repo, baseBranch: base, branch: branch),
+              let remote = context.publishRemote, let ref = context.publishTrackingRef else { return .gone }
+        if fetching { _ = await Git.fetch(branch, in: repo, remote: remote) }
+        let remoteRef = await Git.revision(of: ref, in: repo) == nil ? nil : ref
+        return of(hasLocalBranch: false, remoteRef: remoteRef)
+    }
 
     public static func of(hasLocalBranch: Bool, remoteRef: String?) -> RestoreSource {
         if hasLocalBranch { return .localBranch }
@@ -35,6 +46,12 @@ public enum RestoreSource: Sendable, Equatable {
             """
             The branch \(branch) is gone from this Mac, but \(remote) still has it, so the \
             worktree can be cut again from there.
+            """
+        case .baseBranch:
+            """
+            The branch \(branch) is gone from this Mac and from \(remote), so a new branch of that \
+            name is cut from the branch it was based on. Commits that were only on the old branch \
+            are not in it.
             """
         case .gone:
             """
@@ -98,14 +115,15 @@ public extension WorkspaceManager {
     }
 
     func restoreSource(workspace: Workspace, repo: Repo) async -> RestoreSource {
-        if await Git.branchExists(workspace.branch, in: repo.path) { return .localBranch }
+        await RestoreSource.find(
+            branch: workspace.branch, base: workspace.baseBranch, in: repo.path, fetching: true
+        )
+    }
 
-        guard let context = try? await Git.repositoryContext(
-            in: repo.path, baseBranch: workspace.baseBranch, branch: workspace.branch
-        ), let remote = context.publishRemote, let ref = context.publishTrackingRef else { return .gone }
-        _ = await Git.fetch(workspace.branch, in: repo.path, remote: remote)
-        let remoteRef = await Git.revision(of: ref, in: repo.path) == nil ? nil : ref
-        return RestoreSource.of(hasLocalBranch: false, remoteRef: remoteRef)
+    @discardableResult
+    func recreateWorktree(workspace: Workspace, repo: Repo) async throws -> RestoreOutcome {
+        let source = await restoreSource(workspace: workspace, repo: repo)
+        return try await restore(workspace: workspace, repo: repo, from: source == .gone ? .baseBranch : source)
     }
 
     @discardableResult
@@ -140,10 +158,10 @@ public extension WorkspaceManager {
         }
 
         let base: String
-        if case .remoteBranch(let ref) = source {
-            base = ref
-        } else {
-            base = workspace.baseBranch
+        switch source {
+        case .remoteBranch(let ref): base = ref
+        case .baseBranch: base = try await Self.startPoint(of: workspace.baseBranch, in: repo.path)
+        case .localBranch, .gone: base = workspace.baseBranch
         }
 
         try await Git.addWorktree(

@@ -35,6 +35,7 @@ struct TranscriptRowView: View, Equatable {
     var subagentHasRun = false
     var runActions: SubagentRunActions?
     var projectName: String?
+    var missingFolder: MissingFolderActions?
     var onToggle: () -> Void = {}
     var onAnswer: (String, PermissionDecision) -> Void = { _, _ in }
 
@@ -166,7 +167,8 @@ struct TranscriptRowView: View, Equatable {
             AgentErrorRowView(
                 exit: AgentExit.read(json),
                 isExpanded: isExpanded,
-                onToggle: onToggle
+                onToggle: onToggle,
+                missingFolder: missingFolder
             )
 
         case .notice:

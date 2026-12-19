@@ -1067,6 +1067,12 @@ final class TranscriptModel {
             try? await store?.releaseDeliveryClaim(id: delivery.id)
             return false
         }
+        if let missing = MissingWorktreeLaunch.refusal(
+            cwd: cwd, inWorkspace: workspace != nil, exists: { FileManager.default.fileExists(atPath: $0) }
+        ) {
+            await abandon(delivery, recording: missing)
+            return false
+        }
         dispatchingDeliveryID = delivery.id
         defer { if dispatchingDeliveryID == delivery.id { dispatchingDeliveryID = nil } }
         guard let runner = await ensureRunner() else {
@@ -1117,21 +1123,24 @@ final class TranscriptModel {
     }
 
     private func abandon(_ delivery: Delivery, saying complaint: String) async {
+        await abandon(delivery, recording: AgentError.notStarted(message: complaint))
+    }
+
+    private func abandon(_ delivery: Delivery, recording row: AgentError) async {
         sending = nil
 
         Log.composer.error(
-            "the agent would not start, so the prompt stayed in the queue: \(complaint, privacy: .public)"
+            "the agent would not start, so the prompt stayed in the queue: \(row.message, privacy: .private)"
         )
 
         guard let store else {
-            app.alert = AppAlert(title: "Could not start the agent", message: complaint)
+            app.alert = AppAlert(title: "Could not start the agent", message: row.message)
             return
         }
 
         try? await store.releaseOrDropClaim(of: delivery)
         await refreshQueue()
 
-        let row = AgentError.notStarted(message: complaint)
         _ = try? await store.appendNext(sessionID: session.id, kind: .error, payload: row.raw)
         await appendLatestMessages()
     }

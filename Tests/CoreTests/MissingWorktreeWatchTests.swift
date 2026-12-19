@@ -247,4 +247,39 @@ struct MissingWorktreeWatchTests {
     func noNotice() {
         #expect(MissingWorktreeWatch.notice(for: []) == nil)
     }
+
+    @Test("a folder gone since the first reading is marked after two readings, though no notice fires")
+    func marksAFolderNeverSeen() {
+        let rows = [workspace("a"), workspace("b")]
+        var watch = MissingWorktreeWatch()
+
+        let first = read(&watch, rows, present: ["/tmp/b"])
+        #expect(watch.absent.isEmpty)
+        let second = read(&watch, rows, present: ["/tmp/b"])
+
+        #expect(first.isEmpty && second.isEmpty)
+        #expect(watch.absent == [WorkspaceID("a")])
+    }
+
+    @Test("a folder that comes back loses its mark")
+    func unmarksAFolderThatReturns() {
+        let rows = [workspace("a")]
+        var watch = MissingWorktreeWatch()
+        _ = read(&watch, rows)
+        _ = read(&watch, rows)
+        #expect(watch.absent == [WorkspaceID("a")])
+
+        _ = read(&watch, rows, present: ["/tmp/a"])
+        #expect(watch.absent.isEmpty)
+    }
+
+    @Test("an archived or exempt workspace is never marked")
+    func archivedAndExemptAreNotMarked() {
+        let rows = [workspace("a"), workspace("b", archived: true)]
+        var watch = MissingWorktreeWatch()
+        _ = read(&watch, rows, exempt: exemptA)
+        _ = read(&watch, rows, exempt: exemptA)
+
+        #expect(watch.absent.isEmpty)
+    }
 }

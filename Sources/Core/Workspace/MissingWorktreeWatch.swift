@@ -4,6 +4,8 @@ public struct MissingWorktreeWatch: Sendable {
     private var seenOnDisk: Set<WorkspaceID> = []
     private var absentOnce: Set<WorkspaceID> = []
     private var undelivered: [Workspace] = []
+    private var absentLastReading: Set<WorkspaceID> = []
+    public private(set) var absent: Set<WorkspaceID> = []
 
     public init() {}
 
@@ -17,6 +19,10 @@ public struct MissingWorktreeWatch: Sendable {
         absentOnce.formIntersection(watchedIDs)
         seenOnDisk.formIntersection(watchedIDs.union(exempt))
         undelivered.removeAll { !watchedIDs.contains($0.id) }
+
+        let absentNow = Set(watched.filter { !exists($0.path) }.map(\.id))
+        absent = absentNow.intersection(absentLastReading)
+        absentLastReading = absentNow
 
         var missing: [Workspace] = []
         for workspace in watched {
