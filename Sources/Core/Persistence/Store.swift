@@ -3491,6 +3491,15 @@ public actor Store {
         try db.run(SpendColumns.forget, [.text(path)])
     }
 
+    public func forgetPathScopedSpend(under root: String) throws {
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        let bounds: [SQLValue] = [.text(prefix), .text(String(prefix.dropLast()) + "0")]
+        try db.transaction {
+            try db.run(SpendColumns.forgetPathScopedUnder, bounds)
+            try db.run(SpendColumns.forgetCursorsUnder, bounds)
+        }
+    }
+
     public func record(
         _ turns: [SpendTurn],
         reaching cursor: TranscriptCursor,

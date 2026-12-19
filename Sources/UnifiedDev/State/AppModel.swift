@@ -70,7 +70,7 @@ final class AppModel {
         activeProfileID = id
         narrowHomeFilterToActiveProfile()
         saveActiveProfile(id)
-        if let span = spendAccountsSpan { loadSpendAccounts(span: span) }
+        reloadSpendAccounts()
         Task { [weak self] in await self?.adoptSelectedAccounts() }
     }
 
@@ -108,9 +108,7 @@ final class AppModel {
 
     var spendDaysState = SpendDaysState()
     var spendCensus = SpendCensus()
-    var spendAccounts = SpendAccountsState.notRead
-    @ObservationIgnored var spendAccountsTask: Task<Void, Never>?
-    @ObservationIgnored var spendAccountsSpan: SpendSpan?
+    let spendAccounts = SpendAccountsModel()
     @ObservationIgnored var spendIndexTask: Task<Void, Never>?
     @ObservationIgnored var archiveRetentionTask: Task<Void, Never>?
     @ObservationIgnored var transcriptReleaseTask: Task<Void, Never>?

@@ -27,9 +27,9 @@ public actor SpendIndexer {
         try await store.pruneSpend(before: SpendRetention.oldestKept(from: now, calendar: calendar))
 
         var census = SpendCensus()
-        let sources = TranscriptSources.sources(accounts: try await SpendRoster.homes(
-            store: store, defaults: SpendAccounts.defaultHomes(home: home)
-        ))
+        let accounts = try await SpendRoster.homes(store: store, defaults: SpendAccounts.defaultHomes(home: home))
+        let sources = TranscriptSources.sources(accounts: accounts)
+        try await forgetAliases(TranscriptSources.aliases(accounts: accounts))
 
         for kind in AgentKind.allCases where !sources.contains(where: { $0.provider == kind }) {
             census[kind] = SpendProviderCensus(keepsTranscripts: false, files: 0, pending: 0)
@@ -76,20 +76,39 @@ public actor SpendIndexer {
     }
 
     public func read(account home: AgentAccountHome, calendar: Calendar = .current) async throws -> [String] {
+        let others = try await SpendRoster.homes(store: store, defaults: SpendAccounts.defaultHomes(home: self.home))
+            .filter { $0.id != home.id }
         var unread: [String] = []
-        for source in TranscriptSources.sources(accounts: [home]) {
-            for page in TranscriptCursorSweep.pages(of: TranscriptSources.files(in: source)) {
-                let cursors = try await store.transcriptCursors(forPaths: page.map(\.url.path))
-                for file in page {
-                    try Task.checkCancellation()
-                    let work = TranscriptWork.decide(for: file, cursor: cursors[file.url.path])
-                    guard work != .unchanged else { continue }
-                    let read = try await consume(file, work: work, batch: TranscriptReader.lineCeiling, calendar: calendar)
-                    if read?.finished != true { unread.append(file.url.path) }
-                }
+        for own in TranscriptSources.sources(accounts: [home]) {
+            let source = TranscriptSources.successor(of: own, among: others) ?? own
+            let missed = try await readAll(source, calendar: calendar)
+            unread += missed
+            if missed.isEmpty, source.root.path != own.root.path {
+                try await store.forgetPathScopedSpend(under: own.root.path)
             }
         }
         return unread
+    }
+
+    private func readAll(_ source: TranscriptSource, calendar: Calendar) async throws -> [String] {
+        var unread: [String] = []
+        for page in TranscriptCursorSweep.pages(of: TranscriptSources.files(in: source)) {
+            let cursors = try await store.transcriptCursors(forPaths: page.map(\.url.path))
+            for file in page {
+                try Task.checkCancellation()
+                let work = TranscriptWork.decide(for: file, cursor: cursors[file.url.path])
+                guard work != .unchanged else { continue }
+                let read = try await consume(file, work: work, batch: TranscriptReader.lineCeiling, calendar: calendar)
+                if read?.finished != true { unread.append(file.url.path) }
+            }
+        }
+        return unread
+    }
+
+    private func forgetAliases(_ aliases: [TranscriptSource]) async throws {
+        for alias in aliases {
+            try await store.forgetPathScopedSpend(under: alias.root.path)
+        }
     }
 
     private func forgetVanishedCursors() async throws {

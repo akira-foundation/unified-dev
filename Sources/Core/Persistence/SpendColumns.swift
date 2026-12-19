@@ -43,6 +43,11 @@ enum SpendColumns {
 
     static let forget = "DELETE FROM usage_turns WHERE file = ?"
 
+    static let forgetPathScopedUnder =
+        "DELETE FROM usage_turns WHERE file > ?1 AND file < ?2 AND substr(turn_key, 1, length(file) + 1) = file || '#'"
+
+    static let forgetCursorsUnder = "DELETE FROM usage_files WHERE path > ? AND path < ?"
+
     static let prune = "DELETE FROM usage_turns WHERE day < ?"
 
     static let forgetEveryTurn = "DELETE FROM usage_turns"
