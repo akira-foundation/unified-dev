@@ -188,7 +188,7 @@ jobs:
       - name: Check only the 1.3.1 cherry-pick of the quick search scenario is excused from the minor
         run: zsh Tools/release/tests/excused-feature.sh
 
-      - name: Check the release check refuses a dropped or repeated changelog entry
+      - name: Check the release check refuses a dropped or repeated changelog entry, or a changed published section
         run: zsh Tools/release/tests/changelog-check.sh
 
       - name: Check a release writes only its own changelog section

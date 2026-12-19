@@ -1,6 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 
+splice="${0:A:h}/changelog-section.sh"
 repository="${1:-.}"
 config="${2:-$repository/cliff.toml}"
 config="${config:A}"
@@ -11,8 +12,9 @@ command -v git-cliff >/dev/null || { echo "changelog-check: git-cliff is not ins
 previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)"
 [ -n "$previous" ] || { echo "changelog-check: no release tag behind HEAD to compare against" >&2; exit 1; }
 
-cliff_errors="$(mktemp)"
-trap 'rm -f "$cliff_errors"' EXIT
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+cliff_errors="$scratch/cliff-errors"
 notes="$(git-cliff --offline --config "$config" --use-branch-tags --unreleased --strip all 2>"$cliff_errors")" || {
   echo "changelog-check: git-cliff could not write the notes (--offline needs git-cliff 2.12.0 or newer):" >&2
   cat "$cliff_errors" >&2
@@ -82,9 +84,47 @@ while IFS= read -r entry; do
   fi
 done < <(entries "$notes")
 
-if (( ${#missing} == 0 && ${#repeated} == 0 )); then
-  echo "changelog-check: ${previous}..HEAD: ${listed} for the notes, all of them there, none already published."
+next="$(git-cliff --offline --config "$config" --use-branch-tags --bumped-version 2>"$cliff_errors")" \
+  && git-cliff --offline --config "$config" --use-branch-tags --unreleased --tag "$next" --strip header \
+    >"$scratch/section.md" 2>"$cliff_errors" || {
+  echo "changelog-check: git-cliff could not write the section of the next version:" >&2
+  cat "$cliff_errors" >&2
+  exit 1
+}
+: >"$scratch/head.md"
+if git cat-file -e HEAD:CHANGELOG.md 2>/dev/null; then
+  git show HEAD:CHANGELOG.md >"$scratch/head.md"
+fi
+"$splice" "$scratch/head.md" "$scratch/section.md" >"$scratch/generated.md"
+
+versions_in() {
+  sed -nE 's/^## \[([^]]+)\].*/\1/p' "$1"
+}
+
+section_of() {
+  awk -v own="## [$2]" 'index($0, own) == 1 { inside = 1; print; next } /^## / { inside = 0 } inside' "$1"
+}
+
+changed=()
+for ref in "${published_refs[@]}"; do
+  git cat-file -e "$ref:CHANGELOG.md" 2>/dev/null || continue
+  git show "$ref:CHANGELOG.md" >"$scratch/published.md"
+  while IFS= read -r version; do
+    [ -n "$version" ] || continue
+    section_of "$scratch/published.md" "$version" >"$scratch/before.md"
+    section_of "$scratch/generated.md" "$version" >"$scratch/after.md"
+    cmp -s "$scratch/before.md" "$scratch/after.md" || changed+=("$version, as it stands on $ref")
+  done < <(versions_in "$scratch/published.md")
+done
+
+if (( ${#missing} == 0 && ${#repeated} == 0 && ${#changed} == 0 )); then
+  echo "changelog-check: ${previous}..HEAD: ${listed} for the notes, all of them there, none already published, every published section kept."
   exit 0
+fi
+
+if (( ${#changed} > 0 )); then
+  echo "changelog-check: writing ${next} would change sections already published; restore them from origin/main:" >&2
+  printf '  %s\n' "${changed[@]}" >&2
 fi
 
 if (( ${#missing} > 0 )); then
