@@ -254,10 +254,20 @@ fixed commit and force push it, which starts a new run. A run by hand tests the 
 the same way, but its draft and changelog commit already exist. The `release` job builds that same
 pinned commit, and refuses to attach or publish if the tag has moved since.
 
-The `changelog` job regenerates `CHANGELOG.md` from
-`cliff.toml`, commits it back to the line the tag was cut on unless that line already carries a
-newer release, and creates the GitHub Release as a draft with that tag's own notes. The `release` job builds on a macOS 26 runner, signs, notarises, staples,
+The `changelog` job writes the tag's own section, and nothing else, into `CHANGELOG.md` on the line
+the tag was cut on, unless that line already carries a newer release, commits it there, and creates
+the GitHub Release as a draft with that tag's own notes. The `release` job builds on a macOS 26 runner, signs, notarises, staples,
 attaches both the zip and the disk image, and only then publishes the draft.
+
+The section is `git-cliff --use-branch-tags --current --strip header`, run on the tagged commit, and
+`Tools/release/changelog-section.sh` puts it above the newest section of the branch's
+`CHANGELOG.md`. Every other byte of the file stays as it is on the branch: the header, and every
+section of an earlier release, including the corrections made to them by hand. A rerun for a tag
+that was moved before it was published replaces that tag's own section rather than adding a second
+one, and a version with no entries leaves the file untouched. Nothing regenerates the whole file,
+because git-cliff rebuilds every past section from history, and history is exactly what those
+corrections work around. A push of the commit that fails leaves the branch without the
+section, and no later tag writes it, so add it by hand.
 
 The order is forced. Immutable Releases is on for this repository, so a release is sealed the moment
 it is published and an upload to it answers `HTTP 422: Cannot upload assets to an immutable release`.

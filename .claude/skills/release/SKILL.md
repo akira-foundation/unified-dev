@@ -68,8 +68,10 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    `gh run watch`. The `tests` job runs `test.yml` on the tagged commit and nothing else starts
    until it passes. A real failure there means fix the branch and move the unpublished tag, as
    `RELEASING.md` says, since a rerun tests the same commit; that run made no draft. The
-   `changelog` job regenerates `CHANGELOG.md`, commits it as `chore(changelog): v<version>` to
-   `release/<version>`, the line the tag was cut on, and creates the GitHub Release as a draft with
+   `changelog` job writes only the new version's section into `CHANGELOG.md` on
+   `release/<version>`, the line the tag was cut on, with `Tools/release/changelog-section.sh`,
+   leaving the header and every earlier section byte for byte as they are, commits it as
+   `chore(changelog): v<version>`, and creates the GitHub Release as a draft with
    the git-cliff notes. The `release` job builds, signs, notarises, attaches the DMG and ZIP,
    publishes the draft, and posts to Discord when that secret is set. If it fails, inspect the
    failed job before retrying and prefer `gh run rerun <run-id> --failed`. Do not delete or move a
