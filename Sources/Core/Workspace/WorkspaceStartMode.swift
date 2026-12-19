@@ -32,12 +32,16 @@ public enum WorkspaceStartMode: String, Sendable {
         }
     }
 
+    public static let defaultsPrefix = "workspace.opensOn."
+
+    public static let legacyTerminalPrefix = "workspace.opensOnTerminal."
+
     public static func defaultsKey(workspaceID: WorkspaceID) -> String {
-        "workspace.opensOn.\(workspaceID)"
+        defaultsPrefix + workspaceID.rawValue
     }
 
     static func legacyTerminalKey(workspaceID: WorkspaceID) -> String {
-        "workspace.opensOnTerminal.\(workspaceID)"
+        legacyTerminalPrefix + workspaceID.rawValue
     }
 
     public static func record(

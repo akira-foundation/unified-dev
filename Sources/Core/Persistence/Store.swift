@@ -10,6 +10,7 @@ public actor Store {
     public static let primaryBundleIdentifier = "io.akira.unifieddev"
     public static let devBundleIdentifier = "io.akira.unifieddev.dev"
     public static let databaseOverride = "UD_DB_PATH"
+    public static let databaseFileName = "unifieddev.sqlite"
 
     public static func databaseDirectoryName(forBundleIdentifier identifier: String?) -> String {
         switch identifier {
@@ -35,7 +36,7 @@ public actor Store {
 
         let directory = defaultDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent("unifieddev.sqlite")
+        let destination = directory.appendingPathComponent(databaseFileName)
 
         return destination.path
     }
