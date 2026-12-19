@@ -258,6 +258,7 @@ final class AppModel {
             case nil: break
             }
             Log.launchStep("scenario seeded")
+            await sweepWorkspaceDefaults(in: store)
             await CenterTabStore.shared.adoptTerminalTabs(from: store)
             _ = WorkspaceTabsStore.shared
             TerminalSessionStore.shared.onAgentActivityChanged = { [weak self] in
@@ -863,6 +864,7 @@ final class AppModel {
 
     func forgetWorkspace(_ id: WorkspaceID) {
         stopHidingFromSidebar(id)
+        forgetWorkspaceDefaults(id, sessions: workspaceModels[id]?.sessions.map(\.id) ?? [])
         workspaceModels[id] = nil
         archiveBookings[id] = nil
         mergeArchiveWaits.forget(id)

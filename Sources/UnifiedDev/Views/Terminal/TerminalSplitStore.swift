@@ -84,6 +84,14 @@ final class TerminalSplitStore {
         persist(layout, for: ownerID)
     }
 
+    func forget(removedKeys: Set<String>) {
+        for key in removedKeys where key.hasPrefix(Self.keyPrefix) {
+            let ownerID = String(key.dropFirst(Self.keyPrefix.count))
+            layouts[ownerID] = nil
+            focusRequests[ownerID] = nil
+        }
+    }
+
     func discard(ownerID: String) {
         layouts[ownerID] = nil
         focusRequests[ownerID] = nil
