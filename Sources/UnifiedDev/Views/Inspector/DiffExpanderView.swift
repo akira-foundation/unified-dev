@@ -27,6 +27,7 @@ struct DiffExpanderView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(DiffBandIdentifier.expander)
         .onHover { isHovered = $0 }
     }
 }

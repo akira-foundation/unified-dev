@@ -32,6 +32,8 @@ struct DiffHunkHeaderView: View {
         .padding(.horizontal, CodeMetrics.textInset)
         .frame(width: width, height: CodeMetrics.rowHeight, alignment: .leading)
         .background(Palette.surfaceSunken)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(DiffBandIdentifier.hunk)
         .onHover { inside in if inside { onRecheck() } }
     }
 

@@ -65,7 +65,12 @@ enum ReviewBandProbe {
         var result = Measurement()
         for _ in 0..<40 {
             await settle(window)
-            if buttons(in: host, labelled: { $0 == "Discard" }) > 0 { break }
+            if count(DiffBandIdentifier.hunk, in: host) > 0 { break }
+        }
+        if count(DiffBandIdentifier.hunk, in: host) == 0 {
+            var tally: [String: Int] = [:]
+            roles(in: host, into: &tally)
+            check(false, "no band in the accessibility tree, deferred: \(deferred), tree: \(tally)")
         }
         guard let scroll = scrollView(in: host) else {
             check(false, "band fixture has no scroll view")
@@ -84,17 +89,24 @@ enum ReviewBandProbe {
             check(abs(height - result.height) < 1,
                   "the diff height moved from \(result.height) to \(height) at \(target), deferred: \(deferred)")
             result.offsets.append(target)
-            result.bands.append(buttons(in: host) { $0 == "Discard" })
-            result.expanders.append(buttons(in: host) { $0.hasPrefix("Expand ") })
+            result.bands.append(count(DiffBandIdentifier.hunk, in: host))
+            result.expanders.append(count(DiffBandIdentifier.expander, in: host))
         }
         check(!window.isVisible && !window.isKeyWindow, "band probe activated its window")
         return result
     }
 
-    private static func buttons(in root: Any?, labelled matches: (String) -> Bool) -> Int {
+    private static func count(_ identifier: String, in root: Any?) -> Int {
         guard let element = root as? any NSAccessibilityProtocol else { return 0 }
-        let own = element.accessibilityRole() == .button && matches(element.accessibilityLabel() ?? "") ? 1 : 0
-        return (element.accessibilityChildren() ?? []).reduce(own) { $0 + buttons(in: $1, labelled: matches) }
+        let own = element.accessibilityIdentifier() == identifier ? 1 : 0
+        return (element.accessibilityChildren() ?? []).reduce(own) { $0 + count(identifier, in: $1) }
+    }
+
+    private static func roles(in root: Any?, into tally: inout [String: Int]) {
+        guard let element = root as? any NSAccessibilityProtocol else { return }
+        let role = element.accessibilityRole()?.rawValue ?? "none"
+        tally[role + ":" + (element.accessibilityIdentifier() ?? ""), default: 0] += 1
+        for child in element.accessibilityChildren() ?? [] { roles(in: child, into: &tally) }
     }
 
     private static func settle(_ window: NSWindow) async {
