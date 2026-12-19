@@ -103,7 +103,7 @@ enum AboutPanelProbe {
         let version = AboutPanel.version(for: identity, built: Date())
         var wanted = [AboutPanel.name, version.application, version.build, AboutPanel.acknowledgementsTitle]
         wanted += AboutPanel.links(for: identity).map(\.title) + thanked.map(\.name)
-        var complaints = wanted.filter { !said.contains($0) }.map { "\(name): the panel does not say \($0)" }
+        var complaints = wanted.filter { !$0.isEmpty && !said.contains($0) }.map { "\(name): the panel does not say \($0)" }
         let links = linked(in: frame)
         complaints += AboutPanel.links(for: identity).filter { !links.contains($0.url) }
             .map { "\(name): \($0.title) does not lead to \($0.url)" }

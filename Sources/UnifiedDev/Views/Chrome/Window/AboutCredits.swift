@@ -4,6 +4,7 @@ import Core
 @MainActor
 enum AboutCredits {
     private static let size = NSFont.smallSystemFontSize
+    private static let linksPerRow = 2
 
     static func text(links: [AboutLink], thanked: [Acknowledgement]) -> NSAttributedString {
         let text = NSMutableAttributedString()
@@ -23,7 +24,10 @@ enum AboutCredits {
     private static func linkLine(_ links: [AboutLink]) -> NSAttributedString {
         let line = NSMutableAttributedString()
         for (index, link) in links.enumerated() {
-            if index > 0 { line.append(styled("  ·  ", font: .systemFont(ofSize: size), centred: true)) }
+            if index > 0 {
+                let gap = index.isMultiple(of: linksPerRow) ? "\n" : "  ·  "
+                line.append(styled(gap, font: .systemFont(ofSize: size), centred: true))
+            }
             line.append(linked(link.title, to: link.url, font: .systemFont(ofSize: size), centred: true))
         }
         return line
