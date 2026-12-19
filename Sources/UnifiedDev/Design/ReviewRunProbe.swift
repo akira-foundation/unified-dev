@@ -31,6 +31,19 @@ enum ReviewRunProbe {
             progress("Checking that a file marked as viewed folds")
             await ReviewFoldProbe.runAndExit(directory: directory)
         }
+        var realisedBands: JSONValue = .null
+        if let directory = ProbeHarness.value(for: "--review-run-probe") {
+            progress("Checking the bands of a diff with many hunks")
+            realisedBands = await ReviewBandProbe.run(directory: directory, check: check)
+        }
+        if CommandLine.arguments.contains("--review-bands-only") {
+            let result: JSONValue = .object([
+                "realisedBands": realisedBands,
+                "checks": .integer(checks), "passed": .bool(failures.isEmpty), "failures": .strings(failures),
+            ])
+            if let data = try? JSONEncoder().encode(result) { FileHandle.standardOutput.write(data) }
+            exit(failures.isEmpty ? 0 : 1)
+        }
         if let directory = ProbeHarness.value(for: "--review-run-probe") {
             progress("Checking file navigation alignment")
             await ReviewNavigationProbe.run(directory: directory, check: check)
@@ -357,6 +370,7 @@ enum ReviewRunProbe {
             "scrollStepP95Microseconds": .integer(scrollSteps.isEmpty ? 0
                 : Int(scrollSteps.sorted()[Int(Double(scrollSteps.count - 1) * 0.95)] * 1_000_000)),
             "realisedRuns": .object(realisedRuns),
+            "realisedBands": realisedBands,
             "checks": .integer(checks), "passed": .bool(failures.isEmpty), "failures": .strings(failures),
         ])
         if let data = try? JSONEncoder().encode(result) { FileHandle.standardOutput.write(data) }
