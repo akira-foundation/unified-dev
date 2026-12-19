@@ -49,6 +49,7 @@ struct WorkspaceTroubleTests {
         #expect(trouble.offersRetry)
         #expect(trouble.sentence.contains("could not fetch it from origin"))
         #expect(trouble.sentence.contains("try again"))
+        #expect(trouble.sentence.contains("'Sidebar blue' stays as it was until origin can be asked."))
         #expect(!WorkspaceTrouble.restoreBranchGone(branch: "sidebar-blue", workspace: "Sidebar blue").offersRetry)
     }
 
@@ -150,8 +151,10 @@ struct WorkspaceTroubleTests {
             branch: "inventory", projectPath: repo.path
         )
         #expect(trouble == .worktreeGone(workspace: "Inventory", branch: "inventory", base: "main", branchKept: false))
-        #expect(trouble.sentence.contains("'inventory' is gone too"))
-        #expect(trouble.sentence.contains("Recreate Folder cuts a new branch of that name from 'main'"))
+        #expect(trouble.sentence.contains("'inventory' is not on this Mac either"))
+        #expect(trouble.sentence.contains("asks the remote first"))
+        #expect(trouble.sentence.contains("cuts nothing while it cannot tell whether the remote still has it"))
+        #expect(trouble.sentence.contains("cut a new branch of that name from 'main'"))
         #expect(!trouble.sentence.contains("still in the project"))
     }
 
@@ -174,7 +177,7 @@ struct WorkspaceTroubleTests {
             branch: "inventory", projectPath: repo.path
         )
         #expect(trouble == .worktreeGone(workspace: "Inventory", branch: "inventory", base: "main", branchKept: true))
-        #expect(!trouble.sentence.contains("is gone too"))
+        #expect(!trouble.sentence.contains("not on this Mac either"))
     }
 
     @Test("does not count a branch on a remote Recreate Folder would not cut from")

@@ -204,6 +204,42 @@ struct WorktreeRecreateTests {
         #expect(await Git.remoteHasBranch(workspace.branch, remote: "-bad", in: repo.path) == nil)
     }
 
+    @Test("reading the changes never asks the remote, so a remote out of reach never reads as unconfirmed there")
+    func withoutFetchingTheRemoteIsNotAsked() async throws {
+        let (repo, _, _, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await addUnreachableOrigin(to: repo)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        let source = await RestoreSource.find(
+            branch: workspace.branch, base: workspace.baseBranch, in: repo.path, fetching: false
+        )
+        #expect(source == .gone)
+    }
+
+    @Test("a remote written as a URL with credentials is never named in what the owner is told")
+    func credentialsInAPushURLAreNotShown() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await addUnreachableOrigin(to: repo)
+        try await Shell.check(
+            "git", ["config", "remote.pushdefault", "https://someone:hunter2@127.0.0.1:9/estuary.git"],
+            cwd: repo.path
+        )
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        let source = await manager.restoreSource(workspace: workspace, repo: registered)
+        #expect(source == .unconfirmed(remote: "its remote"))
+        #expect(!source.explanation(branch: workspace.branch).contains("hunter2"))
+    }
+
+    @Test("a branch that cannot be confirmed yet still offers Restore, so the owner can ask again")
+    func unconfirmedOffersRestore() {
+        #expect(RestoreSource.unconfirmed(remote: "origin").offersRestore)
+        #expect(RestoreSource.localBranch.offersRestore)
+        #expect(!RestoreSource.gone.offersRestore)
+    }
+
     @Test("an unconfirmed branch cannot be rebuilt yet, and the explanation says to try again")
     func unconfirmedExplanation() {
         let source = RestoreSource.unconfirmed(remote: "origin")

@@ -285,7 +285,9 @@ struct TranscriptListView: View {
             ))
         }
 
-        let missingFolder = transcript.workspace.flatMap { app.worktreeIsMissing($0) ? $0.path : nil }
+        let missingFolder = drawnRows.contains { $0.kind == .error }
+            ? transcript.workspace.flatMap { app.worktreeIsMissing($0) ? $0.path : nil }
+            : nil
         for index in drawnRows.indices {
             let row = drawnRows[index]
             if let at = folds.index(containing: index) {

@@ -28,6 +28,8 @@ public enum RestoreSource: Sendable, Equatable {
         }
     }
 
+    public var offersRestore: Bool { self != .gone }
+
     public var isSettled: Bool {
         if case .unconfirmed = self { return false }
         return true
@@ -41,7 +43,8 @@ public enum RestoreSource: Sendable, Equatable {
         let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
         let remoteRef = await Git.revision(of: ref, in: repo) == nil ? nil : ref
         if fetchFailed, remoteRef == nil, await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
-            return .unconfirmed(remote: remote)
+            let named = ((try? await Git.remoteNames(of: repo)) ?? []).contains(remote)
+            return .unconfirmed(remote: named ? remote : "its remote")
         }
         return of(hasLocalBranch: false, remoteRef: remoteRef)
     }

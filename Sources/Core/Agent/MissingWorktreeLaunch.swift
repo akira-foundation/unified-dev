@@ -7,12 +7,17 @@ public enum MissingWorktreeLaunch {
     }
 
     public static func row(_ exit: AgentExit, folderMissingAt path: String?) -> AgentExit {
-        guard let path, case .notStarted(let message) = exit.cause else { return exit }
+        guard let path, case .notStarted(let message) = exit.cause,
+              message != DeliveryAbandonment.stoppedBeforeSending else { return exit }
         return AgentExit(status: exit.status, cause: .worktreeMissing(path: path), detail: message)
     }
 
-    public static func awaitsFolder(lastRowKind: MessageKind?, payload: Data?, folder: String) -> Bool {
+    public static func resends(
+        askedFromThisChat: Bool, lastRowKind: MessageKind?, payload: Data?, firstWaiting: Delivery.State?
+    ) -> Bool {
+        guard firstWaiting == .pending else { return false }
+        if askedFromThisChat { return true }
         guard lastRowKind == .error, let payload else { return false }
-        return row(AgentExit.decode(payload), folderMissingAt: folder).missingWorktreePath != nil
+        return AgentExit.decode(payload).missingWorktreePath != nil
     }
 }

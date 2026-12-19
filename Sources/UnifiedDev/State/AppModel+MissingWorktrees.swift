@@ -17,19 +17,25 @@ extension AppModel {
         missingWorktreeIDs.contains(workspace.id) || !FileManager.default.fileExists(atPath: workspace.path)
     }
 
-    func recreateFolder(of workspace: Workspace) async -> Bool {
-        guard !FileManager.default.fileExists(atPath: workspace.path) else { return true }
-        guard !isArchiving(workspace.id) else { return false }
-        guard await restore(workspace, recreating: true) else { return false }
-        missingWorktreeIDs.remove(workspace.id)
-        await resendMessagesAwaitingFolder(of: workspace)
+    @discardableResult
+    func recreateFolder(of workspace: Workspace, askedFrom chat: TranscriptModel? = nil) async -> Bool {
+        if !FileManager.default.fileExists(atPath: workspace.path) {
+            guard !isArchiving(workspace.id) else { return false }
+            guard await restore(workspace, recreating: true, askedFrom: chat) else { return false }
+            missingWorktreeIDs.remove(workspace.id)
+        }
+        await resendMessagesAwaitingFolder(of: workspace, askedFrom: chat)
         return true
     }
 
-    private func resendMessagesAwaitingFolder(of workspace: Workspace) async {
-        let chats = workspaceModels[workspace.id]?.openTranscripts ?? []
-        for transcript in chats where MissingWorktreeLaunch.awaitsFolder(
-            lastRowKind: transcript.rows.last?.kind, payload: transcript.rows.last?.payload, folder: workspace.path
+    private func resendMessagesAwaitingFolder(of workspace: Workspace, askedFrom chat: TranscriptModel?) async {
+        var chats = workspaceModels[workspace.id]?.openTranscripts ?? []
+        if let chat, !chats.contains(where: { $0 === chat }) { chats.append(chat) }
+        for transcript in chats where MissingWorktreeLaunch.resends(
+            askedFromThisChat: transcript === chat,
+            lastRowKind: transcript.rows.last?.kind,
+            payload: transcript.rows.last?.payload,
+            firstWaiting: Delivery.messages(in: transcript.pendingDeliveries).first?.state
         ) {
             await transcript.retryPending()
         }

@@ -80,20 +80,56 @@ struct MissingWorktreeLaunchTests {
         #expect(MissingWorktreeLaunch.row(crash, folderMissingAt: path) == crash)
     }
 
-    @Test("a chat whose last row is the missing folder is waiting for it, old row or new")
-    func chatsAwaitingTheFolder() {
-        let newer = MissingWorktreeLaunch.refusal(cwd: path, inWorkspace: true) { _ in false }?.raw
-
-        #expect(MissingWorktreeLaunch.awaitsFolder(lastRowKind: .error, payload: newer, folder: path))
-        #expect(MissingWorktreeLaunch.awaitsFolder(lastRowKind: .error, payload: olderRow.raw, folder: path))
+    @Test("a row the owner stopped by hand is never taken for a missing folder")
+    func stoppedRowStaysAsItWas() {
+        let stopped = AgentExit.decode(AgentError.notStarted(message: DeliveryAbandonment.stoppedBeforeSending).raw)
+        #expect(MissingWorktreeLaunch.row(stopped, folderMissingAt: path) == stopped)
     }
 
-    @Test("a chat whose last row is anything else is left alone")
-    func chatsNotAwaitingTheFolder() {
+    private func resends(
+        askedHere: Bool = false, kind: MessageKind? = .error, _ payload: Data?, waiting: Delivery.State? = .pending
+    ) -> Bool {
+        MissingWorktreeLaunch.resends(
+            askedFromThisChat: askedHere, lastRowKind: kind, payload: payload, firstWaiting: waiting
+        )
+    }
+
+    @Test("a chat whose message was refused for the missing folder is resent once the folder is back")
+    func missingFolderRowIsResent() {
+        let refused = MissingWorktreeLaunch.refusal(cwd: path, inWorkspace: true) { _ in false }?.raw
+        #expect(resends(refused))
+    }
+
+    @Test("a message that may already have reached the agent is left for the owner to retry")
+    func uncertainMessageIsNotResent() {
+        let refused = MissingWorktreeLaunch.refusal(cwd: path, inWorkspace: true) { _ in false }?.raw
+        #expect(!resends(refused, waiting: .uncertain))
+        #expect(!resends(refused, waiting: nil))
+    }
+
+    @Test("a chat that failed or was stopped for another reason is not resent on its own")
+    func otherFailuresAreNotResent() {
+        let stopped = AgentError.notStarted(message: DeliveryAbandonment.stoppedBeforeSending).raw
+        let noCLI = AgentError.notStarted(message: "Unified Dev could not find the agent's command.").raw
         let crash = Data(#"{"type":"error","status":1,"stderr":"rate limited"}"#.utf8)
 
-        #expect(!MissingWorktreeLaunch.awaitsFolder(lastRowKind: .error, payload: crash, folder: path))
-        #expect(!MissingWorktreeLaunch.awaitsFolder(lastRowKind: .result, payload: olderRow.raw, folder: path))
-        #expect(!MissingWorktreeLaunch.awaitsFolder(lastRowKind: nil, payload: nil, folder: path))
+        #expect(!resends(stopped))
+        #expect(!resends(noCLI))
+        #expect(!resends(olderRow.raw))
+        #expect(!resends(crash))
+        #expect(!resends(kind: .result, MissingWorktreeLaunch.refusal(cwd: path, inWorkspace: true) { _ in false }?.raw))
+        #expect(!resends(kind: nil, nil))
     }
+
+    @Test("the chat whose own Recreate Folder was chosen is resent whatever its last row")
+    func theAskingChatIsResent() {
+        #expect(resends(askedHere: true, olderRow.raw))
+    }
+
+    @Test("not even the asking chat resends a message that may already have reached the agent")
+    func theAskingChatLeavesAnUncertainMessage() {
+        #expect(!resends(askedHere: true, olderRow.raw, waiting: .uncertain))
+        #expect(!resends(askedHere: true, olderRow.raw, waiting: nil))
+    }
+
 }

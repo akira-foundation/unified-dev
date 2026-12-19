@@ -102,7 +102,7 @@ struct ArchivedWorkspaceView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.controlAccent)
-                .disabled(isRestoring || isLocating || source?.canRebuild != true)
+                .disabled(isRestoring || isLocating || source?.offersRestore != true)
                 .help(restoreHelp)
             }
 
