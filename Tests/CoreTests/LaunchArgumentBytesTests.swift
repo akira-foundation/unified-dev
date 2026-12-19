@@ -42,10 +42,12 @@ struct LaunchArgumentBytesTests {
             printf %s "$UD_BRANCH" > "$UD_RECORD.environment"
             """)
         let language = SourceLanguageServer(environment: ["PATH": "/usr/bin:/bin", "UD_RECORD": record, "UD_BRANCH": branch])
-        await #expect(throws: (any Error).self) {
+        await #expect {
             try await Shell.$executableLookup.withValue({ _ in server }) {
                 _ = try await language.definition(root: root, path: "a.php", text: "<?php", offset: 0, language: .php)
             }
+        } throws: { error in
+            error is SourceLanguageServerError || (error as NSError).code == Int(EPIPE)
         }
         await language.close()
         #expect(Array(try Data(contentsOf: URL(fileURLWithPath: record + ".argument"))) == Array(server.utf8))
@@ -60,6 +62,18 @@ struct LaunchArgumentBytesTests {
         let failure = #expect(throws: ShellFailure.self) { try process.start() }
         #expect(failure?.description.contains(missing) == true)
         #expect(process.isRunning == false)
+    }
+
+    @Test("A working directory that is a file is reported as not a directory")
+    func fileAsDirectory() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("ud-file-\(UUID().uuidString)").path
+        #expect(FileManager.default.createFile(atPath: file, contents: Data()))
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let process = StreamingProcess(executable: "/bin/sh", arguments: ["-c", "exit 0"], cwd: file, mergeStderr: false)
+        let failure = #expect(throws: ShellFailure.self) { try process.start() }
+        #expect(failure?.description == ShellFailure.pipe(
+            command: "/bin/sh", operation: "enter the working directory \(file)", code: ENOTDIR
+        ).description)
     }
 
     static func scratch() throws -> String {

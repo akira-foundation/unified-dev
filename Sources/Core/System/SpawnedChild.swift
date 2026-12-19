@@ -21,9 +21,12 @@ struct SpawnedChild {
             try check(posix_spawn_file_actions_adddup2(&actions, descriptor, target), executable)
         }
         if let cwd {
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: cwd, isDirectory: &isDirectory), isDirectory.boolValue else {
-                throw ShellFailure.pipe(command: executable, operation: "enter the working directory \(cwd)", code: ENOENT)
+            var status = stat()
+            let found = stat(cwd, &status) == 0
+            guard found, status.st_mode & S_IFMT == S_IFDIR else {
+                throw ShellFailure.pipe(
+                    command: executable, operation: "enter the working directory \(cwd)", code: found ? ENOTDIR : errno
+                )
             }
             try check(posix_spawn_file_actions_addchdir(&actions, cwd), executable)
         }
