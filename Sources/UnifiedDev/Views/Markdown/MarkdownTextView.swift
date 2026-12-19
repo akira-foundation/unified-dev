@@ -39,19 +39,6 @@ struct MarkdownTextView: NSViewRepresentable {
         view.markdown?.apply(content, to: view)
         if view.markdown?.hostsAreStale == true { view.needsLayout = true }
     }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: LinkTextView, context: Context) -> CGSize? {
-        guard let container = nsView.textContainer, let layout = nsView.layoutManager else { return nil }
-        let width = max(proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? TranscriptLayout.proseMeasure, 1)
-        let wanted = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
-        if container.containerSize != wanted {
-            container.containerSize = wanted
-            nsView.needsLayout = true
-        }
-        layout.ensureLayout(for: container)
-        guard nsView.textStorage?.length ?? 0 > 0 else { return CGSize(width: width, height: 0) }
-        return CGSize(width: width, height: ceil(layout.usedRect(for: container).height))
-    }
 }
 
 @MainActor
@@ -66,6 +53,7 @@ final class MarkdownTextOverlay {
     }
 
     var chrome: Chrome?
+    let measuring = MarkdownMeasuringLayouts()
     private var content: MarkdownText?
     private var hosts: [Int: (header: MarkdownChromeHost, footer: MarkdownChromeHost)] = [:]
     private var signatures: [Int: HostSignature] = [:]
@@ -116,13 +104,9 @@ final class MarkdownTextOverlay {
         guard let storage = view.textStorage else { return }
         let selected = view.selectedRanges.map(\.rangeValue)
         let held = selected.map { (storage.string as NSString).substring(with: $0) }
-        if let old = content, new.source === old {
-            let added = new.attributed.attributedSubstring(
-                from: NSRange(location: new.keptLength, length: new.attributed.length - new.keptLength)
-            )
-            storage.replaceCharacters(
-                in: NSRange(location: new.keptLength, length: storage.length - new.keptLength), with: added
-            )
+        if let old = content, new.source === old,
+           let splice = MarkdownSettledPrefix.splice(kept: new.keptLength, shown: storage.length, built: new.attributed.length) {
+            storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
         } else {
             storage.setAttributedString(new.attributed)
         }

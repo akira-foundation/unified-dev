@@ -15,6 +15,7 @@ struct UnifiedDevApp: App {
         if ComposerBusyProbe.isRequested { ComposerBusyProbe.runAndExit() }
         if MarkdownTableProbe.isRequested { MarkdownTableProbe.runAndExit() }
         if MarkdownSelectionProbe.isRequested { MarkdownSelectionProbe.runAndExit() }
+        if StreamLayoutProbe.isRequested { StreamLayoutProbe.runAndExit() }
         if MenuBarSpendProbe.isRequested { MenuBarSpendProbe.schedule() }
         if SpendScreenProbe.isRequested { SpendScreenProbe.runAndExit() }
         if AgentAccountProbe.isRequested { AgentAccountProbe.runAndExit() }

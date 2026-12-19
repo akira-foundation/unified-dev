@@ -101,16 +101,8 @@ final class MarkdownText {
         self.rules = rules
     }
 
-    func keptPrefix(for new: [MarkdownPiece]) -> (pieces: Int, boundary: Int, length: Int)? {
-        var same = 0
-        while same < new.count, same < pieces.count, new[same] == pieces[same] { same += 1 }
-        guard same > 0 else { return nil }
-        let differing = [new.dropFirst(same).first?.root, pieces.dropFirst(same).first?.root].compactMap { $0 }
-        let boundary = differing.min() ?? (new.last?.root ?? 0) + 1
-        let kept = new.prefix { $0.root < boundary }.count
-        guard kept > 0 else { return nil }
-        let length = pieces.first { $0.root >= boundary }.flatMap { rootStarts[$0.root] } ?? attributed.length
-        return length > 0 ? (kept, boundary, length) : nil
+    func keptPrefix(for new: [MarkdownPiece]) -> MarkdownSettledPrefix? {
+        MarkdownSettledPrefix.between(pieces, new, rootStarts: rootStarts, length: attributed.length)
     }
 
     @MainActor
