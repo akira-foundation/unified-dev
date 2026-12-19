@@ -29,8 +29,8 @@
 #                       not the ordinary one: the nightly workflow passes --sanitize=thread and
 #                       --enable-code-coverage through here rather than reimplementing the
 #                       mirrored package it needs to avoid building the app target.
-#   UD_BUILD_JOBS    jobs per compile (default 4, 0 for no limit, no limit on CI)
-#   UD_BUILD_SLOTS   compiles allowed at once across every worktree (default 2)
+#   UD_BUILD_JOBS    jobs per compile (default and 0: no limit)
+#   UD_BUILD_SLOTS   compiles allowed at once across every worktree (default 3)
 #   UD_BUILD_QUEUE   =0 skips the compile queue, =1 forces it
 #   UD_BUILD_BACKGROUND =1 runs at background priority. Tools/build-queue.sh has the whole list.
 #                       The run waits for a compile slot and holds it until the suite ends

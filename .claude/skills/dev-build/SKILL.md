@@ -12,8 +12,9 @@ Run commands from the Unified Dev repository root. Read `CLAUDE.md` for app isol
 
 **Use fast mode for everyday local development.** It builds current files in debug mode, including
 uncommitted edits and untracked files that Git does not ignore. No commit is needed. It uses a
-persistent cache per checkout and four compiler jobs. A new checkout's first build starts from a
-clone of the newest warm cache of the same repository, so it compiles only what differs; later builds
+persistent cache per checkout and every core, with no `--jobs` unless `UD_BUILD_JOBS` sets one. A new
+checkout's first build starts from a clone of the newest warm cache of the same repository, so it
+compiles only what differs; later builds
 reuse unchanged sources. It keeps normal assets and App Intents metadata.
 
 | Purpose | Command |
