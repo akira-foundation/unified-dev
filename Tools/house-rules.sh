@@ -739,17 +739,17 @@ done
 
 echo "==> a section footer does not come and go"
 conditional_footer_allowed=(
-  'Sources/UnifiedDev/Design/'
-  'Sources/UnifiedDev/Views/Chrome/Settings/AgentAccountsSection.swift'
+  'Sources/UnifiedDev/Design/FormFooterProbe.swift'                       # the control it photographs
+  'Sources/UnifiedDev/Views/Chrome/Settings/AgentAccountsSection.swift'   # the page's one footer, #700
 )
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   allowed=0
   for prefix in "${conditional_footer_allowed[@]}"; do
-    case "$file" in "$prefix"*) allowed=1 ;; esac
+    [ "$file" = "$prefix" ] && allowed=1
   done
   [ "$allowed" -eq 0 ] || continue
-  if hits="$(awk -v f="$file" '/footer: *\{ *$/ { armed = NR; next } armed && NF { if ($1 == "if") print f ":" NR ": " $0; armed = 0 }' "$file")" && [ -n "$hits" ]; then
+  if hits="$(awk -v f="$file" '/footer: *\{ *if / { print f ":" NR ": " $0; next } /footer: *\{ *$/ { armed = NR; next } armed && NF { if ($1 == "if") print f ":" NR ": " $0; armed = 0 }' "$file")" && [ -n "$hits" ]; then
     echo "$hits" | show
     report "$file puts a footer behind an if. A grouped Form moves rows between cards when footers come and go (#287): place the note with SectionNotes and draw it with SectionNoteRows."
   fi

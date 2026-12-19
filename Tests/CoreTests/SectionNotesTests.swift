@@ -23,8 +23,9 @@ struct SectionNotesTests {
         #expect(notes.rows == [SectionNote("Could not save the account: database is locked", tone: .negative)])
     }
 
-    @Test func noAgentAccountFailureLeavesTheCardWithoutNotes() {
-        #expect(SectionNotes.agentAccount(failure: nil) == .none)
+    @Test(arguments: [nil, "", "  \n"] as [String?])
+    func noAgentAccountFailureLeavesTheCardWithoutNotes(failure: String?) {
+        #expect(SectionNotes.agentAccount(failure: failure) == .none)
     }
 
     @Test(arguments: [ProfileDeletionRefused.initial, .hasProjects(count: 1), .hasProjects(count: 3)])
@@ -34,7 +35,8 @@ struct SectionNotesTests {
         #expect(notes.rows == [SectionNote(refusal.sentence, tone: .secondary)])
     }
 
-    @Test func aProfileThatCanBeDeletedHasNoNoteUnderTheButton() {
-        #expect(SectionNotes.profileDeletion(refusal: nil) == .none)
+    @Test(arguments: [nil, "", "  \n"] as [String?])
+    func aProfileThatCanBeDeletedHasNoNoteUnderTheButton(refusal: String?) {
+        #expect(SectionNotes.profileDeletion(refusal: refusal) == .none)
     }
 }
