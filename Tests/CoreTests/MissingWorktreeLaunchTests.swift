@@ -79,4 +79,21 @@ struct MissingWorktreeLaunchTests {
         let crash = AgentExit(status: 1, cause: .reported("rate limited"), detail: "rate limited")
         #expect(MissingWorktreeLaunch.row(crash, folderMissingAt: path) == crash)
     }
+
+    @Test("a chat whose last row is the missing folder is waiting for it, old row or new")
+    func chatsAwaitingTheFolder() {
+        let newer = MissingWorktreeLaunch.refusal(cwd: path, inWorkspace: true) { _ in false }?.raw
+
+        #expect(MissingWorktreeLaunch.awaitsFolder(lastRowKind: .error, payload: newer, folder: path))
+        #expect(MissingWorktreeLaunch.awaitsFolder(lastRowKind: .error, payload: olderRow.raw, folder: path))
+    }
+
+    @Test("a chat whose last row is anything else is left alone")
+    func chatsNotAwaitingTheFolder() {
+        let crash = Data(#"{"type":"error","status":1,"stderr":"rate limited"}"#.utf8)
+
+        #expect(!MissingWorktreeLaunch.awaitsFolder(lastRowKind: .error, payload: crash, folder: path))
+        #expect(!MissingWorktreeLaunch.awaitsFolder(lastRowKind: .result, payload: olderRow.raw, folder: path))
+        #expect(!MissingWorktreeLaunch.awaitsFolder(lastRowKind: nil, payload: nil, folder: path))
+    }
 }

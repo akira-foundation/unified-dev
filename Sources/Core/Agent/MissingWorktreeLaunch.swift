@@ -10,4 +10,9 @@ public enum MissingWorktreeLaunch {
         guard let path, case .notStarted(let message) = exit.cause else { return exit }
         return AgentExit(status: exit.status, cause: .worktreeMissing(path: path), detail: message)
     }
+
+    public static func awaitsFolder(lastRowKind: MessageKind?, payload: Data?, folder: String) -> Bool {
+        guard lastRowKind == .error, let payload else { return false }
+        return row(AgentExit.decode(payload), folderMissingAt: folder).missingWorktreePath != nil
+    }
 }

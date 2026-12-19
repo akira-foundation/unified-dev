@@ -20,9 +20,19 @@ extension AppModel {
     func recreateFolder(of workspace: Workspace) async -> Bool {
         guard !FileManager.default.fileExists(atPath: workspace.path) else { return true }
         guard !isArchiving(workspace.id) else { return false }
-        let recreated = await restore(workspace, recreating: true)
-        if recreated { missingWorktreeIDs.remove(workspace.id) }
-        return recreated
+        guard await restore(workspace, recreating: true) else { return false }
+        missingWorktreeIDs.remove(workspace.id)
+        await resendMessagesAwaitingFolder(of: workspace)
+        return true
+    }
+
+    private func resendMessagesAwaitingFolder(of workspace: Workspace) async {
+        let chats = workspaceModels[workspace.id]?.openTranscripts ?? []
+        for transcript in chats where MissingWorktreeLaunch.awaitsFolder(
+            lastRowKind: transcript.rows.last?.kind, payload: transcript.rows.last?.payload, folder: workspace.path
+        ) {
+            await transcript.retryPending()
+        }
     }
 
     private nonisolated static func foldersOnDisk(_ paths: [String]) async -> Set<String> {
