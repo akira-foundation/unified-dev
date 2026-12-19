@@ -269,6 +269,12 @@ because git-cliff rebuilds every past section from history, and history is exact
 corrections work around. A push of the commit that fails leaves the branch without the
 section, and no later tag writes it, so add it by hand.
 
+`Tools/release/changelog-check.sh` refuses a release branch whose generation would change a section
+already published. It writes the next version's section into `HEAD`'s `CHANGELOG.md` the same way
+and compares every section of `CHANGELOG.md` on `origin/main` and on `HEAD` with what comes out,
+byte for byte. A section that differs or is missing is named with the ref it was compared against,
+and is restored from `origin/main` before the tag, never regenerated.
+
 The order is forced. Immutable Releases is on for this repository, so a release is sealed the moment
 it is published and an upload to it answers `HTTP 422: Cannot upload assets to an immutable release`.
 A run that fails after the `tests` job leaves a draft nobody else can see, though the tag and the

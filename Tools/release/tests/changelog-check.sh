@@ -154,4 +154,42 @@ commit "$repo" "fix(bridge): answer the orchestrator once (#562)"
 output="$(run_check "$repo")" || fail "a range after a prerelease tag was refused: $output"
 [[ "$output" == *"v1.3.0-beta.1..HEAD: 1 for the notes"* ]] || fail "the prerelease tag is not where the range starts: $output"
 
-echo "changelog-check: an unconventional subject and an entry already published are both refused, and a clean range passes."
+corrected_on_main() {
+  released_repository
+  git -C "$repo" checkout -q release/1.2.1
+  sed -i.bak 's/Show the version each Claude alias runs/Show which version each Claude alias runs, corrected by hand/' "$repo/CHANGELOG.md"
+  rm "$repo/CHANGELOG.md.bak"
+  git -C "$repo" add CHANGELOG.md
+  commit "$repo" "docs(changelog): correct the 1.2.1 section by hand"
+  git -C "$repo" checkout -q develop
+  origin="$(mktemp -d "$work/origin.XXXXXX")"
+  git init -q --bare "$origin"
+  git -C "$repo" remote add origin "$origin"
+  git -C "$repo" push -q origin release/1.2.1:main
+  merged_back "$repo"
+}
+
+corrected_on_main
+commit "$repo" "feat(bridge): let any workspace reach another orchestrator (#560)"
+output="$(run_check "$repo")" || fail "a hand correction published on origin/main and kept on HEAD was refused: $output"
+[[ "$output" == *"every published section kept"* ]] || fail "the kept sections are not reported: $output"
+
+corrected_on_main
+git-cliff --offline --config "$real_config" --repository "$repo" --use-branch-tags --output "$repo/CHANGELOG.md" 2>/dev/null
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "chore(changelog): v1.2.1"
+commit "$repo" "feat(bridge): let any workspace reach another orchestrator (#560)"
+if output="$(run_check "$repo")"; then fail "a regenerated changelog that undid a published hand correction went through: $output"; fi
+[[ "$output" == *"would change sections already published"* && "$output" == *"1.2.1, as it stands on origin/main"* ]] \
+  || fail "the published section the regeneration changed is not named: $output"
+[[ "$output" != *"1.2.0, as it stands"* ]] || fail "an untouched section was reported: $output"
+
+corrected_on_main
+sed -i.bak '/^## \[1.2.1\]/,$d' "$repo/CHANGELOG.md"
+rm "$repo/CHANGELOG.md.bak"
+git -C "$repo" add CHANGELOG.md
+commit "$repo" "docs(changelog): drop a section"
+if output="$(run_check "$repo")"; then fail "a changelog that dropped a published section went through: $output"; fi
+[[ "$output" == *"1.2.1, as it stands on origin/main"* ]] || fail "the dropped section is not named: $output"
+
+echo "changelog-check: an unconventional subject, an entry already published and a published section changed by a generation are all refused, and a clean range passes."

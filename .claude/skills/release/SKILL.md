@@ -48,7 +48,10 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    non-zero and names each one when a pull request will not reach the notes, because its squash
    subject is not a conventional commit and `filter_unconventional` drops it, or when the notes
    repeat an entry an earlier release already published, which is a fix cherry-picked into a patch
-   release whose original on `develop` does not descend from that tag. A commit inside a branch
+   release whose original on `develop` does not descend from that tag. It also writes the next
+   version's section into `CHANGELOG.md` the way the workflow will, and fails when that would change
+   the text of any section already on `origin/main` or on `HEAD`, a hand correction included; such a
+   section is restored from `origin/main`, never regenerated. A commit inside a branch
    merged without squashing that will not reach the notes is printed as well, and blocks nothing:
    read it, because the pull request it belongs to may have no other entry.
 
