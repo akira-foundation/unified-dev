@@ -20,6 +20,59 @@ struct TurnSnapshotReuseEdgeTests {
         #expect(rewind.restoringFiles)
     }
 
+    @Test("a file the repository already tracks and ignores does not stop reuse")
+    func trackedIgnoredFileStillReuses() async throws {
+        let fixture = try await TurnSnapshotReuseFixture("reuse-tracked-ignored")
+        defer { fixture.repo.cleanUp() }
+        try fixture.repo.write("tracked.log", "committed\n")
+        try await fixture.repo.commit("Track a log")
+        try fixture.repo.write(".git/info/exclude", "*.log\n")
+        _ = try await fixture.completedTurn(1)
+        let tally = SpawnTally()
+
+        let next = try await fixture.begin(3, counting: tally)
+
+        #expect(tally.count == 5)
+        #expect(try await fixture.files(next.before.worktreeRef).contains("tracked.log"))
+    }
+
+    @Test("an edit is seen after an idle turn in a repository that ignores stat data")
+    func ignoreStatRepository() async throws {
+        let fixture = try await TurnSnapshotReuseFixture("reuse-ignore-stat")
+        defer { fixture.repo.cleanUp() }
+        try await Shell.check("git", ["config", "core.ignoreStat", "true"], cwd: fixture.repo.path)
+        _ = try await fixture.completedTurn(1, writing: "new.txt")
+        let idle = try await fixture.finish(try await fixture.begin(3))
+
+        let begun = try await fixture.begin(5)
+        try fixture.repo.write("new.txt", "edited\n")
+        try fixture.repo.write("kept.txt", "edited\n")
+        let finished = try await fixture.finish(begun)
+
+        #expect(idle.after != nil)
+        let patch = try await fixture.service.diff(finished, cwd: fixture.repo.path)
+        #expect(patch.contains("+edited"))
+        #expect(DiffParser.parse(patch).count == 2)
+    }
+
+    @Test("reusing a snapshot leaves the kept work index dated as git wrote it")
+    func workIndexDateUntouched() async throws {
+        let fixture = try await TurnSnapshotReuseFixture("reuse-work-date")
+        defer { fixture.repo.cleanUp() }
+        _ = try await fixture.completedTurn(1)
+        let written = try workIndexDate(fixture)
+
+        _ = try await fixture.begin(3)
+
+        #expect(try workIndexDate(fixture) == written)
+    }
+
+    private func workIndexDate(_ fixture: TurnSnapshotReuseFixture) throws -> Date? {
+        let work = try #require(try fixture.reuseFiles().first { $0.hasSuffix("-work") })
+        let attributes = try FileManager.default.attributesOfItem(atPath: fixture.repo.path + "/.git/" + work)
+        return attributes[.modificationDate] as? Date
+    }
+
     @Test("a rename that changes only the letter case is captured")
     func caseOnlyRename() async throws {
         let fixture = try await TurnSnapshotReuseFixture("reuse-case")
@@ -86,17 +139,21 @@ struct TurnSnapshotReuseEdgeTests {
         let gitDirectory = fixture.repo.path + "/.git"
         let abandoned = "\(SnapshotReuseCache.prefix)\(SessionID.new())-\(GitSnapshotID.new())-work"
         let recent = "\(SnapshotReuseCache.prefix)\(SessionID.new())-\(GitSnapshotID.new())-work"
-        for name in [abandoned, recent] {
+        let usedPair = "\(SnapshotReuseCache.prefix)\(SessionID.new())-\(GitSnapshotID.new())"
+        for name in [abandoned, recent, usedPair + "-work", usedPair + "-index"] {
             FileManager.default.createFile(atPath: gitDirectory + "/" + name, contents: Data())
         }
         let old = Date().addingTimeInterval(-SnapshotReuseCache.abandonedAfter - 60)
-        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: gitDirectory + "/" + abandoned)
+        for name in [abandoned, usedPair + "-work"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: gitDirectory + "/" + name)
+        }
 
         _ = try await fixture.completedTurn(1)
 
         let remaining = try fixture.reuseFiles()
         #expect(!remaining.contains(abandoned))
         #expect(remaining.contains(recent))
+        #expect(remaining.contains(usedPair + "-work"))
     }
 
     @Test("a worktree whose path holds a newline is still captured and reused")

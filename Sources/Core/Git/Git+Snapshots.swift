@@ -41,7 +41,7 @@ extension Git {
                 _ = try await snapshotBytes(["update-index", flag, "-z", "--stdin"],
                                             in: worktree, index: workIndex, stdin: paths.merged)
             }
-            _ = try await snapshotCommand(["add", "-A", "--", "."], in: worktree, index: workIndex)
+            _ = try await snapshotCommand(["-c", "core.ignoreStat=false", "add", "-A", "--", "."], in: worktree, index: workIndex)
             var stagedIndex = savedIndex
             if !paths.unmerged.isEmpty {
                 stagedIndex = cleanIndex

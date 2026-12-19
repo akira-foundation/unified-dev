@@ -48,7 +48,8 @@ extension Git {
             ["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"], in: worktree
         )
         guard let changes = try? await changes, let ignoredInWork = try? await ignoredInWork,
-              let ignoredInIndex = try? await ignoredInIndex else { return false }
+              let ignoredInIndex = try? await ignoredInIndex,
+              FileManager.default.fileExists(atPath: workIndex) else { return false }
         return changes.isEmpty && ignoredInWork == ignoredInIndex
     }
 }
