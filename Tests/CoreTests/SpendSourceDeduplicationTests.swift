@@ -186,7 +186,6 @@ struct SpendSourceDeduplicationTests {
 
         let unread = try await indexer.read(account: first)
         try await store.forgetAgentAccount(first.id)
-        try FileManager.default.removeItem(at: shared)
         _ = try await indexer.refresh()
 
         #expect(unread.isEmpty)
