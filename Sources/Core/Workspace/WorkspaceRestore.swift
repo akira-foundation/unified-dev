@@ -1,12 +1,15 @@
 import Foundation
 
-public enum WorkspaceRestoreRefusal: Error, CustomStringConvertible, Sendable {
+public enum WorkspaceRestoreRefusal: Error, CustomStringConvertible, Sendable, Equatable {
     case branchGone(branch: String)
+    case remoteUnreachable(branch: String, remote: String)
 
     public var description: String {
         switch self {
         case .branchGone(let branch):
             "the branch \(branch) no longer exists here or on its configured remote"
+        case let .remoteUnreachable(branch, remote):
+            "the branch \(branch) could not be fetched from \(remote) to confirm whether it is gone"
         }
     }
 }
@@ -15,17 +18,31 @@ public enum RestoreSource: Sendable, Equatable {
     case localBranch
     case remoteBranch(ref: String)
     case baseBranch
+    case unconfirmed(remote: String)
     case gone
 
-    public var canRebuild: Bool { self != .gone }
+    public var canRebuild: Bool {
+        switch self {
+        case .localBranch, .remoteBranch, .baseBranch: true
+        case .unconfirmed, .gone: false
+        }
+    }
+
+    public var isSettled: Bool {
+        if case .unconfirmed = self { return false }
+        return true
+    }
 
     public static func find(branch: String, base: String, in repo: String, fetching: Bool) async -> RestoreSource {
         if await Git.branchExists(branch, in: repo) { return .localBranch }
 
         guard let context = try? await Git.repositoryContext(in: repo, baseBranch: base, branch: branch),
               let remote = context.publishRemote, let ref = context.publishTrackingRef else { return .gone }
-        if fetching { _ = await Git.fetch(branch, in: repo, remote: remote) }
+        let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
         let remoteRef = await Git.revision(of: ref, in: repo) == nil ? nil : ref
+        if fetchFailed, remoteRef == nil, await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
+            return .unconfirmed(remote: remote)
+        }
         return of(hasLocalBranch: false, remoteRef: remoteRef)
     }
 
@@ -52,6 +69,13 @@ public enum RestoreSource: Sendable, Equatable {
             The branch \(branch) is gone from this Mac and from \(remote), so a new branch of that \
             name is cut from the branch it was based on. Commits that were only on the old branch \
             are not in it.
+            """
+        case .unconfirmed(let unconfirmedRemote):
+            """
+            The branch \(branch) is gone from this Mac, and Unified Dev could not fetch it from \
+            \(unconfirmedRemote) to see whether it is still there. Nothing was cut from the base branch, \
+            because the branch on \(unconfirmedRemote) may still hold commits. Check the network \
+            connection and try again.
             """
         case .gone:
             """
@@ -149,6 +173,9 @@ public extension WorkspaceManager {
     private func rebuild(
         workspace: Workspace, repo: Repo, from source: RestoreSource
     ) async throws -> RestoreOutcome {
+        if case .unconfirmed(let remote) = source {
+            throw WorkspaceRestoreRefusal.remoteUnreachable(branch: workspace.branch, remote: remote)
+        }
         guard source.canRebuild else {
             throw WorkspaceRestoreRefusal.branchGone(branch: workspace.branch)
         }
@@ -161,7 +188,7 @@ public extension WorkspaceManager {
         switch source {
         case .remoteBranch(let ref): base = ref
         case .baseBranch: base = try await Self.startPoint(of: workspace.baseBranch, in: repo.path)
-        case .localBranch, .gone: base = workspace.baseBranch
+        case .localBranch, .unconfirmed, .gone: base = workspace.baseBranch
         }
 
         try await Git.addWorktree(

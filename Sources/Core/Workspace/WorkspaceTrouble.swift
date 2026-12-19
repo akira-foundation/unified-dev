@@ -16,6 +16,7 @@ public enum WorkspaceTrouble: Sendable, Equatable {
     case archiveUnexplained(workspace: String, complaint: String)
     case restoreBranchInUse(branch: String, workspace: String, worktree: String)
     case restoreBranchGone(branch: String, workspace: String)
+    case restoreRemoteUnreachable(branch: String, remote: String, workspace: String)
     case restoreUnexplained(workspace: String, complaint: String)
     case continueUnexplained(workspace: String, complaint: String)
     case recordUnwritable(workspace: String, complaint: String)
@@ -187,6 +188,10 @@ public enum WorkspaceTrouble: Sendable, Equatable {
                 If somebody else still has that branch, fetch the project and try again.
                 """
 
+        case let .restoreRemoteUnreachable(branch, remote, workspace):
+            return RestoreSource.unconfirmed(remote: remote).explanation(branch: branch)
+                + "\n\n'\(workspace)' stays as it was until \(remote) can be asked."
+
         case let .restoreUnexplained(workspace, complaint):
             return """
                 Bringing '\(workspace)' back stopped, and Unified Dev cannot say why.
@@ -257,6 +262,11 @@ public enum WorkspaceTrouble: Sendable, Equatable {
         case let .unexplained(message):
             return message
         }
+    }
+
+    public var offersRetry: Bool {
+        guard case .restoreRemoteUnreachable = self else { return false }
+        return true
     }
 
     public var warnsOfStaleBase: Bool {
@@ -363,6 +373,9 @@ public enum WorkspaceTrouble: Sendable, Equatable {
     ) async -> WorkspaceTrouble {
         if error is SQLiteError {
             return .recordUnwritable(workspace: workspace, complaint: complaint(about: error))
+        }
+        if case let .remoteUnreachable(branch, remote) = error as? WorkspaceRestoreRefusal {
+            return .restoreRemoteUnreachable(branch: branch, remote: remote, workspace: workspace)
         }
 
         switch await CheckoutStanding.of(projectPath) {

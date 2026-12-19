@@ -506,9 +506,23 @@ extension AppModel {
             )
             alert = AppAlert(
                 title: "Could not bring \(workspace.name) back",
-                message: trouble.sentence
+                message: trouble.sentence,
+                retry: trouble.offersRetry ? retryRestoring(workspace, recreating: recreating) : nil
             )
             return false
+        }
+    }
+
+    private func retryRestoring(_ workspace: Workspace, recreating: Bool) -> @MainActor () -> Void {
+        { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if recreating {
+                    _ = await self.recreateFolder(of: workspace)
+                } else {
+                    await self.restore(workspace)
+                }
+            }
         }
     }
 }

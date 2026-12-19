@@ -204,14 +204,14 @@ struct ArchivedWorkspaceView: View {
         CarryOnKey(
             workspace: workspace.id,
             session: model.activeSessionID,
-            canRebuild: source?.canRebuild
+            source: source
         )
     }
 
     private struct CarryOnKey: Equatable {
         var workspace: WorkspaceID
         var session: SessionID?
-        var canRebuild: Bool?
+        var source: RestoreSource?
     }
 
     private func decideCarryOn() async {

@@ -107,6 +107,114 @@ struct WorktreeRecreateTests {
         #expect(ahead != stale)
     }
 
+    private func dropBranchAndFolder(of workspace: Workspace, in repo: TempRepo) async throws {
+        try FileManager.default.removeItem(atPath: workspace.path)
+        try await Shell.check("git", ["worktree", "prune"], cwd: repo.path)
+        try await Shell.check("git", ["branch", "-D", workspace.branch], cwd: repo.path)
+    }
+
+    private func addUnreachableOrigin(to repo: TempRepo) async throws {
+        let nowhere = TestScratch.unique("unreachable-remote") + ".git"
+        try await Shell.check("git", ["remote", "add", "origin", nowhere], cwd: repo.path)
+    }
+
+    @Test("a branch gone here, with its remote out of reach and no copy of it, is not cut again from the base")
+    func unreachableRemoteRefusesToCutFromTheBase() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await addUnreachableOrigin(to: repo)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "origin"))
+        await #expect(throws: WorkspaceRestoreRefusal.remoteUnreachable(branch: workspace.branch, remote: "origin")) {
+            try await manager.recreateWorktree(workspace: workspace, repo: registered)
+        }
+
+        #expect(!FileManager.default.fileExists(atPath: workspace.path))
+        #expect(!(await Git.branchExists(workspace.branch, in: repo.path)))
+    }
+
+    @Test("the refusal names the branch and the remote it could not reach")
+    func unreachableRemoteRefusalNamesBoth() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await addUnreachableOrigin(to: repo)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        do {
+            try await manager.recreateWorktree(workspace: workspace, repo: registered)
+            Issue.record("recreating went ahead with the remote out of reach")
+        } catch let refusal as WorkspaceRestoreRefusal {
+            guard case let .remoteUnreachable(branch, remote) = refusal else {
+                Issue.record("refused for another reason: \(refusal)")
+                return
+            }
+            #expect(branch == workspace.branch)
+            #expect(remote == "origin")
+        }
+    }
+
+    @Test("a remote out of reach still lets the folder come back from the copy of the branch already fetched")
+    func unreachableRemoteWithATrackingRefUsesIt() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try TempRepo(existing: workspace.path).write("plan.md", "fetched\n")
+        try await commit(in: workspace.path, message: "plan")
+        let sha = try await Git.headSHA(of: workspace.path)
+        try await addUnreachableOrigin(to: repo)
+        try await Shell.check(
+            "git", ["update-ref", "refs/remotes/origin/\(workspace.branch)", sha], cwd: repo.path
+        )
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        let outcome = try await manager.recreateWorktree(workspace: workspace, repo: registered)
+
+        #expect(outcome.source == .remoteBranch(ref: "refs/remotes/origin/\(workspace.branch)"))
+        #expect(try await Git.headSHA(of: workspace.path) == sha)
+    }
+
+    @Test("an archived workspace is not restored either while its remote cannot be reached")
+    func unreachableRemoteRefusesTheArchivedRestore() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await manager.archive(workspace: workspace, repo: registered, deleteBranch: true)
+        try await addUnreachableOrigin(to: repo)
+
+        await #expect(throws: WorkspaceRestoreRefusal.remoteUnreachable(branch: workspace.branch, remote: "origin")) {
+            try await manager.restore(workspace: workspace, repo: registered)
+        }
+        #expect(!(await Git.branchExists(workspace.branch, in: repo.path)))
+    }
+
+    @Test("asking a remote for a branch tells present, absent and unreachable apart")
+    func remoteBranchPresence() async throws {
+        let (repo, _, _, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        let remote = TestScratch.unique("unifieddev-remote") + ".git"
+        try await Shell.check("git", ["init", "-q", "--bare", remote])
+        try await Shell.check("git", ["remote", "add", "origin", remote], cwd: repo.path)
+        try await Shell.check("git", ["push", "-q", "origin", workspace.branch], cwd: repo.path)
+        let nowhere = TestScratch.unique("unreachable-remote") + ".git"
+        try await Shell.check("git", ["remote", "add", "elsewhere", nowhere], cwd: repo.path)
+
+        #expect(await Git.remoteHasBranch(workspace.branch, remote: "origin", in: repo.path) == true)
+        #expect(await Git.remoteHasBranch("never-pushed", remote: "origin", in: repo.path) == false)
+        #expect(await Git.remoteHasBranch(workspace.branch, remote: "elsewhere", in: repo.path) == nil)
+        #expect(await Git.remoteHasBranch("..bad", remote: "origin", in: repo.path) == false)
+        #expect(await Git.remoteHasBranch(workspace.branch, remote: "-bad", in: repo.path) == nil)
+    }
+
+    @Test("an unconfirmed branch cannot be rebuilt yet, and the explanation says to try again")
+    func unconfirmedExplanation() {
+        let source = RestoreSource.unconfirmed(remote: "origin")
+        let sentence = source.explanation(branch: "orchestrate")
+        #expect(!source.canRebuild)
+        #expect(!source.isSettled)
+        #expect(sentence.contains("could not fetch it from origin"))
+        #expect(sentence.contains("try again"))
+        #expect(RestoreSource.gone.isSettled)
+    }
+
     @Test("an archived workspace whose branch is gone is still refused, because restoring is not recreating")
     func archivedRestoreStillRefuses() async throws {
         let (repo, registered, manager, workspace) = try await makeWorkspace()

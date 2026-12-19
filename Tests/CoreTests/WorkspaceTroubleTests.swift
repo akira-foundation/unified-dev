@@ -35,6 +35,23 @@ struct WorkspaceTroubleTests {
         #expect(!complaint.contains("for-each-ref"))
     }
 
+    @Test("says the remote could not be reached, and offers to try again, when the branch may still be there")
+    func restoringWithTheRemoteUnreachable() async throws {
+        let repo = try await TempRepo(defaultBranch: "main")
+        defer { repo.cleanUp() }
+
+        let trouble = await WorkspaceTrouble.restoring(
+            WorkspaceRestoreRefusal.remoteUnreachable(branch: "sidebar-blue", remote: "origin"),
+            workspace: "Sidebar blue", branch: "sidebar-blue",
+            project: "unifieddev", projectPath: repo.path
+        )
+        #expect(trouble == .restoreRemoteUnreachable(branch: "sidebar-blue", remote: "origin", workspace: "Sidebar blue"))
+        #expect(trouble.offersRetry)
+        #expect(trouble.sentence.contains("could not fetch it from origin"))
+        #expect(trouble.sentence.contains("try again"))
+        #expect(!WorkspaceTrouble.restoreBranchGone(branch: "sidebar-blue", workspace: "Sidebar blue").offersRetry)
+    }
+
     @Test("names the project and its folder when the project has gone")
     func creatingInAProjectThatHasGone() async throws {
         let path = TestScratch.unique("harbour")
@@ -541,6 +558,7 @@ struct WorkspaceTroubleShapeTests {
         .archiveUnexplained(workspace: "Sidebar blue", complaint: "it stopped."),
         .restoreBranchInUse(branch: "main", workspace: "Sidebar blue", worktree: "/tmp/wt"),
         .restoreBranchGone(branch: "main", workspace: "Sidebar blue"),
+        .restoreRemoteUnreachable(branch: "main", remote: "origin", workspace: "Sidebar blue"),
         .restoreUnexplained(workspace: "Sidebar blue", complaint: "it stopped."),
         .continueUnexplained(workspace: "Sidebar blue", complaint: "it stopped."),
         .recordUnwritable(workspace: "Sidebar blue", complaint: "disk image is malformed."),

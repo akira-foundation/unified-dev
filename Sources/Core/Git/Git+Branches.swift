@@ -26,6 +26,21 @@ extension Git {
         return result?.ok ?? false
     }
 
+    public static func remoteHasBranch(
+        _ branch: String, remote: String, in directory: String, timeout: Duration = .seconds(10)
+    ) async -> Bool? {
+        guard isValidBranchName(branch) else { return false }
+        guard (try? validate(ref: remote, label: "remote")) != nil, let result = try? await runAgainstRemote(
+            ["ls-remote", "--exit-code", "--heads", "--", remote, "refs/heads/\(branch)"],
+            in: directory, timeout: timeout
+        ) else { return nil }
+        switch result.status {
+        case 0: return true
+        case 2: return false
+        default: return nil
+        }
+    }
+
     public static func fetchBranches(
         from remote: String, in directory: String, timeout: Duration = .seconds(20)
     ) async -> Bool {
