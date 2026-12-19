@@ -191,6 +191,9 @@ jobs:
       - name: Check the release check refuses a dropped or repeated changelog entry
         run: zsh Tools/release/tests/changelog-check.sh
 
+      - name: Check a release writes only its own changelog section
+        run: zsh Tools/release/tests/changelog-section.sh
+
       - name: Check the app mark is the one Tools/icon/layers.py writes
         run: python3 Tools/icon/layers.py --check
 
