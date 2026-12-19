@@ -20,6 +20,19 @@ notes="$(git-cliff --offline --config "$config" --use-branch-tags --unreleased -
   cat "$cliff_errors" >&2
   exit 1
 }
+next="$(git-cliff --offline --config "$config" --use-branch-tags --bumped-version 2>"$cliff_errors")" \
+  && next="${next%%-*}" \
+  && git-cliff --offline --config "$config" --use-branch-tags --unreleased --tag "$next" --strip header \
+    >"$scratch/section.md" 2>"$cliff_errors" || {
+  echo "changelog-check: git-cliff could not write the section of the next version:" >&2
+  cat "$cliff_errors" >&2
+  exit 1
+}
+
+changelog_on() {
+  git show "$1:CHANGELOG.md" | awk -v own="## [$2]" '/^## / { inside = index($0, own) == 1 } !inside'
+}
+
 published_refs=(HEAD)
 if git remote get-url origin >/dev/null 2>&1; then
   git fetch -q origin main || { echo "changelog-check: could not fetch origin/main, so what it published is unknown" >&2; exit 1; }
@@ -28,9 +41,10 @@ fi
 
 published=""
 for ref in "${published_refs[@]}"; do
-  if git cat-file -e "$ref:CHANGELOG.md" 2>/dev/null; then
-    published+="$(git show "$ref:CHANGELOG.md")"$'\n'
-  fi
+  git cat-file -e "$ref:CHANGELOG.md" 2>/dev/null || continue
+  being_written=""
+  [ "$ref" = HEAD ] && being_written="${next#v}"
+  published+="$(changelog_on "$ref" "$being_written")"$'\n'
 done
 [ -n "$published" ] || { echo "changelog-check: no CHANGELOG.md on ${published_refs[*]} to compare against" >&2; exit 1; }
 
@@ -84,18 +98,11 @@ while IFS= read -r entry; do
   fi
 done < <(entries "$notes")
 
-next="$(git-cliff --offline --config "$config" --use-branch-tags --bumped-version 2>"$cliff_errors")" \
-  && git-cliff --offline --config "$config" --use-branch-tags --unreleased --tag "$next" --strip header \
-    >"$scratch/section.md" 2>"$cliff_errors" || {
-  echo "changelog-check: git-cliff could not write the section of the next version:" >&2
-  cat "$cliff_errors" >&2
-  exit 1
-}
 : >"$scratch/head.md"
 if git cat-file -e HEAD:CHANGELOG.md 2>/dev/null; then
   git show HEAD:CHANGELOG.md >"$scratch/head.md"
 fi
-"$splice" "$scratch/head.md" "$scratch/section.md" >"$scratch/generated.md"
+"$splice" "$scratch/head.md" "$scratch/section.md" "$next" >"$scratch/generated.md"
 
 versions_in() {
   sed -nE 's/^## \[([^]]+)\].*/\1/p' "$1"
@@ -105,12 +112,18 @@ section_of() {
   awk -v own="## [$2]" 'index($0, own) == 1 { inside = 1; print; next } /^## / { inside = 0 } inside' "$1"
 }
 
+released_elsewhere() {
+  git rev-parse -q --verify "refs/tags/v$1^{commit}" >/dev/null && ! git merge-base --is-ancestor "v$1" HEAD
+}
+
 changed=()
 for ref in "${published_refs[@]}"; do
   git cat-file -e "$ref:CHANGELOG.md" 2>/dev/null || continue
   git show "$ref:CHANGELOG.md" >"$scratch/published.md"
   while IFS= read -r version; do
     [ -n "$version" ] || continue
+    [ "$ref" = HEAD ] && [ "$version" = "${next#v}" ] && continue
+    released_elsewhere "$version" && continue
     section_of "$scratch/published.md" "$version" >"$scratch/before.md"
     section_of "$scratch/generated.md" "$version" >"$scratch/after.md"
     cmp -s "$scratch/before.md" "$scratch/after.md" || changed+=("$version, as it stands on $ref")
@@ -123,7 +136,7 @@ if (( ${#missing} == 0 && ${#repeated} == 0 && ${#changed} == 0 )); then
 fi
 
 if (( ${#changed} > 0 )); then
-  echo "changelog-check: writing ${next} would change sections already published; restore them from origin/main:" >&2
+  echo "changelog-check: writing ${next} would change sections already published; restore each from the ref it is named with:" >&2
   printf '  %s\n' "${changed[@]}" >&2
 fi
 
