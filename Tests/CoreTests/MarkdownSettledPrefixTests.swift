@@ -30,6 +30,21 @@ struct MarkdownSettledPrefixTests {
         #expect(prefix == MarkdownSettledPrefix(pieces: 2, boundary: 2, length: 180))
     }
 
+    @Test("When the old and new answers part under different blocks, the earlier block is where redrawing starts")
+    func partingUnderDifferentBlocks() {
+        let old = pieces("One\n\n- a\n\nTwo")
+        let new = pieces("One\n\n- a\n- b\n\nTwo")
+        let prefix = MarkdownSettledPrefix.between(old, new, rootStarts: starts(old), length: 250)
+        #expect(prefix == MarkdownSettledPrefix(pieces: 1, boundary: 1, length: 100))
+    }
+
+    @Test("An unchanged answer keeps every piece and its whole length")
+    func unchangedKeepsAll() {
+        let same = pieces("One\n\n- a\n- b")
+        let prefix = MarkdownSettledPrefix.between(same, same, rootStarts: starts(same), length: 160)
+        #expect(prefix == MarkdownSettledPrefix(pieces: same.count, boundary: 2, length: 160))
+    }
+
     @Test("A change in the first block keeps nothing")
     func changedFirstBlock() {
         let old = pieces("One\n\nTwo")
@@ -57,6 +72,13 @@ struct MarkdownSettledPrefixTests {
         let splice = MarkdownSettledPrefix.splice(kept: 100, shown: 140, built: 170)
         #expect(splice?.replaced == NSRange(location: 100, length: 40))
         #expect(splice?.added == NSRange(location: 100, length: 70))
+    }
+
+    @Test("A splice that keeps all of the shown text only appends")
+    func spliceAppends() {
+        let splice = MarkdownSettledPrefix.splice(kept: 180, shown: 180, built: 230)
+        #expect(splice?.replaced == NSRange(location: 180, length: 0))
+        #expect(splice?.added == NSRange(location: 180, length: 50))
     }
 
     @Test(
