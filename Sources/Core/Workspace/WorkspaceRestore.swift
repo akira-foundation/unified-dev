@@ -46,7 +46,9 @@ public enum RestoreSource: Sendable, Equatable {
         for remote in askingOrder(publish: publish, configured: configured) {
             let ref = "refs/remotes/\(remote)/\(branch)"
             let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
-            if await Git.revision(of: ref, in: repo) != nil { return .remoteBranch(ref: ref) }
+            if await Git.revision(of: ref, in: repo) != nil, unanswered == nil || !fetchFailed {
+                return .remoteBranch(ref: ref)
+            }
             guard fetchFailed, unanswered == nil else { continue }
             if await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
                 unanswered = await shownName(of: remote, in: repo)
@@ -58,7 +60,7 @@ public enum RestoreSource: Sendable, Equatable {
     static func askingOrder(publish: String?, configured: [String]) -> [String] {
         var order: [String] = []
         for remote in [publish, Git.primaryRemote(of: configured)].compactMap({ $0 }) + configured.sorted()
-        where configured.contains(remote) && !order.contains(remote) {
+        where configured.contains(remote) && !remote.hasPrefix("-") && !order.contains(remote) {
             order.append(remote)
         }
         return order
@@ -99,8 +101,8 @@ public enum RestoreSource: Sendable, Equatable {
             """
         case .baseBranch:
             """
-            The branch \(branch) is gone from this Mac and from \(remote), so a new branch of that \
-            name is cut from the branch it was based on. Commits that were only on the old branch \
+            The branch \(branch) is gone from this Mac and from every remote of this project, so a \
+            new branch of that name is cut from the branch it was based on. Commits that were only on the old branch \
             are not in it.
             """
         case .unconfirmed(let unconfirmedRemote):
@@ -112,8 +114,8 @@ public enum RestoreSource: Sendable, Equatable {
             """
         case .gone:
             """
-            The branch \(branch) no longer exists here or on \(remote), so there is nothing left \
-            to build a worktree from and this workspace cannot be worked in again. Everything it \
+            The branch \(branch) no longer exists here or on any remote of this project, so there is \
+            nothing left to build a worktree from and this workspace cannot be worked in again. Everything it \
             said is still here to read.
             """
         }
