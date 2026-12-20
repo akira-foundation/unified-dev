@@ -297,6 +297,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check a new worktree's fast build is seeded from a warm one
+        run: zsh Tools/tests/fast-cache.sh
+
       # There is no cache step here, and that is a measured decision rather
       # than an omission.
       #
@@ -370,6 +373,19 @@ jobs:
 
       - name: Check clicks on an answer's code blocks and the reply card
         run: ./Tools/transcript-click-probes.sh
+
+      - name: Photograph settings forms whose notes come and go
+        timeout-minutes: 5
+        run: ./Tools/form-footer-probe.sh "$RUNNER_TEMP/form-footer-probe"
+
+      - name: Keep the settings form photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: form-footer-probe
+          path: ${{ runner.temp }}/form-footer-probe
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Check diff scrolling and comment focus
         run: ./Tools/review-run-probe.sh

@@ -343,9 +343,36 @@ finished looking. `subagents-build.sh`, `master.sh` and `make app` do not take i
 That reservation keeps dev builds from sharing a directory. Holding it, a build then waits for one
 of the machine's compile slots in `.claude/build-queue/`, the same queue `make test` and `make app`
 wait in; see "Where a green answer comes from" in `CLAUDE.md`. A fast build's own
-lock is `/tmp/unifieddev-dev-fast-<hash>/lock.pid`, stamped with the same pid and start time, so a
-build that died leaves nothing that has to be removed by hand, and `make preview-clean` refuses only
-while the build named in it is alive.
+lock is `/tmp/unifieddev-dev-fast/<repository>/caches/<worktree>.lock`, stamped with the same pid
+and start time, so a build that died leaves nothing that has to be removed by hand, and
+`make preview-clean` refuses only while the build named in it is alive.
+
+## A new worktree's first build
+
+Every workspace is a new worktree, and a cold build of the app is about 960 files. So a fast build
+or a preview does not compile in a directory of its worktree's own. Each repository, named by a
+hash of its git common directory, has one root under `/tmp/unifieddev-dev-fast/`:
+
+    repository     the git common directory this root belongs to; any other is refused
+    bench/         where every build of that repository compiles: src/, build/, and the
+                   worktree it belongs to while it is there
+    bench.lock     held from before the cache is put on the bench until it is parked again
+    caches/<hash>  one parked cache per worktree, named by a hash of the worktree's path
+    caches/<hash>.lock, caches/<hash>.log  that worktree's build lock and its last build log
+
+A build takes the bench, moves its worktree's own cache onto it, copies the current files in with
+`rsync --checksum --delete`, compiles, signs, and moves the cache back. A worktree with no cache
+gets a copy-on-write clone (`cp -c`) of the cache whose last successful build is the most recent, so it
+compiles only the files that differ. `UD_FAST_SEED=0` starts it cold instead.
+
+The bench exists because SwiftPM keeps absolute paths: a cache cloned to another directory recompiled
+every file in a probe package, while one cloned and built at the path it was built at recompiled
+only the edited file and its dependants. The `rsync --delete` is what keeps a seeded cache from
+building the seed's sources: what is compiled is exactly the worktree's files, and a file that
+differs from the seed's is written with a new modification time, so it is rebuilt. Two worktrees never compile
+there at once, and a cache never leaves for another repository, because the root is that
+repository's alone. A cache a stopped build left on the bench goes back to its worktree the next
+time anybody takes the bench.
 
 Opening needs no reservation. Every preview open with agents running adds its processes to the
 machine, so say so when handing over a second or third.
@@ -356,8 +383,10 @@ machine, so say so when handing over a second or third.
 removes its bridge socket, unregisters the bundle from LaunchServices, deletes its preferences
 domain, its saved window state, caches, HTTP storage, WebKit data and fallback Application Support
 folder, removes `.build/preview` (the bundle, the database, the scratch repositories and every
-workspace the scenario or the tester cut there) and the worktree's fast build cache under
-`/tmp/unifieddev-dev-fast-<hash>`.
+workspace the scenario or the tester cut there) and the worktree's fast build cache, its lock and
+its log under `/tmp/unifieddev-dev-fast/<repository>/caches/`, together with the bench when a
+stopped build left this worktree's cache on it and the per checkout cache of the old layout,
+`/tmp/unifieddev-dev-fast-<hash>`. Other worktrees' caches are left alone.
 
 Every path it removes is either inside `.build/preview` of the worktree it runs in, or under
 `~/Library` named by a bundle id that `ud_refuse_unless_preview` has already checked is a preview
