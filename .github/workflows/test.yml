@@ -185,8 +185,17 @@ jobs:
       - name: Check a breaking commit bumps the major, and only the #434 exception does not
         run: zsh Tools/release/tests/breaking-bump.sh
 
-      - name: Check only the 1.3.1 cherry-pick of the quick search scenario is excused from the minor
+      - name: Check only the named excuses keep a feature out of the minor
         run: zsh Tools/release/tests/excused-feature.sh
+
+      - name: Check the 1.3.2 notes say the priority setting comes back off
+        run: zsh Tools/release/tests/upgrade-notice.sh
+
+      - name: Check the release check refuses a dropped or repeated changelog entry, or a changed published section
+        run: zsh Tools/release/tests/changelog-check.sh
+
+      - name: Check a release writes only its own changelog section
+        run: zsh Tools/release/tests/changelog-section.sh
 
       - name: Check the app mark is the one Tools/icon/layers.py writes
         run: python3 Tools/icon/layers.py --check

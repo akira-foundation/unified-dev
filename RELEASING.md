@@ -234,7 +234,16 @@ The same mechanism excuses a feature from the minor. `d8c58634` on `release/1.3.
 `fa9cad05`, a scenario that seeds the preview app for the quick search panel: nobody running the app
 gets anything from it, so 1.3.1 lists it as the `test` it is. The pattern names the cherry-pick's
 trailer, so the original on `develop` stays a feature and reaches 1.4.0.
-`Tools/release/tests/excused-feature.sh` holds both halves.
+`42f68712` on `release/1.3.2` reads a shipped licence as headings, paragraphs and links, and exists
+only so the Acknowledgements window of #754 shows its licences as text rather than markup. It is
+part of that fix and adds nothing anybody asked for, so 1.3.2 lists it as the `fix` it is, on every
+line it reaches. `Tools/release/tests/excused-feature.sh` holds every half.
+
+A preprocessor also carries a note the owner has to read in the release itself. `ae66b779` turns
+"Give my apps priority over agents" off by default, and 1.3.1 stored nothing for on, so everyone who
+had it on comes back with it off. Its entry in 1.3.2 says so and says where to turn it on again,
+because the notes are written by the workflow and published without a pause to edit them.
+`Tools/release/tests/upgrade-notice.sh` holds that the entry carries the note.
 
 An excuse is for a mistake already merged, not a way to keep marking commits breaking and waving
 them through. Removing a symbol nothing outside the repository can import is not a break in the
@@ -260,10 +269,31 @@ fixed commit and force push it, which starts a new run. A run by hand tests the 
 the same way, but its draft and changelog commit already exist. The `release` job builds that same
 pinned commit, and refuses to attach or publish if the tag has moved since.
 
-The `changelog` job regenerates `CHANGELOG.md` from
-`cliff.toml`, commits it back to the line the tag was cut on unless that line already carries a
-newer release, and creates the GitHub Release as a draft with that tag's own notes. The `release` job builds on a macOS 26 runner, signs, notarises, staples,
+The `changelog` job writes the tag's own section, and nothing else, into `CHANGELOG.md` on the line
+the tag was cut on, unless that line already carries a newer release, commits it there, and creates
+the GitHub Release as a draft with that tag's own notes. The `release` job builds on a macOS 26 runner, signs, notarises, staples,
 attaches both the zip and the disk image, and only then publishes the draft.
+
+The section is `git-cliff --use-branch-tags --current --strip header`, run on the tagged commit, and
+`Tools/release/changelog-section.sh` puts it above the newest section of the branch's
+`CHANGELOG.md`. Every other byte of the file stays as it is on the branch: the header, and every
+section of an earlier release, including the corrections made to them by hand. A rerun for a tag
+that was moved before it was published replaces that tag's own section rather than adding a second
+one, and a version with no entries leaves the file untouched. So does a section git-cliff heads with
+another version: the script is told the tag and writes nothing else. Nothing regenerates the whole file,
+because git-cliff rebuilds every past section from history, and history is exactly what those
+corrections work around. A push of the commit that fails leaves the branch without the
+section, and no later tag writes it, so add it by hand.
+
+`Tools/release/changelog-check.sh` refuses a release branch whose generation would change a section
+already published. It writes the next version's section into `HEAD`'s `CHANGELOG.md` the same way
+and compares every section of `CHANGELOG.md` on `origin/main` and on `HEAD` with what comes out,
+byte for byte. A section that differs or is missing is named with the ref it was compared against,
+and is restored from that ref before the tag, never regenerated. Two sections are left out of the
+comparison: one whose tag is not in `HEAD`'s history and is of another major than the last tag
+behind `HEAD`, which is how a
+maintenance line sees the next major, and on `HEAD` the section of the version about to be written, which a first run
+for a tag since moved left there.
 
 The order is forced. Immutable Releases is on for this repository, so a release is sealed the moment
 it is published and an upload to it answers `HTTP 422: Cannot upload assets to an immutable release`.
