@@ -47,7 +47,7 @@ struct LaunchArgumentBytesTests {
                 _ = try await language.definition(root: root, path: "a.php", text: "<?php", offset: 0, language: .php)
             }
         } throws: { error in
-            error is SourceLanguageServerError || (error as NSError).code == Int(EPIPE)
+            error is SourceLanguageServerError || Self.isBrokenPipe(error)
         }
         await language.close()
         #expect(Array(try Data(contentsOf: URL(fileURLWithPath: record + ".argument"))) == Array(server.utf8))
@@ -74,6 +74,12 @@ struct LaunchArgumentBytesTests {
         #expect(failure?.description == ShellFailure.pipe(
             command: "/bin/sh", operation: "enter the working directory \(file)", code: ENOTDIR
         ).description)
+    }
+
+    static func isBrokenPipe(_ error: any Error) -> Bool {
+        let reported = error as NSError
+        let underlying = reported.userInfo[NSUnderlyingErrorKey] as? NSError
+        return reported.code == Int(EPIPE) || (underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(EPIPE))
     }
 
     static func scratch() throws -> String {

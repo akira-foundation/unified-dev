@@ -32,6 +32,7 @@ struct DiffHunkHeaderView: View {
         .padding(.horizontal, CodeMetrics.textInset)
         .frame(width: width, height: CodeMetrics.rowHeight, alignment: .leading)
         .background(Palette.surfaceSunken)
+        .countedAsLiveBand(DiffBandCensus.hunk)
         .onHover { inside in if inside { onRecheck() } }
     }
 

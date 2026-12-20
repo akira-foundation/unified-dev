@@ -12,7 +12,8 @@ Run commands from the Unified Dev repository root. Read `CLAUDE.md` for app isol
 
 **Use fast mode for everyday local development.** It builds current files in debug mode, including
 uncommitted edits and untracked files that Git does not ignore. No commit is needed. It uses a
-persistent cache per checkout and four compiler jobs. The first build fills the cache; later builds
+persistent cache per checkout and four compiler jobs. A new checkout's first build starts from a
+clone of the newest warm cache of the same repository, so it compiles only what differs; later builds
 reuse unchanged sources. It keeps normal assets and App Intents metadata.
 
 | Purpose | Command |
@@ -86,10 +87,10 @@ use `--no-install` for verification or install from an external terminal. Every 
 `Tools/dev-build.sh` compiles under the machine wide reservation in the main checkout's
 `.claude/preview.lock`, and waits for it, then for a slot in the shared compile queue under
 `.claude/build-queue/`. Run only
-one dev installation at a time because both dev modes share the destination. Fast mode also locks its cache per checkout;
-release mode shares `/tmp/unifieddev-dev-src` and `/tmp/unifieddev-dev-build` across checkouts.
+one dev installation at a time because both dev modes share the destination. Fast mode also locks its cache per checkout and
+compiles on one bench per repository, `/tmp/unifieddev-dev-fast/<repository-hash>/bench`; release mode shares `/tmp/unifieddev-dev-src` and `/tmp/unifieddev-dev-build` across checkouts.
 
 On failure, read the log path printed by the script. Fast mode uses
-`/tmp/unifieddev-dev-fast-<checkout-hash>/build.log`; release mode uses `/tmp/unifieddev-dev-build.log`.
+`/tmp/unifieddev-dev-fast/<repository-hash>/caches/<checkout-hash>.log`; release mode uses `/tmp/unifieddev-dev-build.log`.
 Compilation and signing finish before installation, so failure in either leaves the previous
 installed app in place. Report the actual failure stage.
