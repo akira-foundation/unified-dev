@@ -20,11 +20,11 @@ struct AgentLaunchPrioritySettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Run agents in the background", isOn: choice)
+            Toggle(AgentLaunchPriority.settingTitle, isOn: choice)
                 .disabled(isOn == nil)
             if let failure { Text(failure).foregroundStyle(.red) }
         } footer: {
-            Text("Agents and everything they start yield the processor to your other apps, and the builds and tests they run become much slower. Applies to agents started after the change.")
+            Text(AgentLaunchPriority.settingFooter)
                 .settingsFootnote()
         }
         .task { await load() }

@@ -18,6 +18,12 @@ struct AgentLaunchPriorityTests {
         #expect(await AgentLaunchPriority.current(in: nil) == .normal)
     }
 
+    @Test("The setting is named for what it gives and its footer states the cost")
+    func settingCopy() {
+        #expect(AgentLaunchPriority.settingTitle == "Give my apps priority over agents")
+        #expect(AgentLaunchPriority.settingFooter == "Agents and everything they run, such as builds and tests, use only what your other apps leave free. Your Mac stays responsive, but agents take much longer to finish.")
+    }
+
     @Test("Nothing chosen yet launches at normal priority")
     func chosenDefault() {
         #expect(AgentLaunchPriority.chosen == .normal)

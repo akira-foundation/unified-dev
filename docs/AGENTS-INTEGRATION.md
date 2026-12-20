@@ -267,7 +267,7 @@ started. The UI must say so plainly rather than implying a connected CLI is a us
 
 ## Background priority
 
-With "Run agents in the background" on, under Settings, Agents, every agent CLI starts under a
+With "Give my apps priority over agents" on, under Settings, Agents, every agent CLI starts under a
 background QoS clamp, and so does everything it starts in turn: the builds, test suites, git and
 servers an agent runs inherit the clamp and cannot lift it. On Apple silicon that keeps them on
 the efficiency cores and behind the owner's own apps. A change applies to agents started after it;

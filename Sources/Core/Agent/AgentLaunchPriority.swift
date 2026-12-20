@@ -7,6 +7,8 @@ public enum AgentLaunchPriority: Sendable, Hashable {
 
     public static let settingKey = "agent.launch.background"
     public static let taskpolicy = "/usr/sbin/taskpolicy"
+    public static let settingTitle = "Give my apps priority over agents"
+    public static let settingFooter = "Agents and everything they run, such as builds and tests, use only what your other apps leave free. Your Mac stays responsive, but agents take much longer to finish."
 
     public static func stored(_ value: String?) -> AgentLaunchPriority {
         value == "1" ? .background : .normal
