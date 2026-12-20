@@ -11,8 +11,9 @@
 #   UD_TEST_RUNS=5 ./Tools/test-core.sh run the whole thing five times, to shake out flakes
 #
 # Environment:
-#   UD_TEST_ID       stable name for the work and build directories, so repeated runs by the
-#                       same caller stay incremental
+#   UD_TEST_ID       name for the work and build directories. Unset, it is derived from this
+#                       checkout's path, so a second run in the same worktree is incremental;
+#                       on CI it is the process id and both directories go when the run ends
 #   UD_TEST_RUNS     how many times to run the suite (default 1)
 #   UD_LOCAL_AGENTS  =1 asserts which agent CLIs exist on this machine
 #   UD_LOCAL_SETTINGS=1 parses the .conductor/settings.toml files on this machine
@@ -29,8 +30,8 @@
 #                       not the ordinary one: the nightly workflow passes --sanitize=thread and
 #                       --enable-code-coverage through here rather than reimplementing the
 #                       mirrored package it needs to avoid building the app target.
-#   UD_BUILD_JOBS    jobs per compile (default 4, 0 for no limit, no limit on CI)
-#   UD_BUILD_SLOTS   compiles allowed at once across every worktree (default 2)
+#   UD_BUILD_JOBS    jobs per compile (default and 0: no limit)
+#   UD_BUILD_SLOTS   compiles allowed at once across every worktree (default 3)
 #   UD_BUILD_QUEUE   =0 skips the compile queue, =1 forces it
 #   UD_BUILD_BACKGROUND =1 runs at background priority. Tools/build-queue.sh has the whole list.
 #                       The run waits for a compile slot and holds it until the suite ends
@@ -40,36 +41,36 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 source "$ROOT/Tools/build-queue.sh"
+source "$ROOT/Tools/test-scratch.sh"
 ud_build_background
 job_args=($(ud_build_jobs))
 TMP="${TMPDIR:-/tmp}"
-ID="${UD_TEST_ID:-$$}"
+ID="$(ud_test_id "$ROOT")"
 
 # Read by the test suites themselves rather than by this script, so the legacy spelling has to be
 # promoted into the environment the tests actually see.
-# Per-invocation, because two of these running at once would otherwise share one build database
-# and corrupt each other. The scratch path has to carry the same id: it *is* the build database,
-# so leaving it shared would have re-introduced exactly the corruption the work directory avoids.
+# One id per checkout, because the build database in the scratch path is what makes a second run
+# incremental. Two runs in the same checkout would share it and corrupt each other, so RUN_LOCK
+# makes the second wait for the first.
 WORK="$TMP/unifieddev-core-tests-$ID"
 SCRATCH="$TMP/unifieddev-core-build-$ID"
+RUN_LOCK="$TMP/unifieddev-core-run-$ID.lock"
 
-# **Both go when this exits, unless the caller named the run.** A build directory is ~750MB and
-# this script made a fresh one per invocation and never removed it; on the machine this was written
-# on that had reached **463 of them, 300GB**, and the disk filled during an ordinary afternoon of
-# agents running the suite. Naming a run through UD_TEST_ID is the one case that wants the
-# directory kept, because that is what makes a repeated run incremental, and a caller that named it
-# is a caller that knows it is there.
+# **Both go when this exits on CI, unless UD_TEST_ID named the run, and are kept everywhere else.** A build directory is ~750MB.
+# This script once made a fresh one per invocation and never removed it, and that reached **463 of
+# them, 300GB**. One per checkout is bounded by the worktrees, and the sweep below removes one
+# left untouched for a day, which is why a run touches its scratch before anything else.
 #
 # `EXIT` alone covers the ordinary end and a `set -e` failure; the signals are the ones a person or
 # an editor sends, and without them a cancelled run keeps its 750MB for ever.
 finish() {
   ud_queue_release
-  if [[ -z "${UD_TEST_ID:-}" ]]; then
-    rm -rf "$WORK" "$SCRATCH"
-  fi
+  ud_lock_release "$RUN_LOCK"
+  ud_test_keeps_scratch || rm -rf "$WORK" "$SCRATCH"
 }
 trap finish EXIT
 trap 'finish; exit 130' INT TERM HUP
+ud_test_take_checkout "$RUN_LOCK" "$SCRATCH"
 ud_queue_take
 
 # What a previous run left when it was killed outright, which no trap can cover. A day, so a run

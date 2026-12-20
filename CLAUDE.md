@@ -72,11 +72,17 @@ Anything that takes an argument is run directly: `./Tools/test-core.sh DiffParse
 
 `./Tools/test-core.sh` mirrors the core sources into a throwaway package with no app target, so one
 broken view cannot stop the core suite. Its head documents the environment it reads: `UD_TEST_ID`
-for a stable work and build directory, `UD_TEST_RUNS` to run the suite repeatedly and shake out
+to name the work and build directory, `UD_TEST_RUNS` to run the suite repeatedly and shake out
 flakes, `UD_LOCAL_AGENTS=1`, `UD_LOCAL_SETTINGS=1` and `UD_LOCAL_SKILLS=1` to assert
 against this machine, with `UD_LOCAL_PROJECT` naming the checkout the last of those reads,
 `UD_LIVE=1` to drive the real `claude` binary (**this costs money**), and
 `UD_TEST_SWIFT_ARGS` for flags like `--sanitize=thread`.
+
+Without `UD_TEST_ID` the build directory is named after the checkout's path, the same way
+`dev-build.sh` names its fast cache, and kept after the run, so a second run in the same worktree
+compiles only what changed rather than every test from nothing. A second run in the same worktree
+started while the first is going waits for it, because the two would share one build database.
+`test-browser-scripts.sh` does the same. On CI each run still gets its own directory and removes it, unless `UD_TEST_ID` names it.
 
 **A mutating call cannot go inside `#expect`.** The macro rewrites its argument into a closure
 taking the value immutably, so `#expect(flow.advance())` fails to compile with "cannot use mutating
@@ -185,15 +191,15 @@ is how his machine stalls, and the machine stalling costs more than the answer i
 
 **Every compile the scripts start waits its turn.** `test-core.sh`,
 `test-browser-scripts.sh`, `build.sh` and `dev-build.sh`, and through `build.sh` also `master.sh`,
-`subagents-build.sh` and a local `release.sh`, take one of two compile slots shared by
+`subagents-build.sh` and a local `release.sh`, take one of three compile slots shared by
 every worktree, in the main checkout's `.claude/build-queue/`, and print who holds them while they
 wait. A slot names its pid and that process's start time, so one left by a run that was killed is
-taken over by the next run rather than removed by hand, and they pass `--jobs 4`.
-`UD_BUILD_SLOTS`, `UD_BUILD_JOBS` and `UD_BUILD_QUEUE=0` change that. `UD_BUILD_BACKGROUND=1` also
+taken over by the next run rather than removed by hand. They pass no `--jobs`, so each compile
+uses every core. `UD_BUILD_SLOTS`, `UD_BUILD_JOBS` and `UD_BUILD_QUEUE=0` change that. `UD_BUILD_BACKGROUND=1` also
 runs them at `taskpolicy -b`, which every child inherits; it is off by default because it throttles
 disk I/O too, and a cold `test-core.sh DiffParser` took 1220 seconds under it against 145 without.
-The head of `Tools/build-queue.sh` has the list. On a CI runner the queue and the job limit are off
-unless a variable asks for them, because the runner is the job's alone. A bare `swift build`, which is what
+The head of `Tools/build-queue.sh` has the list. On a CI runner the queue is off
+unless a variable asks for it, because the runner is the job's alone. A bare `swift build`, which is what
 `make build` runs, goes through none of it. `zsh Tools/tests/build-queue.sh` tests the queue
 without compiling anything.
 

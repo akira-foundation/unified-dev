@@ -9,15 +9,15 @@
 #   ud_queue_release               give it back, from the caller's EXIT trap
 #
 # Environment:
-#   UD_BUILD_JOBS        how many jobs one compile may run at once (default 4, 0 for no limit)
-#   UD_BUILD_SLOTS       how many compiles may run at once across every worktree (default 2)
+#   UD_BUILD_JOBS        how many jobs one compile may run at once (default and 0: no limit)
+#   UD_BUILD_SLOTS       how many compiles may run at once across every worktree (default 3)
 #   UD_BUILD_BACKGROUND  =1 runs at background priority (taskpolicy -b); off by default, because
 #                        it throttles disk I/O as well and made a cold test-core run eight times slower
 #   UD_BUILD_QUEUE       =0 skips the queue, =1 forces it
 #   UD_BUILD_QUEUE_DIR   where the slots live (default .claude/build-queue in the main checkout)
 #   UD_BUILD_QUEUE_POLL  seconds between two looks at a full queue (default 5)
 #
-# On a CI runner (CI or GITHUB_ACTIONS set) the queue and the default job limit are off: the runner belongs to one job, and every core it has is the job's to use.
+# On a CI runner (CI or GITHUB_ACTIONS set) the queue is off: the runner belongs to one job.
 
 ud_build_on_ci() {
   [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" ]]
@@ -39,10 +39,7 @@ ud_build_background() {
 
 ud_build_jobs() {
   local jobs="${UD_BUILD_JOBS:-}"
-  if [[ -z "$jobs" ]]; then
-    ud_build_on_ci && return 0
-    jobs=4
-  fi
+  [[ -z "$jobs" ]] && return 0
   if [[ "$jobs" != <-> ]]; then
     print -ru2 -- "==> UD_BUILD_JOBS must be a whole number, not '$jobs'"
     return 1
@@ -128,7 +125,7 @@ ud_queue_take() {
   if [[ -n "${UD_BUILD_QUEUE_HELD:-}" ]] && kill -0 "$UD_BUILD_QUEUE_HELD" 2>/dev/null; then
     return 0
   fi
-  local slots="${UD_BUILD_SLOTS:-2}" dir slot n result announced=0
+  local slots="${UD_BUILD_SLOTS:-3}" dir slot n result announced=0
   if [[ "$slots" != <-> ]] || (( slots < 1 )); then
     print -ru2 -- "==> UD_BUILD_SLOTS must be a whole number above zero, not '$slots'"
     return 1

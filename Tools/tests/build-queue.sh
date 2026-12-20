@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT="$PWD"
 LIB="$ROOT/Tools/build-queue.sh"
+unset UD_BUILD_JOBS UD_BUILD_SLOTS UD_BUILD_QUEUE UD_BUILD_QUEUE_HELD UD_BUILD_BACKGROUND
 
 work="$(mktemp -d)"
 holders=()
@@ -39,7 +40,7 @@ jobs_case() {
   [[ "$answer" == "$expected" ]] && pass "jobs: $* gives '$expected'" || fail "jobs: $* gave '$answer', wanted '$expected'"
 }
 
-jobs_case "--jobs 4"
+jobs_case ""
 jobs_case "--jobs 7" UD_BUILD_JOBS=7
 jobs_case "" UD_BUILD_JOBS=0
 jobs_case "" CI=true
@@ -56,31 +57,31 @@ ud_queue_take
 touch "$work/in.\$1"
 while [[ ! -e "$work/go.\$1" ]]; do sleep 0.1; done
 EOF
-for n in 1 2 3; do
-  env -u CI -u GITHUB_ACTIONS UD_BUILD_SLOTS=2 UD_BUILD_QUEUE_POLL=0.1 UD_BUILD_QUEUE_DIR="$queue" \
+for n in 1 2 3 4; do
+  env -u CI -u GITHUB_ACTIONS UD_BUILD_QUEUE_POLL=0.1 UD_BUILD_QUEUE_DIR="$queue" \
     zsh "$work/holder.sh" "$n" >"$work/out.$n" 2>&1 &
   holders+=($!)
 done
-wait_for '[[ "$(count "$work" "^in\.")" -ge 2 ]]' || true
+wait_for '[[ "$(count "$work" "^in\.")" -ge 3 ]]' || true
 sleep 1
 admitted="$(count "$work" '^in\.')"
-[[ "$admitted" == 2 ]] && pass "queue admits 2 of 3 with UD_BUILD_SLOTS=2" || fail "queue admitted $admitted of 3, wanted 2"
+[[ "$admitted" == 3 ]] && pass "queue admits 3 of 4 by default" || fail "queue admitted $admitted of 4, wanted 3"
 waiting=""
-for n in 1 2 3; do [[ -e "$work/in.$n" ]] || waiting="$n"; done
+for n in 1 2 3 4; do [[ -e "$work/in.$n" ]] || waiting="$n"; done
 if [[ -n "$waiting" ]] && grep -q "waiting for a compile slot" "$work/out.$waiting"; then
-  pass "the third says it is waiting"
+  pass "the fourth says it is waiting"
 else
-  fail "the third did not say it was waiting: $(cat "$work/out.${waiting:-1}" 2>/dev/null)"
+  fail "the fourth did not say it was waiting: $(cat "$work/out.${waiting:-1}" 2>/dev/null)"
 fi
-for n in 1 2 3; do
+for n in 1 2 3 4; do
   if [[ -e "$work/in.$n" ]]; then touch "$work/go.$n"; break; fi
 done
 if wait_for '[[ -n "$waiting" && -e "$work/in.$waiting" ]]'; then
-  pass "a released slot lets the third in"
+  pass "a released slot lets the fourth in"
 else
-  fail "the third never got a slot"
+  fail "the fourth never got a slot"
 fi
-touch "$work"/go.{1..3}
+touch "$work"/go.{1..4}
 for pid in "${holders[@]}"; do wait "$pid" 2>/dev/null || true; done
 holders=()
 [[ "$(count "$queue" '^slot\.')" == 0 ]] && pass "every slot is gone once its holder exits" || fail "slots left behind: $(ls "$queue")"
@@ -198,7 +199,7 @@ script_case() {
 }
 
 script_case test-core.sh core-jobs "--jobs 7" UD_BUILD_JOBS=7
-script_case test-core.sh core-background "--jobs 4" UD_BUILD_BACKGROUND=1
+script_case test-core.sh core-background "" UD_BUILD_BACKGROUND=1
 grep -q '^slots: pid=' "$work/core-jobs.log" && pass "test-core.sh holds a slot while swift runs" || fail "test-core.sh ran swift without a slot: $(cat "$work/core-jobs.log")"
 [[ "$(count "$work/core-jobs.queue" '^slot\.')" == 0 ]] && pass "test-core.sh gives its slot back" || fail "test-core.sh left its slot"
 script_case test-core.sh core-ci "" CI=true

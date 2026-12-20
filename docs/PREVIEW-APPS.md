@@ -341,7 +341,7 @@ alone and reported, because the rule before this one was a reservation held unti
 finished looking. `subagents-build.sh`, `master.sh` and `make app` do not take it.
 
 That reservation keeps dev builds from sharing a directory. Holding it, a build then waits for one
-of the machine's compile slots in `.claude/build-queue/`, the same queue `make test` and `make app`
+of the machine's three compile slots in `.claude/build-queue/`, the same queue `make test` and `make app`
 wait in; see "Where a green answer comes from" in `CLAUDE.md`. A fast build's own
 lock is `/tmp/unifieddev-dev-fast/<repository>/caches/<worktree>.lock`, stamped with the same pid
 and start time, so a build that died leaves nothing that has to be removed by hand, and
