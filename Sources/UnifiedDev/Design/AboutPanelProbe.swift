@@ -20,11 +20,6 @@ enum AboutPanelProbe {
         ProbeHarness.text(flag, or: NSTemporaryDirectory() + "unifieddev-about")
     }
 
-    private static var thanked: [Acknowledgement] {
-        let licences = ProbeHarness.value(for: "--licences").map { URL(filePath: $0) } ?? AboutWindow.licences
-        return licences.map(Acknowledgements.read(from:)) ?? []
-    }
-
     private static let identities: [(String, BuildIdentity)] = [
         ("release", .release(version: "1.3.2", build: "1.3.2")),
         ("development", .master(commit: "55c21ffa0000000")),
@@ -37,7 +32,7 @@ enum AboutPanelProbe {
             FileHandle.standardError.write(Data("\(directory): \(error)\n".utf8))
             exit(1)
         }
-        let thanked = thanked
+        let thanked = AboutWindow.thanked
         var failures: [String] = []
         if thanked.isEmpty { failures.append("no package is thanked") }
         if thanked.contains(where: { $0.licence == nil }) { failures.append("a package shipped without its licence") }
@@ -187,7 +182,8 @@ enum AboutPanelProbe {
         let wanted = [AboutPanel.name, version.application, version.build] + AboutPanel.links(for: identity).map(\.title)
         var complaints = wanted.filter { !$0.isEmpty && !said.contains($0) }.map { "\(name): the panel does not say \($0)" }
         complaints += thanked.filter { said.contains($0.name) }.map { "\(name): the panel still lists \($0.name)" }
-        if said.contains("Permission is hereby granted") || said.contains("](") {
+        let headed = said.components(separatedBy: .newlines).contains { $0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        if said.contains("Permission is hereby granted") || said.contains("](") || headed {
             complaints.append("\(name): the panel still carries licence text")
         }
         let links = linked(in: frame)

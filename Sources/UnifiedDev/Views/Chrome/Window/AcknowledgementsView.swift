@@ -2,7 +2,18 @@ import SwiftUI
 import Core
 
 struct AcknowledgementsView: View {
-    let thanked: [Acknowledgement]
+    private struct Thanked: Identifiable {
+        let package: Acknowledgement
+        let licence: [LicenceBlock]
+
+        var id: String { package.name }
+    }
+
+    private let thanked: [Thanked]
+
+    init(thanked: [Acknowledgement]) {
+        self.thanked = thanked.map { Thanked(package: $0, licence: $0.licenceBlocks) }
+    }
 
     var body: some View {
         if thanked.isEmpty {
@@ -13,7 +24,8 @@ struct AcknowledgementsView: View {
             )
         } else {
             Form {
-                ForEach(thanked, id: \.name) { package in
+                ForEach(thanked) { entry in
+                    let package = entry.package
                     Section(package.name) {
                         if let version = package.version {
                             LabeledContent("Version", value: version)
@@ -23,9 +35,8 @@ struct AcknowledgementsView: View {
                                 Link((page.host() ?? "") + page.path(), destination: page)
                             }
                         }
-                        let blocks = package.licenceBlocks
-                        if !blocks.isEmpty {
-                            AcknowledgementLicenceText(blocks: blocks)
+                        if !entry.licence.isEmpty {
+                            AcknowledgementLicenceText(blocks: entry.licence)
                         }
                     }
                 }

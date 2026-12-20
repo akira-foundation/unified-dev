@@ -90,6 +90,7 @@ struct AboutPanelTests {
 
         #expect(scheme != "http" && scheme != "https")
         #expect(scheme != "unifieddev")
+        #expect(scheme?.hasPrefix("unifieddevdev") == false)
         #expect(AboutPanel.links(for: .local).filter { $0.url == AboutPanel.acknowledgementsLink }.count == 1)
     }
 }

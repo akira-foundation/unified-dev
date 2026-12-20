@@ -9,8 +9,8 @@ enum AcknowledgementsWindow {
 
     private(set) static var window: NSWindow?
 
-    static func show(thanked: [Acknowledgement] = AboutWindow.thanked) {
-        let existing = window ?? make(thanked: thanked)
+    static func show() {
+        let existing = window ?? make(thanked: AboutWindow.thanked)
         window = existing
         if !existing.isVisible { existing.center() }
         existing.makeKeyAndOrderFront(nil)
