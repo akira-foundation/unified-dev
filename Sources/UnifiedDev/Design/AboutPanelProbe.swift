@@ -146,15 +146,9 @@ enum AboutPanelProbe {
         return view.subviews.lazy.compactMap(scrollView(in:)).first
     }
 
-    private static func spoken(in root: Any) -> [String] {
-        guard let element = root as? any NSAccessibilityProtocol else { return [] }
-        var found = [element.accessibilityLabel(), element.accessibilityValue() as? String, element.accessibilityTitle()]
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-        for child in element.accessibilityChildren() ?? [] {
-            found += spoken(in: child)
-        }
-        return found
+    private static func spoken(in view: NSView) -> [String] {
+        let own = [view.accessibilityLabel(), view.accessibilityValue() as? String].compactMap { $0 }.filter { !$0.isEmpty }
+        return own + view.subviews.flatMap(spoken(in:))
     }
 
     private static func said(in view: NSView) -> String {
