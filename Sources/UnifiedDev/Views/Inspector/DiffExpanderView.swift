@@ -27,6 +27,7 @@ struct DiffExpanderView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .countedAsLiveBand(DiffBandCensus.expander)
         .onHover { isHovered = $0 }
     }
 }
