@@ -1,5 +1,4 @@
 #!/bin/zsh
-# Photographs the About panel offscreen, light and dark, from a debug build, and checks what it says.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,7 +33,8 @@ open -g -n -W -a "$probe_app" --stdout "$out/probe.out" --stderr "$out/probe.log
   --args --about-probe "$out" || result=$?
 cat "$out/probe.log"
 grep -q ", 0 complaints" "$out/probe.log" || result=1
-ls "$out"/about-*.png || true
+ls "$out"/about-*.png "$out"/acknowledgements-*.png || true
 (( $(ls "$out"/about-*.png 2>/dev/null | wc -l) == 4 )) || result=1
+(( $(ls "$out"/acknowledgements-*.png 2>/dev/null | wc -l) == 2 )) || result=1
 rm -rf "$probe_root"
 exit $result

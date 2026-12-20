@@ -69,17 +69,27 @@ struct AboutPanelTests {
         #expect(components.queryItems?.first { $0.name == "body" }?.value == "Unified Dev 1.3.2 (88)\n\n")
     }
 
-    @Test("the links are the site, the notes, the repository and a new issue, in that order")
+    @Test("the links are the site, the notes, the repository, a new issue and the acknowledgements, in that order")
     func linksInOrder() {
         let identity = BuildIdentity.release(version: "1.3.2", build: "1.3.2")
         let links = AboutPanel.links(for: identity)
 
-        #expect(links.map(\.title) == ["Website", "Release Notes", "GitHub", "Report an Issue"])
+        #expect(links.map(\.title) == ["Website", "Release Notes", "GitHub", "Report an Issue", "Acknowledgements"])
         #expect(links.map(\.url) == [
             URL(string: "https://unifieddev.app")!,
             AboutPanel.releaseNotesURL(for: identity),
             AppRepository.page,
             AboutPanel.newIssueURL(for: identity),
+            AboutPanel.acknowledgementsLink,
         ])
+    }
+
+    @Test("the acknowledgements link is answered inside the app, never by a browser")
+    func acknowledgementsStayInTheApp() {
+        let scheme = AboutPanel.acknowledgementsLink.scheme
+
+        #expect(scheme != "http" && scheme != "https")
+        #expect(scheme != "unifieddev")
+        #expect(AboutPanel.links(for: .local).filter { $0.url == AboutPanel.acknowledgementsLink }.count == 1)
     }
 }
