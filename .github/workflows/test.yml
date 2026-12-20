@@ -188,6 +188,9 @@ jobs:
       - name: Check only the 1.3.1 cherry-pick of the quick search scenario is excused from the minor
         run: zsh Tools/release/tests/excused-feature.sh
 
+      - name: Check the release check refuses a dropped or repeated changelog entry
+        run: zsh Tools/release/tests/changelog-check.sh
+
       - name: Check the app mark is the one Tools/icon/layers.py writes
         run: python3 Tools/icon/layers.py --check
 
