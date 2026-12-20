@@ -19,8 +19,8 @@
 #   UD_TEST_RUNS=5 ./Tools/test-browser-scripts.sh   run the whole thing five times, for flakes
 #
 # Environment:
-#   UD_TEST_ID          stable name for the work and build directories, so repeated runs by the
-#                       same caller stay incremental
+#   UD_TEST_ID          name for the work and build directories. Unset, it is derived from this
+#                       checkout's path, as in test-core.sh
 #   UD_TEST_RUNS        how many times to run the suite (default 1)
 #   UD_TEST_SWIFT_ARGS  extra flags for `swift test`, split on spaces. The same door
 #                       `test-core.sh` has, and nothing passes through it yet: the nightly
@@ -45,25 +45,26 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 source "$ROOT/Tools/build-queue.sh"
+source "$ROOT/Tools/test-scratch.sh"
 ud_build_background
 job_args=($(ud_build_jobs))
 TMP="${TMPDIR:-/tmp}"
-ID="${UD_TEST_ID:-$$}"
+ID="$(ud_test_id "$ROOT")"
 
-# Per-invocation, because two of these at once would otherwise share one build database and
-# corrupt each other. Both go when this exits unless the caller named the run, which is what
-# makes a repeated run incremental; see the longer version of this paragraph in test-core.sh.
+# One id per checkout, kept between runs so the second is incremental, with RUN_LOCK holding a
+# second run in the same checkout back; see the longer version of this paragraph in test-core.sh.
 WORK="$TMP/unifieddev-browser-tests-$ID"
 SCRATCH="$TMP/unifieddev-browser-build-$ID"
+RUN_LOCK="$TMP/unifieddev-browser-run-$ID.lock"
 
 finish() {
   ud_queue_release
-  if [[ -z "${UD_TEST_ID:-}" ]]; then
-    rm -rf "$WORK" "$SCRATCH"
-  fi
+  ud_lock_release "$RUN_LOCK"
+  ud_test_keeps_scratch || rm -rf "$WORK" "$SCRATCH"
 }
 trap finish EXIT
 trap 'finish; exit 130' INT TERM HUP
+ud_test_take_checkout "$RUN_LOCK" "$SCRATCH"
 ud_queue_take
 
 # What a run killed outright left behind, which no trap can cover. A day, so a run still going on
