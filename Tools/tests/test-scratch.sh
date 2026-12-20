@@ -36,6 +36,15 @@ on_ci_first="$(test_id "$work/checkout-a" CI=true)"
 on_ci_second="$(test_id "$work/checkout-a" CI=true)"
 [[ "$on_ci_first" != wt-* && "$on_ci_first" != "$on_ci_second" ]] && pass "on CI every run gets its own id" \
   || fail "on CI the ids were '$on_ci_first' and '$on_ci_second'"
+mkdir -p "$work/no-hash"
+print -r -- '#!/bin/zsh' >"$work/no-hash/shasum"
+chmod +x "$work/no-hash/shasum"
+if test_id "$work/checkout-a" PATH="$work/no-hash:$PATH" >/dev/null 2>"$work/no-hash.err"; then
+  fail "a checkout with no hash still got an id"
+else
+  grep -q "could not derive a test id" "$work/no-hash.err" && pass "no hash stops with a message rather than sharing one id" \
+    || fail "no message when the hash is missing"
+fi
 
 fake="$work/bin"
 mkdir -p "$fake"
@@ -68,6 +77,10 @@ for script in test-core.sh test-browser-scripts.sh; do
     fail "$script used: ${paths[*]}"
   fi
   [[ -d "${paths[1]}" ]] && pass "$script keeps its build directory for the next run" || fail "$script removed ${paths[1]}"
+  touch -t 202001010000 "${paths[1]}"
+  run_script "$script" "$log" >>"$work/$script.out" 2>&1 || fail "$script failed a third time"
+  [[ -n "$(find "${paths[1]}" -maxdepth 0 -mtime -1)" ]] && pass "$script touches its build directory so the day-old sweep spares it" \
+    || fail "$script left its build directory looking a day old"
 done
 
 log="$work/ci.log"
@@ -80,29 +93,43 @@ for p in "${ci_paths[@]}"; do
   [[ -e "$p" ]] && fail "on CI $p was left behind"
 done
 [[ -e "${ci_paths[1]}" || -e "${ci_paths[2]}" ]] || pass "on CI the build directory goes when the run ends"
+log="$work/ci-named.log"
+: >"$log"
+run_script test-core.sh "$log" CI=true UD_TEST_ID=coverage >"$work/ci-named.out" 2>&1 || fail "a named run on CI failed"
+[[ "$(cat "$log" | sort -u)" == "$work/tmp/unifieddev-core-build-coverage" && -d "$work/tmp/unifieddev-core-build-coverage" ]] \
+  && pass "on CI a run named by UD_TEST_ID keeps its build directory" || fail "on CI the named run used or removed: $(cat "$log")"
 
 id="$(test_id "$ROOT")"
-lock="$work/tmp/unifieddev-core-run-$id.lock"
-env -u CI -u GITHUB_ACTIONS zsh -c "source '$ROOT/Tools/build-queue.sh'; ud_lock_try '$lock'; touch '$work/in.lock'; while [[ ! -e '$work/go.lock' ]]; do sleep 0.1; done; ud_lock_release '$lock'" &
-holder=$!
-tries=0
-until [[ -e "$work/in.lock" ]]; do (( ++tries > 100 )) && break; sleep 0.1; done
-log="$work/locked.log"
-: >"$log"
-run_script test-core.sh "$log" UD_BUILD_QUEUE_POLL=0.1 >"$work/locked.out" 2>&1 &
-waiter=$!
-sleep 2
-if [[ ! -s "$log" ]] && grep -q "another run of this suite in this checkout" "$work/locked.out"; then
-  pass "a second run in the same checkout waits for the first"
-else
-  fail "a second run did not wait: $(cat "$work/locked.out")"
-fi
-touch "$work/go.lock"
-if wait "$waiter" && [[ -s "$log" ]]; then
-  pass "the second run goes ahead once the first is done"
-else
-  fail "the second run never went ahead: $(tail -5 "$work/locked.out")"
-fi
-[[ -e "$lock" ]] && fail "the run left its lock behind" || pass "the run gives its lock back"
+for script kind in test-core.sh core test-browser-scripts.sh browser; do
+  lock="$work/tmp/unifieddev-$kind-run-$id.lock"
+  rm -f "$work/in.lock" "$work/go.lock"
+  env -u CI -u GITHUB_ACTIONS zsh -c "source '$ROOT/Tools/build-queue.sh'; ud_lock_try '$lock'; touch '$work/in.lock'; while [[ ! -e '$work/go.lock' ]]; do sleep 0.1; done; ud_lock_release '$lock'" &
+  holder=$!
+  tries=0
+  until [[ -e "$work/in.lock" ]]; do (( ++tries > 100 )) && break; sleep 0.1; done
+  log="$work/locked-$kind.log"
+  : >"$log"
+  run_script "$script" "$log" UD_BUILD_QUEUE_POLL=0.1 >"$work/locked-$kind.out" 2>&1 &
+  waiter=$!
+  tries=0
+  until grep -q "another run of this suite in this checkout" "$work/locked-$kind.out" 2>/dev/null; do
+    (( ++tries > 300 )) && break
+    sleep 0.1
+  done
+  if [[ ! -s "$log" ]] && grep -q "another run of this suite in this checkout" "$work/locked-$kind.out"; then
+    pass "$script: a second run in the same checkout waits for the first"
+  else
+    fail "$script: a second run did not wait: $(cat "$work/locked-$kind.out")"
+  fi
+  touch "$work/go.lock"
+  wait "$holder" 2>/dev/null || true
+  holder=""
+  if wait "$waiter" && [[ -s "$log" ]]; then
+    pass "$script: the second run goes ahead once the first is done"
+  else
+    fail "$script: the second run never went ahead: $(tail -5 "$work/locked-$kind.out")"
+  fi
+  [[ -e "$lock" ]] && fail "$script left its lock behind" || pass "$script gives its lock back"
+done
 
 (( failures == 0 )) || { print -r -- "$failures failed"; exit 1; }

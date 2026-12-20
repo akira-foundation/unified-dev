@@ -56,7 +56,7 @@ WORK="$TMP/unifieddev-core-tests-$ID"
 SCRATCH="$TMP/unifieddev-core-build-$ID"
 RUN_LOCK="$TMP/unifieddev-core-run-$ID.lock"
 
-# **Both go when this exits on CI, and are kept everywhere else.** A build directory is ~750MB.
+# **Both go when this exits on CI, unless UD_TEST_ID named the run, and are kept everywhere else.** A build directory is ~750MB.
 # This script once made a fresh one per invocation and never removed it, and that reached **463 of
 # them, 300GB**. One per checkout is bounded by the worktrees, and the sweep below removes one
 # left untouched for a day, which is why a run touches its scratch before anything else.

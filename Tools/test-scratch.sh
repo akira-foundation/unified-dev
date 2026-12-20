@@ -9,7 +9,13 @@ ud_test_id() {
     print -r -- "$$"
     return 0
   fi
-  print -r -- "wt-$(printf '%s' "$1" | shasum | cut -c1-12)"
+  local hash
+  hash="$(printf '%s' "$1" | shasum | cut -c1-12)"
+  if [[ ! "$hash" =~ '^[0-9a-f]{12}$' ]]; then
+    print -ru2 -- "==> could not derive a test id from $1"
+    return 1
+  fi
+  print -r -- "wt-$hash"
 }
 
 ud_test_keeps_scratch() {

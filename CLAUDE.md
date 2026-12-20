@@ -82,7 +82,7 @@ Without `UD_TEST_ID` the build directory is named after the checkout's path, the
 `dev-build.sh` names its fast cache, and kept after the run, so a second run in the same worktree
 compiles only what changed rather than every test from nothing. A second run in the same worktree
 started while the first is going waits for it, because the two would share one build database.
-`test-browser-scripts.sh` does the same. On CI each run still gets its own directory and removes it.
+`test-browser-scripts.sh` does the same. On CI each run still gets its own directory and removes it, unless `UD_TEST_ID` names it.
 
 **A mutating call cannot go inside `#expect`.** The macro rewrites its argument into a closure
 taking the value immutably, so `#expect(flow.advance())` fails to compile with "cannot use mutating
