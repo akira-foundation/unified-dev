@@ -33,6 +33,7 @@ commit_preprocessors = [
   { pattern = '^fix\(browser\)!: keep the owner.s browser panes out of the agents. tools \(#498\)', replace = "fix(browser): keep the owner's browser panes out of the agents' tools (#498)" },
   { pattern = 'BREAKING CHANGE: an agent can no longer read or act in a browser pane the', replace = "An agent can no longer read or act in a browser pane the" },
   { pattern = '(?s)^feat\(preview\): seed a scenario for the quick search panel(\n.*\(cherry picked from commit fa9cad057dadc5ae8b269a908e5ffa0b760198a9\))', replace = "test(preview): seed a scenario for the quick search panel${1}" },
+  { pattern = '^feat\(app\): read a shipped licence as headings, paragraphs and links', replace = "fix(app): read a shipped licence as headings, paragraphs and links" },
 ]
 commit_parsers = [
   { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking Changes" },

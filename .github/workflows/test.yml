@@ -185,7 +185,7 @@ jobs:
       - name: Check a breaking commit bumps the major, and only the #434 exception does not
         run: zsh Tools/release/tests/breaking-bump.sh
 
-      - name: Check only the 1.3.1 cherry-pick of the quick search scenario is excused from the minor
+      - name: Check only the named excuses keep a feature out of the minor
         run: zsh Tools/release/tests/excused-feature.sh
 
       - name: Check the release check refuses a dropped or repeated changelog entry, or a changed published section

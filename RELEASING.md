@@ -234,7 +234,10 @@ The same mechanism excuses a feature from the minor. `d8c58634` on `release/1.3.
 `fa9cad05`, a scenario that seeds the preview app for the quick search panel: nobody running the app
 gets anything from it, so 1.3.1 lists it as the `test` it is. The pattern names the cherry-pick's
 trailer, so the original on `develop` stays a feature and reaches 1.4.0.
-`Tools/release/tests/excused-feature.sh` holds both halves.
+`42f68712` on `release/1.3.2` reads a shipped licence as headings, paragraphs and links, and exists
+only so the Acknowledgements window of #754 shows its licences as text rather than markup. It is
+part of that fix and adds nothing anybody asked for, so 1.3.2 lists it as the `fix` it is, on every
+line it reaches. `Tools/release/tests/excused-feature.sh` holds every half.
 
 An excuse is for a mistake already merged, not a way to keep marking commits breaking and waving
 them through. Removing a symbol nothing outside the repository can import is not a break in the

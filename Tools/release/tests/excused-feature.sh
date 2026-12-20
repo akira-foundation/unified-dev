@@ -62,16 +62,40 @@ verdict() {
     || { echo "a cherry-pick of another commit with the same subject bumps to ${version} rather than v1.4.0"; return 1; }
 }
 
-without_the_excuse() {
-  grep -v 'seed a scenario for the quick search panel' "$1"
+licence_subject='feat(app): read a shipped licence as headings, paragraphs and links'
+licence_commit="${licence_subject}"$'\n\nA plain text licence is left exactly as it was.\n\nRefs #754'
+
+licence_verdict() {
+  local config="$1" repo version listed
+
+  repo="$(repository_with "$licence_commit")" || return 1
+  version="$(bumped "$config" "$repo")"
+  [ "$version" = v1.3.1 ] \
+    || { echo "the licence reading of #754 bumps to ${version} rather than v1.3.1"; return 1; }
+  listed="$(notes "$config" "$repo")"
+  grep -q 'Read a shipped licence as headings, paragraphs and links' <<< "$listed" \
+    || { echo "the licence reading of #754 is missing from the notes"; return 1; }
+  ! grep -q 'Features' <<< "$listed" \
+    || { echo "the licence reading of #754 is still listed as a feature"; return 1; }
+}
+
+without() {
+  grep -v "$1" "$2"
 }
 
 verdict "$real_config" || { echo "excused-feature: failed" >&2; exit 1; }
+licence_verdict "$real_config" || { echo "excused-feature: failed" >&2; exit 1; }
 
-without_the_excuse "$real_config" > "$work/broken.toml"
+without 'seed a scenario for the quick search panel' "$real_config" > "$work/broken.toml"
 if verdict "$work/broken.toml" > /dev/null; then
-  echo "excused-feature: did not notice the excuse removed" >&2
+  echo "excused-feature: did not notice the quick search excuse removed" >&2
   exit 1
 fi
 
-echo "excused-feature: only the 1.3.1 cherry-pick of fa9cad05 is excused; the original on develop is still a feature."
+without 'read a shipped licence' "$real_config" > "$work/broken.toml"
+if licence_verdict "$work/broken.toml" > /dev/null; then
+  echo "excused-feature: did not notice the licence excuse removed" >&2
+  exit 1
+fi
+
+echo "excused-feature: only the 1.3.1 cherry-pick of fa9cad05 and the 1.3.2 licence reading are excused; the original fa9cad05 on develop is still a feature."
