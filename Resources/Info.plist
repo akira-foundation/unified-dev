@@ -39,6 +39,8 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Akira Foundation. All rights reserved.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Unified Dev listens while you dictate a prompt.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
@@ -58,6 +60,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Unified Dev turns your dictation into text for the composer.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

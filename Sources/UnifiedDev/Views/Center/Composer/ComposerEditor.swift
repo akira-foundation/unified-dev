@@ -19,6 +19,7 @@ struct ComposerEditor: View {
     var handle: ComposerEditorHandle?
     var placeholder: String = ComposerEditor.chatPlaceholder
     var accessibilityLabel: String = "Message"
+    var provisionalRange: NSRange?
 
     static let chatPlaceholder = "Ask to make changes, @mention files, run /commands"
 
@@ -56,7 +57,8 @@ struct ComposerEditor: View {
                 attachmentRoot: attachmentRoot,
                 folderRoot: folderRoot,
                 dropOwner: dropOwner,
-                handle: handle
+                handle: handle,
+                provisionalRange: provisionalRange
             )
             .frame(height: max(height, ComposerTextEditor.lineHeight))
         }
