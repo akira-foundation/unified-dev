@@ -34,6 +34,7 @@ commit_preprocessors = [
   { pattern = 'BREAKING CHANGE: an agent can no longer read or act in a browser pane the', replace = "An agent can no longer read or act in a browser pane the" },
   { pattern = '(?s)^feat\(preview\): seed a scenario for the quick search panel(\n.*\(cherry picked from commit fa9cad057dadc5ae8b269a908e5ffa0b760198a9\))', replace = "test(preview): seed a scenario for the quick search panel${1}" },
   { pattern = '^feat\(app\): read a shipped licence as headings, paragraphs and links', replace = "fix(app): read a shipped licence as headings, paragraphs and links" },
+  { pattern = '^fix\(agent\): launch agents at normal priority unless the background is chosen\n', replace = "fix(agent): launch agents at normal priority unless the background is chosen. \"Give my apps priority over agents\", called \"Run agents in the background\" in 1.3.1, comes back off for anyone who had it on there. Turn it on again in Settings, Agents\n" },
 ]
 commit_parsers = [
   { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking Changes" },

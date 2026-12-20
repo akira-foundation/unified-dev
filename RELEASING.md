@@ -239,6 +239,12 @@ only so the Acknowledgements window of #754 shows its licences as text rather th
 part of that fix and adds nothing anybody asked for, so 1.3.2 lists it as the `fix` it is, on every
 line it reaches. `Tools/release/tests/excused-feature.sh` holds every half.
 
+A preprocessor also carries a note the owner has to read in the release itself. `ae66b779` turns
+"Give my apps priority over agents" off by default, and 1.3.1 stored nothing for on, so everyone who
+had it on comes back with it off. Its entry in 1.3.2 says so and says where to turn it on again,
+because the notes are written by the workflow and published without a pause to edit them.
+`Tools/release/tests/upgrade-notice.sh` holds that the entry carries the note.
+
 An excuse is for a mistake already merged, not a way to keep marking commits breaking and waving
 them through. Removing a symbol nothing outside the repository can import is not a break in the
 first place, and the commit should say so before it lands.
