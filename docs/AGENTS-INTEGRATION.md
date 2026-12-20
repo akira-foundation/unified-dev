@@ -273,9 +273,10 @@ servers an agent runs inherit the clamp and cannot lift it. On Apple silicon tha
 the efficiency cores and behind the owner's own apps. A change applies to agents started after it;
 a running agent keeps the priority it started with.
 
-The setting is off by default, because the clamp is expensive. A background clamp also throttles
+The setting is off by default, because the clamp is expensive. Background priority also throttles
 disk I/O, and the agent's builds and tests pay for it: `claude` ran at priority 4 rather than 31,
-and `Tools/test-core.sh` went from 145 seconds to more than 1220 under it. It is stored as
+and `Tools/test-core.sh`, measured at that same priority through `taskpolicy -b` for #704, went
+from 145 seconds to more than 1220. It is stored as
 `agent.launch.background` and read through `AgentLaunchPriority`: `1` is on, and anything else,
 including no value at all, is off. Version 1.3.1 shipped it on by default and stored nothing for
 on, so an installation that never touched it comes back off, and so does one that turned it off

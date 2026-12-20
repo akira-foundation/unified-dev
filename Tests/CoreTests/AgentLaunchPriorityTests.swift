@@ -79,10 +79,11 @@ struct AgentLaunchPriorityTests {
         AgentLaunch.spawn, AgentRunner.spawn, CodexClient.spawn, ACPClient.spawn
     ])
     func spawnersFollowTheChoice(spawn: @Sendable (AgentLaunch) -> any AgentProcessing) async throws {
+        let unclamped = try await grandchildPriority(nil)
         let normal = try await priority(of: spawn(Self.reportingLaunch))
         let background = try await choosingBackground { try await priority(of: spawn(Self.reportingLaunch)) }
         #expect(background <= Self.backgroundCeiling)
-        #expect(normal > Self.backgroundCeiling || background == normal)
+        #expect(normal == unclamped)
     }
 
     @Test("An interactive command left to its default carries the chosen priority")

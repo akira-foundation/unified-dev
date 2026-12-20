@@ -27,11 +27,12 @@ struct AgentLaunchPrioritySettingsSection: View {
             Text(AgentLaunchPriority.settingFooter)
                 .settingsFootnote()
         }
-        .task { await load() }
+        .task(id: app.store != nil) { await load() }
     }
 
     private func load() async {
-        isOn = await AgentLaunchPriority.current(in: app.store) == .background
+        guard let store = app.store else { return }
+        isOn = await AgentLaunchPriority.current(in: store) == .background
     }
 
     private func store(_ priority: AgentLaunchPriority) async {
