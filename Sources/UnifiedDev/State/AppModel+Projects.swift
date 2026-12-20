@@ -88,19 +88,19 @@ extension AppModel {
             return
         }
         for (_, model) in doomed { model.stopEverything() }
-        let sessions = doomed.mapValues { $0.sessions.map(\.id) }
+        var sessions = doomed.mapValues { $0.sessions.map(\.id) }
         for (id, model) in doomed {
             await model.shutdown()
             model.teardown()
             workspaceModels[id] = nil
         }
-        let removed = (try? await store.workspaces(repoID: repo.id, includeArchived: true)) ?? []
+        let removed = ((try? await store.workspaces(repoID: repo.id, includeArchived: true)) ?? []).map(\.id)
+        let stored = await WorkspaceDefaults.sessions(of: removed, in: store)
+        sessions.merge(stored) { $0 + $1 }
 
         do {
             try await store.deleteRepo(id: repo.id)
-            for workspace in removed {
-                forgetWorkspaceDefaults(workspace.id, sessions: sessions[workspace.id] ?? [])
-            }
+            await forgetDefaults(ofGone: removed, sessions: sessions, in: store)
             forgetDraft(ofRemoved: repo.id)
         } catch {
             alert = AppAlert(
