@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Core
 
-@Suite("Recreating the folder of a live workspace", .tags(.git, .destructive), .scratchDirectory)
+@Suite("Recreating the folder of a live workspace", .tags(.git, .destructive), .scratchDirectory, .serialized)
 struct WorktreeRecreateTests {
     private func makeWorkspace() async throws -> (repo: TempRepo, registered: Repo, manager: WorkspaceManager, workspace: Workspace) {
         let repo = try await TempRepo()
