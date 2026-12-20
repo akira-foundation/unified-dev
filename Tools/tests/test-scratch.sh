@@ -21,7 +21,7 @@ pass() { print -r -- "ok   $1"; }
 test_id() {
   local dir="$1"
   shift
-  (cd "$dir" && env -u CI -u GITHUB_ACTIONS "$@" zsh -c "source '$ROOT/Tools/build-queue.sh'; source '$ROOT/Tools/test-scratch.sh'; ud_test_id \"\$PWD\"")
+  (cd "$dir" && env -u CI -u GITHUB_ACTIONS "$@" zsh -c "set -euo pipefail; source '$ROOT/Tools/build-queue.sh'; source '$ROOT/Tools/test-scratch.sh'; ud_test_id \"\$PWD\"")
 }
 
 mkdir -p "$work/checkout-a" "$work/checkout-b"
@@ -37,7 +37,8 @@ on_ci_second="$(test_id "$work/checkout-a" CI=true)"
 [[ "$on_ci_first" != wt-* && "$on_ci_first" != "$on_ci_second" ]] && pass "on CI every run gets its own id" \
   || fail "on CI the ids were '$on_ci_first' and '$on_ci_second'"
 mkdir -p "$work/no-hash"
-print -r -- '#!/bin/zsh' >"$work/no-hash/shasum"
+print -r -- '#!/bin/zsh
+exit 127' >"$work/no-hash/shasum"
 chmod +x "$work/no-hash/shasum"
 if test_id "$work/checkout-a" PATH="$work/no-hash:$PATH" >/dev/null 2>"$work/no-hash.err"; then
   fail "a checkout with no hash still got an id"
