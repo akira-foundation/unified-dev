@@ -362,7 +362,7 @@ hash of its git common directory, has one root under `/tmp/unifieddev-dev-fast/`
 
 A build takes the bench, moves its worktree's own cache onto it, copies the current files in with
 `rsync --checksum --delete`, compiles, signs, and moves the cache back. A worktree with no cache
-gets a copy-on-write clone (`cp -c`) of the cache that most recently built successfully, so it
+gets a copy-on-write clone (`cp -c`) of the cache whose last successful build is the most recent, so it
 compiles only the files that differ. `UD_FAST_SEED=0` starts it cold instead.
 
 The bench exists because SwiftPM keeps absolute paths: a cache cloned to another directory recompiled

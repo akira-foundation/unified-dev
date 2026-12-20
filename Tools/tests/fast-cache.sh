@@ -100,11 +100,18 @@ compiled() { last_build "$1" | sed 's/.*compiled=//'; }
 key() { printf '%s' "$1" | shasum | cut -c1-12; }
 binary() { cat "$1/caches/$(key "$2")/build/debug/UnifiedDev.app/Contents/MacOS/UnifiedDev"; }
 sources() { cat "$1"/Sources/*.swift(N); }
+dead_lock() {
+  zsh -c 'exit 0' &
+  local dead=$!
+  wait "$dead" || true
+  print -r -- "pid=$dead started_at=Mon Jan  1 00:00:00 2024| slug=gone" >"$1"
+}
 
 make_repo "$work/a"
 git -C "$work/a" worktree add -q "$work/wt1" -b one
 git -C "$work/a" worktree add -q "$work/wt2" -b two
 git -C "$work/a" worktree add -q "$work/wt3" -b three
+git -C "$work/a" worktree add -q "$work/wt4" -b four
 make_repo "$work/b"
 repo_a="$fast/$(key "$(git -C "$work/a" rev-parse --path-format=absolute --git-common-dir)")"
 repo_b="$fast/$(key "$(git -C "$work/b" rev-parse --path-format=absolute --git-common-dir)")"
@@ -165,12 +172,33 @@ mv "$orphan" "$repo_a/bench"
 build "$work/wt1" wt1-orphan
 check "a cache a stopped build left on the bench goes back to its worktree" '[[ -f "$orphan/built" ]] && grep -q "returning the cache" "$work/wt1-orphan.out"'
 
+mkdir -p "$repo_a/bench/src"
+print -r -- unknown >"$repo_a/bench/owner"
+dead_lock "$repo_a/bench.lock"
+build "$work/wt1" wt1-stray
+check "a bench lock left by a dead build is taken over" '[[ "$(binary "$repo_a" "$work/wt1")" == "$(sources "$work/wt1")" && ! -e "$repo_a/bench.lock" ]]'
+check "a bench with no known owner is discarded, not parked" '[[ ! -e "$repo_a/caches/unknown" ]] && ! grep -q "returning the cache" "$work/wt1-stray.out"'
+
+half="$repo_a/caches/$(key "$work/wt1").removing.99"
+cp -R "$repo_a/caches/$(key "$work/wt1")" "$half"
+print -r -- "half removed" >"$half/worktree"
+touch "$half/built"
+build "$work/wt4" wt4-first
+check "a cache half way through removal is never a seed" 'grep -q "build cache: seeded from $work/wt1" "$work/wt4-first.out" && ! grep -q "half removed" "$work/wt4-first.out"'
+rm -rf "$half"
+
 legacy="/tmp/unifieddev-dev-fast-$(key "$work/wt2")"
 mkdir -p "$legacy/build"
 ( cd "$work/wt2" && UD_FAST_CACHE_DIR="$fast" zsh Tools/preview-clean.sh ) >"$work/clean-wt2.out" 2>&1 || fail "preview-clean failed: $(cat "$work/clean-wt2.out")"
 check "preview-clean removes the worktree's cache and log" '[[ ! -e "$repo_a/caches/$(key "$work/wt2")" && ! -e "$repo_a/caches/$(key "$work/wt2").log" ]]'
 check "preview-clean removes the cache of the old layout" '[[ ! -e "$legacy" ]]'
 check "preview-clean leaves the other worktrees' caches" '[[ -f "$repo_a/caches/$(key "$work/wt1")/built" && -f "$orphan/built" ]]'
+
+mv "$orphan" "$repo_a/bench"
+dead_lock "$repo_a/bench.lock"
+( cd "$work/wt3" && UD_FAST_CACHE_DIR="$fast" zsh Tools/preview-clean.sh ) >"$work/clean-wt3.out" 2>&1 || fail "preview-clean failed: $(cat "$work/clean-wt3.out")"
+check "preview-clean removes this worktree's cache from a bench nobody holds" '[[ ! -e "$repo_a/bench" && ! -e "$repo_a/bench.lock" ]]'
+check "and leaves the other worktrees' caches" '[[ -f "$repo_a/caches/$(key "$work/wt1")/built" && -f "$repo_a/caches/$(key "$work/wt4")/built" ]]'
 
 print -r -- "pid=$$ started_at=$(LC_ALL=C TZ=UTC0 ps -o lstart= -p $$ | tr -s ' ' | sed 's/^ //; s/ $//')| slug=wt1" >"$repo_a/caches/$(key "$work/wt1").lock"
 if ( cd "$work/wt1" && UD_FAST_CACHE_DIR="$fast" zsh Tools/preview-clean.sh ) >"$work/clean-wt1.out" 2>&1; then

@@ -42,6 +42,7 @@ ud_fast_seed() {
   for stamp in "$UD_FAST_ROOT"/caches/*/built(N.om); do
     cache="${stamp:h}"
     [[ "$cache" == "$UD_FAST_CACHE" ]] && continue
+    [[ "${cache:t}" =~ '^[0-9a-f]{12}$' ]] || continue
     [[ -d "$cache/src" && -d "$cache/build" ]] || continue
     print -r -- "$cache"
     return 0
@@ -119,10 +120,12 @@ ud_fast_clean() {
     echo "==> removing $UD_FAST_CACHE"
     rm -rf "$trash"
   fi
-  if [[ -d "$UD_FAST_BENCH" && "$(cat "$UD_FAST_BENCH/owner" 2>/dev/null)" == "$UD_FAST_ID" ]] \
-    && ! ud_fast_holder_alive "$UD_FAST_BENCH_LOCK"; then
-    echo "==> removing this worktree's cache from $UD_FAST_BENCH"
-    rm -rf "$UD_FAST_BENCH"
+  if [[ "$(cat "$UD_FAST_BENCH/owner" 2>/dev/null)" == "$UD_FAST_ID" ]] && ud_lock_try "$UD_FAST_BENCH_LOCK"; then
+    if [[ "$(cat "$UD_FAST_BENCH/owner" 2>/dev/null)" == "$UD_FAST_ID" ]]; then
+      echo "==> removing this worktree's cache from $UD_FAST_BENCH"
+      rm -rf "$UD_FAST_BENCH"
+    fi
+    ud_lock_release "$UD_FAST_BENCH_LOCK"
   fi
   rm -f "$UD_FAST_LOG" "$UD_FAST_LOCK"
   if [[ -d "$UD_FAST_LEGACY" ]]; then
