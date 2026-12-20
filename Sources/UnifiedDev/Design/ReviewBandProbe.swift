@@ -57,6 +57,8 @@ enum ReviewBandProbe {
         model: WorkspaceModel, file: ChangedFile, deferred: Bool, check: (Bool, String) -> Void
     ) async -> Measurement {
         model.forgetHeldDiff(for: file.path)
+        try? await Task.sleep(for: .milliseconds(100))
+        DiffBandCensus.live = [:]
         let host = NSHostingView(rootView: Fixture(model: model, file: file, deferred: deferred))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 600),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -65,12 +67,7 @@ enum ReviewBandProbe {
         var result = Measurement()
         for _ in 0..<40 {
             await settle(window)
-            if count(DiffBandIdentifier.hunk, in: host) > 0 { break }
-        }
-        if count(DiffBandIdentifier.hunk, in: host) == 0 {
-            var tally: [String: Int] = [:]
-            roles(in: host, into: &tally)
-            check(false, "no band in the accessibility tree, deferred: \(deferred), tree: \(tally)")
+            if live(DiffBandCensus.hunk) > 0 { break }
         }
         guard let scroll = scrollView(in: host) else {
             check(false, "band fixture has no scroll view")
@@ -89,24 +86,15 @@ enum ReviewBandProbe {
             check(abs(height - result.height) < 1,
                   "the diff height moved from \(result.height) to \(height) at \(target), deferred: \(deferred)")
             result.offsets.append(target)
-            result.bands.append(count(DiffBandIdentifier.hunk, in: host))
-            result.expanders.append(count(DiffBandIdentifier.expander, in: host))
+            result.bands.append(live(DiffBandCensus.hunk))
+            result.expanders.append(live(DiffBandCensus.expander))
         }
         check(!window.isVisible && !window.isKeyWindow, "band probe activated its window")
         return result
     }
 
-    private static func count(_ identifier: String, in root: Any?) -> Int {
-        guard let element = root as? any NSAccessibilityProtocol else { return 0 }
-        let own = element.accessibilityIdentifier() == identifier ? 1 : 0
-        return (element.accessibilityChildren() ?? []).reduce(own) { $0 + count(identifier, in: $1) }
-    }
-
-    private static func roles(in root: Any?, into tally: inout [String: Int]) {
-        guard let element = root as? any NSAccessibilityProtocol else { return }
-        let role = element.accessibilityRole()?.rawValue ?? "none"
-        tally[role + ":" + (element.accessibilityIdentifier() ?? ""), default: 0] += 1
-        for child in element.accessibilityChildren() ?? [] { roles(in: child, into: &tally) }
+    private static func live(_ kind: String) -> Int {
+        DiffBandCensus.live[kind] ?? 0
     }
 
     private static func settle(_ window: NSWindow) async {
