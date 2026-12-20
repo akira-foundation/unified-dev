@@ -36,6 +36,7 @@ enum FormFooterProbe {
 
     private enum Screen {
         case profileSheet
+        case profileSheetEnd
         case projectAgents
         case conditionalFooters
     }
@@ -158,6 +159,10 @@ enum FormFooterProbe {
             Scene(name: "profile-refusal-only", screen: .profileSheet, start: Shown(refusal: refusal)),
             Scene(name: "profile-appear", screen: .profileSheet, start: neither, end: both),
             Scene(name: "profile-clear", screen: .profileSheet, start: both, end: neither),
+            Scene(name: "profile-end-none", screen: .profileSheetEnd, start: neither),
+            Scene(name: "profile-end-both", screen: .profileSheetEnd, start: both),
+            Scene(name: "profile-end-appear", screen: .profileSheetEnd, start: neither, end: both),
+            Scene(name: "profile-end-clear", screen: .profileSheetEnd, start: both, end: neither),
             Scene(name: "project-none", screen: .projectAgents, start: neither),
             Scene(name: "project-failure", screen: .projectAgents, start: Shown(failure: failure)),
             Scene(name: "project-appear", screen: .projectAgents, start: neither, end: Shown(failure: failure)),
@@ -166,7 +171,7 @@ enum FormFooterProbe {
 
     private static func view(_ screen: Screen, notes: Notes) -> AnyView {
         switch screen {
-        case .profileSheet: AnyView(ProfileSheetScreen(notes: notes))
+        case .profileSheet, .profileSheetEnd: AnyView(ProfileSheetScreen(notes: notes))
         case .projectAgents: AnyView(ProjectAgentsScreen(notes: notes))
         case .conditionalFooters: AnyView(ConditionalFootersScreen(notes: notes))
         }
@@ -174,7 +179,7 @@ enum FormFooterProbe {
 
     private static func size(_ screen: Screen) -> CGSize {
         switch screen {
-        case .profileSheet: CGSize(width: ProfileSheetMetrics.width, height: 1_180)
+        case .profileSheet, .profileSheetEnd: CGSize(width: ProfileSheetMetrics.width, height: ProfileSheetMetrics.editHeight)
         case .projectAgents: CGSize(width: 620, height: 340)
         case .conditionalFooters: CGSize(width: 520, height: 520)
         }
@@ -204,12 +209,22 @@ enum FormFooterProbe {
             host.view.layoutSubtreeIfNeeded()
             host.view.displayIfNeeded()
         }
+        if scene.screen == .profileSheetEnd { await scrollToEnd(host.view) }
         guard let bitmap = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) else { return nil }
         host.view.cacheDisplay(in: host.view.bounds, to: bitmap)
         guard let png = bitmap.representation(using: .png, properties: [:]),
               (try? png.write(to: URL(filePath: "\(directory)/\(scene.name)-\(scheme).png"))) != nil else { return nil }
         withExtendedLifetime(window) {}
         return bitmap
+    }
+
+    private static func scrollToEnd(_ root: NSView) async {
+        guard let scroll = ProbeHarness.transcriptScrollView(in: root) else { return }
+        scroll.contentView.setBoundsOrigin(NSPoint(x: scroll.contentView.bounds.origin.x, y: scroll.endOffset))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try? await Task.sleep(for: .milliseconds(400))
+        root.layoutSubtreeIfNeeded()
+        root.displayIfNeeded()
     }
 }
 #endif

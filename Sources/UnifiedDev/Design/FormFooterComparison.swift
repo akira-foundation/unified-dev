@@ -8,6 +8,8 @@ enum FormFooterComparison {
         ("profile-appear", "profile-both"),
         ("profile-clear", "profile-none"),
         ("project-appear", "project-failure"),
+        ("profile-end-appear", "profile-end-both"),
+        ("profile-end-clear", "profile-end-none"),
     ]
 
     private static let control: [(changed: String, drawn: String)] = [
@@ -18,6 +20,7 @@ enum FormFooterComparison {
     private static let distinct: [(changed: String, drawn: String)] = [
         ("profile-none", "profile-both"),
         ("project-none", "project-failure"),
+        ("profile-end-none", "profile-end-both"),
     ]
 
     static func report(shots: [String: NSBitmapImageRep], complete: Bool) -> [String: Any] {
