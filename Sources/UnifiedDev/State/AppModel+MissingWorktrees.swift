@@ -19,16 +19,19 @@ extension AppModel {
 
     @discardableResult
     func recreateFolder(of workspace: Workspace, askedFrom chat: TranscriptModel? = nil) async -> Bool {
-        if !FileManager.default.fileExists(atPath: workspace.path) {
+        let wasMissing = !FileManager.default.fileExists(atPath: workspace.path)
+        if wasMissing {
             guard !isArchiving(workspace.id) else { return false }
             guard await restore(workspace, recreating: true, askedFrom: chat) else { return false }
             missingWorktreeIDs.remove(workspace.id)
         }
-        await resendMessagesAwaitingFolder(of: workspace, askedFrom: chat)
+        await resendMessagesAwaitingFolder(of: workspace, askedFrom: chat, recreated: wasMissing)
         return true
     }
 
-    private func resendMessagesAwaitingFolder(of workspace: Workspace, askedFrom chat: TranscriptModel?) async {
+    private func resendMessagesAwaitingFolder(
+        of workspace: Workspace, askedFrom chat: TranscriptModel?, recreated: Bool
+    ) async {
         var chats = workspaceModels[workspace.id]?.openTranscripts ?? []
         if let chat, !chats.contains(where: { $0.session.id == chat.session.id }) { chats.append(chat) }
         let candidates = chats.map { transcript in
@@ -41,9 +44,10 @@ extension AppModel {
             )
         }
         let resent = Set(MissingWorktreeLaunch.chatsToResend(
-            candidates, askedFrom: chat?.session.id, folder: workspace.path
+            candidates, askedFrom: chat?.session.id, recreatedFolder: recreated ? workspace.path : nil
         ))
         for transcript in chats where resent.contains(transcript.session.id) {
+            guard !transcript.isHeldByOwner else { continue }
             await transcript.retryPending()
         }
     }

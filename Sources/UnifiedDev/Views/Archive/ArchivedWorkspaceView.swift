@@ -161,13 +161,13 @@ struct ArchivedWorkspaceView: View {
 
     private var symbol: String {
         guard let source else { return "clock" }
-        if source.canRebuild { return "arrow.uturn.backward.circle" }
+        if source.offersRestore { return "arrow.uturn.backward.circle" }
         return carryOn?.isOffered == true ? "arrow.forward.circle" : "text.book.closed"
     }
 
     private var tone: Color {
         guard let source else { return Palette.textTertiary }
-        if source.canRebuild { return Palette.accent(beside: [.warning]) }
+        if source.offersRestore { return Palette.accent(beside: [.warning]) }
         return carryOn?.isOffered == true ? Palette.accent(beside: [.warning]) : Palette.warning
     }
 

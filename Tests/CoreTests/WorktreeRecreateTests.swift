@@ -258,6 +258,46 @@ struct WorktreeRecreateTests {
         #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .gone)
     }
 
+    @Test("a fetch that fails while the remote still lists the branch is not cut again from the base")
+    func failedFetchWithTheBranchListedIsUnconfirmed() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        let remote = TestScratch.unique("unifieddev-remote") + ".git"
+        try await Shell.check("git", ["init", "-q", "--bare", remote])
+        try await Shell.check("git", ["remote", "add", "origin", remote], cwd: repo.path)
+        try await Shell.check("git", ["push", "-q", "origin", workspace.branch], cwd: repo.path)
+        let sha = try await Git.headSHA(of: repo.path)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+        try await Shell.check("git", ["update-ref", "-d", "refs/remotes/origin/\(workspace.branch)"], cwd: repo.path)
+        try await Shell.check(
+            "git", ["update-ref", "refs/remotes/origin/\(workspace.branch)/blocks-the-fetch", sha], cwd: repo.path
+        )
+
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "origin"))
+    }
+
+    @Test("a branch with no remote to publish to still asks the project's remote before cutting from the base")
+    func noPublishRemoteStillAsksTheProjectRemote() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await addUnreachableOrigin(to: repo)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+        try await Shell.check("git", ["config", "branch.\(workspace.branch).merge", "refs/pull/7/head"], cwd: repo.path)
+        try await Shell.check("git", ["config", "branch.\(workspace.branch).remote", "origin"], cwd: repo.path)
+
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "origin"))
+    }
+
+    @Test("a push remote that is not a configured remote is not named")
+    func anUnconfiguredRemoteIsNotNamed() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await Shell.check("git", ["config", "remote.pushdefault", "upstream"], cwd: repo.path)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "its remote"))
+    }
+
     @Test("the refusal names the remote it could not reach, not the branch twice")
     func refusalDescription() {
         let refusal = WorkspaceRestoreRefusal.remoteUnreachable(branch: "orchestrate", remote: "origin")
@@ -268,6 +308,10 @@ struct WorktreeRecreateTests {
     func remoteBranchExplanation() {
         let sentence = RestoreSource.remoteBranch(ref: "refs/remotes/origin/orchestrate").explanation(branch: "orchestrate")
         #expect(sentence.contains("the copy of it last fetched from origin"))
+        let upstream = RestoreSource.remoteBranch(ref: "refs/remotes/upstream/orchestrate").explanation(branch: "orchestrate")
+        #expect(upstream.contains("last fetched from upstream"))
+        let hidden = RestoreSource.remoteBranch(ref: "refs/remotes/someone@estuary/orchestrate").explanation(branch: "orchestrate")
+        #expect(hidden.contains("last fetched from its remote"))
         #expect(!sentence.contains("still has it"))
     }
 

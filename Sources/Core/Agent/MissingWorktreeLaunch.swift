@@ -38,7 +38,7 @@ public enum MissingWorktreeLaunch {
             guard path == nil else { return exit }
             return AgentExit(
                 status: exit.status,
-                cause: .notStarted(AgentError.worktreeMissingMessage(path: recorded)),
+                cause: .notStarted(wasMissingMessage(path: recorded)),
                 detail: recorded
             )
         case .notStarted(let message):
@@ -50,15 +50,19 @@ public enum MissingWorktreeLaunch {
     }
 
     public static func chatsToResend(
-        _ chats: [ResendCandidate], askedFrom: SessionID?, folder: String
+        _ chats: [ResendCandidate], askedFrom: SessionID?, recreatedFolder folder: String?
     ) -> [SessionID] {
         var seen: Set<SessionID> = []
         return chats.filter { chat in
             guard seen.insert(chat.id).inserted, chat.firstWaiting == .pending, !chat.heldByOwner else { return false }
             if chat.id == askedFrom { return true }
-            guard chat.lastRowKind == .error, let payload = chat.lastRowPayload else { return false }
+            guard let folder, chat.lastRowKind == .error, let payload = chat.lastRowPayload else { return false }
             return row(AgentExit.decode(payload), folderMissingAt: folder).missingWorktreePath != nil
         }.map(\.id)
+    }
+
+    static func wasMissingMessage(path: String) -> String {
+        "The worktree folder was not on disk when this message was sent: \(path)"
     }
 
     static func blamesTheFolder(_ message: String, path: String) -> Bool {

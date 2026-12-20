@@ -38,8 +38,10 @@ public enum RestoreSource: Sendable, Equatable {
     public static func find(branch: String, base: String, in repo: String, fetching: Bool) async -> RestoreSource {
         if await Git.branchExists(branch, in: repo) { return .localBranch }
 
-        guard let context = try? await Git.repositoryContext(in: repo, baseBranch: base, branch: branch),
-              let remote = context.publishRemote, let ref = context.publishTrackingRef else { return .gone }
+        let context = try? await Git.repositoryContext(in: repo, baseBranch: base, branch: branch)
+        let configured = (try? await Git.remoteNames(of: repo)) ?? []
+        guard let remote = context?.publishRemote ?? Git.primaryRemote(of: configured) else { return .gone }
+        let ref = "refs/remotes/\(remote)/\(branch)"
         let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
         let remoteRef = await Git.revision(of: ref, in: repo) == nil ? nil : ref
         if fetchFailed, remoteRef == nil, await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
@@ -49,6 +51,12 @@ public enum RestoreSource: Sendable, Equatable {
     }
 
     static let unnamedRemote = "its remote"
+
+    static func shownRemote(inRef ref: String) -> String? {
+        let prefix = "refs/remotes/"
+        guard ref.hasPrefix(prefix), let name = ref.dropFirst(prefix.count).split(separator: "/").first else { return nil }
+        return name.contains { "@:".contains($0) } ? unnamedRemote : String(name)
+    }
 
     static func shownName(of remote: String, in repo: String) async -> String {
         let configured = ((try? await Git.remoteNames(of: repo)) ?? []).contains(remote)
@@ -69,10 +77,11 @@ public enum RestoreSource: Sendable, Equatable {
             The branch \(branch) is still here, so the worktree can be built from it again with \
             every commit in place.
             """
-        case .remoteBranch:
+        case .remoteBranch(let ref):
             """
             The branch \(branch) is gone from this Mac, but the copy of it last fetched from \
-            \(remote) is still here, so the worktree can be cut again from that.
+            \(Self.shownRemote(inRef: ref) ?? remote) is still here, so the worktree can be cut again \
+            from that.
             """
         case .baseBranch:
             """
@@ -85,7 +94,7 @@ public enum RestoreSource: Sendable, Equatable {
             The branch \(branch) is gone from this Mac, and Unified Dev could not fetch it from \
             \(unconfirmedRemote), so it cannot tell what the branch holds there. Nothing was cut from \
             the base branch, because the branch on \(unconfirmedRemote) may still hold commits. Check \
-            the network connection and try again.
+            the network connection and the remote's address and access, then try again.
             """
         case .gone:
             """

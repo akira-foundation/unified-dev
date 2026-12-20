@@ -81,6 +81,14 @@ struct MissingWorktreeLaunchTests {
         }
     }
 
+    @Test("an older row that names the folder reads as the folder missing, whatever else it says")
+    func olderRowNamingTheFolder() {
+        let named = AgentError.notStarted(message: "The agent could not be started in \(path).")
+        let exit = MissingWorktreeLaunch.row(AgentExit.decode(named.raw), folderMissingAt: path)
+
+        #expect(exit.missingWorktreePath == path)
+    }
+
     @Test("the same older row reads as it was once the folder is back")
     func olderRowWithTheFolderBack() {
         let exit = MissingWorktreeLaunch.row(AgentExit.decode(olderRow.raw), folderMissingAt: nil)
@@ -96,7 +104,8 @@ struct MissingWorktreeLaunchTests {
 
         #expect(exit.missingWorktreePath == nil)
         #expect(exit.title == "Not sent")
-        #expect(exit.summary.contains(path))
+        #expect(exit.summary.contains("was not on disk when this message was sent"))
+        #expect(!exit.summary.contains("not on disk any more"))
     }
 
     @Test("a start that failed for a reason that is not the folder keeps its own cause")
@@ -134,8 +143,12 @@ struct MissingWorktreeLaunchTests {
         .init(id: SessionID(id), heldByOwner: held, lastRowKind: kind, lastRowPayload: payload, firstWaiting: waiting)
     }
 
-    private func resent(_ chats: [MissingWorktreeLaunch.ResendCandidate], askedFrom: String? = nil) -> [SessionID] {
-        MissingWorktreeLaunch.chatsToResend(chats, askedFrom: askedFrom.map { SessionID($0) }, folder: path)
+    private func resent(
+        _ chats: [MissingWorktreeLaunch.ResendCandidate], askedFrom: String? = nil, recreated: Bool = true
+    ) -> [SessionID] {
+        MissingWorktreeLaunch.chatsToResend(
+            chats, askedFrom: askedFrom.map { SessionID($0) }, recreatedFolder: recreated ? path : nil
+        )
     }
 
     private var refusedRow: Data? {
@@ -169,6 +182,13 @@ struct MissingWorktreeLaunchTests {
             chat("crash", crash), chat("result", kind: .result, refusedRow), chat("empty", kind: nil, nil),
         ]
         #expect(resent(chats).isEmpty)
+    }
+
+    @Test("with the folder already there, only the asking chat is resent")
+    func folderAlreadyThereResendsOnlyTheAskingChat() {
+        let chats = [chat("asking", refusedRow), chat("other", refusedRow), chat("old", olderRow.raw)]
+        #expect(resent(chats, askedFrom: "asking", recreated: false) == [SessionID("asking")])
+        #expect(resent(chats, recreated: false).isEmpty)
     }
 
     @Test("the chat whose own Recreate Folder was chosen is resent whatever its last row, and only once")
