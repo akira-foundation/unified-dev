@@ -348,6 +348,22 @@ struct WorktreeRecreateTests {
         #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "origin"))
     }
 
+    @Test("an origin out of reach does not stop the folder coming back from a second remote fetched just now")
+    func freshSecondRemoteIsUsedDespiteAnUnansweredOrigin() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        try await addUnreachableOrigin(to: repo)
+        try await addBareRemote("fork", to: repo)
+        try await Shell.check("git", ["push", "-q", "fork", workspace.branch], cwd: repo.path)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+        try await Shell.check("git", ["update-ref", "-d", "refs/remotes/fork/\(workspace.branch)"], cwd: repo.path)
+
+        #expect(
+            await manager.restoreSource(workspace: workspace, repo: registered)
+                == .remoteBranch(ref: "refs/remotes/fork/\(workspace.branch)")
+        )
+    }
+
     @Test("when two remotes have the branch, the publish remote's copy is the one used")
     func publishRemoteWinsWhenBothHaveIt() async throws {
         let (repo, registered, manager, workspace) = try await makeWorkspace()
