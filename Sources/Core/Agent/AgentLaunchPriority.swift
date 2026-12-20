@@ -9,19 +9,19 @@ public enum AgentLaunchPriority: Sendable, Hashable {
     public static let taskpolicy = "/usr/sbin/taskpolicy"
 
     public static func stored(_ value: String?) -> AgentLaunchPriority {
-        value == "0" ? .normal : .background
+        value == "1" ? .background : .normal
     }
 
-    public static func storedValue(_ priority: AgentLaunchPriority) -> String? {
-        priority == .background ? nil : "0"
+    public static func storedValue(_ priority: AgentLaunchPriority) -> String {
+        priority == .background ? "1" : "0"
     }
 
     public static func current(in store: Store?) async -> AgentLaunchPriority {
-        guard let store else { return .background }
+        guard let store else { return .normal }
         return stored(try? await store.setting(settingKey))
     }
 
-    private static let chosenValue = Mutex(AgentLaunchPriority.background)
+    private static let chosenValue = Mutex(AgentLaunchPriority.normal)
 
     public static var chosen: AgentLaunchPriority {
         chosenValue.withLock { $0 }
