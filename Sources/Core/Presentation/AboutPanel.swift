@@ -24,6 +24,7 @@ public enum AboutPanel {
     public static let name = "Unified Dev"
     public static let site = URL(string: "https://unifieddev.app")!
     public static let acknowledgementsTitle = "Acknowledgements"
+    public static let acknowledgementsLink = URL(string: "unifieddev-about:acknowledgements")!
 
     public static func version(
         for identity: BuildIdentity,
@@ -62,6 +63,7 @@ public enum AboutPanel {
             AboutLink(title: "Release Notes", url: releaseNotesURL(for: identity)),
             AboutLink(title: "GitHub", url: AppRepository.page),
             AboutLink(title: "Report an Issue", url: newIssueURL(for: identity)),
+            AboutLink(title: acknowledgementsTitle, url: acknowledgementsLink),
         ]
     }
 }

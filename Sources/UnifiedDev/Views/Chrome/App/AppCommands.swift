@@ -385,6 +385,10 @@ struct AppCommands: Commands {
                     WelcomeWindow.show(trigger: .firstRun, restarting: true)
                 }
 
+                MenuCommand(.acknowledgements) {
+                    AcknowledgementsWindow.show()
+                }
+
                 Divider()
 
                 MenuCommand(.sendFeedback) {
