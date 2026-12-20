@@ -43,10 +43,17 @@ public enum RestoreSource: Sendable, Equatable {
         let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
         let remoteRef = await Git.revision(of: ref, in: repo) == nil ? nil : ref
         if fetchFailed, remoteRef == nil, await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
-            let named = ((try? await Git.remoteNames(of: repo)) ?? []).contains(remote)
-            return .unconfirmed(remote: named ? remote : "its remote")
+            return .unconfirmed(remote: await shownName(of: remote, in: repo))
         }
         return of(hasLocalBranch: false, remoteRef: remoteRef)
+    }
+
+    static let unnamedRemote = "its remote"
+
+    static func shownName(of remote: String, in repo: String) async -> String {
+        let configured = ((try? await Git.remoteNames(of: repo)) ?? []).contains(remote)
+        let plain = !remote.contains { "@:/".contains($0) }
+        return configured && plain ? remote : unnamedRemote
     }
 
     public static func of(hasLocalBranch: Bool, remoteRef: String?) -> RestoreSource {
@@ -64,8 +71,8 @@ public enum RestoreSource: Sendable, Equatable {
             """
         case .remoteBranch:
             """
-            The branch \(branch) is gone from this Mac, but \(remote) still has it, so the \
-            worktree can be cut again from there.
+            The branch \(branch) is gone from this Mac, but the copy of it last fetched from \
+            \(remote) is still here, so the worktree can be cut again from that.
             """
         case .baseBranch:
             """
@@ -76,9 +83,9 @@ public enum RestoreSource: Sendable, Equatable {
         case .unconfirmed(let unconfirmedRemote):
             """
             The branch \(branch) is gone from this Mac, and Unified Dev could not fetch it from \
-            \(unconfirmedRemote) to see whether it is still there. Nothing was cut from the base branch, \
-            because the branch on \(unconfirmedRemote) may still hold commits. Check the network \
-            connection and try again.
+            \(unconfirmedRemote), so it cannot tell what the branch holds there. Nothing was cut from \
+            the base branch, because the branch on \(unconfirmedRemote) may still hold commits. Check \
+            the network connection and try again.
             """
         case .gone:
             """

@@ -204,7 +204,7 @@ struct WorktreeRecreateTests {
         #expect(await Git.remoteHasBranch(workspace.branch, remote: "-bad", in: repo.path) == nil)
     }
 
-    @Test("reading the changes never asks the remote, so a remote out of reach never reads as unconfirmed there")
+    @Test("reading the changes without fetching never reads a remote out of reach as unconfirmed")
     func withoutFetchingTheRemoteIsNotAsked() async throws {
         let (repo, _, _, workspace) = try await makeWorkspace()
         defer { repo.cleanUp() }
@@ -223,14 +223,52 @@ struct WorktreeRecreateTests {
         defer { repo.cleanUp() }
         try await addUnreachableOrigin(to: repo)
         try await Shell.check(
-            "git", ["config", "remote.pushdefault", "https://someone:hunter2@127.0.0.1:9/estuary.git"],
+            "git", ["config", "remote.pushdefault", "https://someone@127.0.0.1:9/estuary.git"],
             cwd: repo.path
         )
         try await dropBranchAndFolder(of: workspace, in: repo)
 
         let source = await manager.restoreSource(workspace: workspace, repo: registered)
         #expect(source == .unconfirmed(remote: "its remote"))
-        #expect(!source.explanation(branch: workspace.branch).contains("hunter2"))
+        #expect(!source.explanation(branch: workspace.branch).contains("someone"))
+    }
+
+    @Test("a remote whose configured name looks like a URL is still asked, and named only as its remote")
+    func aURLShapedRemoteNameIsAskedButNotShown() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        let nowhere = TestScratch.unique("unreachable-remote") + ".git"
+        try await Shell.check("git", ["remote", "add", "someone@estuary", nowhere], cwd: repo.path)
+        try await Shell.check("git", ["config", "remote.pushdefault", "someone@estuary"], cwd: repo.path)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "its remote"))
+    }
+
+    @Test("a reachable remote under a URL-shaped name that lacks the branch lets the folder be cut from the base")
+    func aURLShapedRemoteThatLacksTheBranchIsGone() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        let remote = TestScratch.unique("unifieddev-remote") + ".git"
+        try await Shell.check("git", ["init", "-q", "--bare", remote])
+        try await Shell.check("git", ["remote", "add", "someone@estuary", remote], cwd: repo.path)
+        try await Shell.check("git", ["config", "remote.pushdefault", "someone@estuary"], cwd: repo.path)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .gone)
+    }
+
+    @Test("the refusal names the remote it could not reach, not the branch twice")
+    func refusalDescription() {
+        let refusal = WorkspaceRestoreRefusal.remoteUnreachable(branch: "orchestrate", remote: "origin")
+        #expect(refusal.description == "the branch orchestrate could not be fetched from origin to confirm whether it is gone")
+    }
+
+    @Test("a branch cut again from the copy already fetched says it is that copy")
+    func remoteBranchExplanation() {
+        let sentence = RestoreSource.remoteBranch(ref: "refs/remotes/origin/orchestrate").explanation(branch: "orchestrate")
+        #expect(sentence.contains("the copy of it last fetched from origin"))
+        #expect(!sentence.contains("still has it"))
     }
 
     @Test("a branch that cannot be confirmed yet still offers Restore, so the owner can ask again")
@@ -246,7 +284,7 @@ struct WorktreeRecreateTests {
         let sentence = source.explanation(branch: "orchestrate")
         #expect(!source.canRebuild)
         #expect(!source.isSettled)
-        #expect(sentence.contains("could not fetch it from origin"))
+        #expect(sentence.contains("could not fetch it from origin, so it cannot tell what the branch holds there"))
         #expect(sentence.contains("try again"))
         #expect(RestoreSource.gone.isSettled)
     }

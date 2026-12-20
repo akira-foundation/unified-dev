@@ -88,10 +88,11 @@ public enum WorkspaceTrouble: Sendable, Equatable {
                     Folder builds the worktree again from that branch at the same path.
                     """
                 : """
-                    Its branch '\(branch)' is not on this Mac either. Recreate Folder asks the remote \
-                    first: it builds the worktree from the branch there if it can fetch it, and cuts \
-                    nothing while it cannot tell whether the remote still has it. Only when the remote \
-                    answers that it no longer has the branch does it cut a new branch of that name from '\(base)' at the same path, and \
+                    Its branch '\(branch)' is not on this Mac either. Recreate Folder looks for it on \
+                    the project's remote first: it builds the worktree from the branch there if it can \
+                    fetch it, and cuts nothing while it cannot tell whether the remote still has it. \
+                    Only when there is no remote, or the remote answers that it no longer has the \
+                    branch, does it cut a new branch of that name from '\(base)' at the same path, and \
                     commits that were only on the old branch are not in it.
                     """
             return """

@@ -152,8 +152,9 @@ struct WorkspaceTroubleTests {
         )
         #expect(trouble == .worktreeGone(workspace: "Inventory", branch: "inventory", base: "main", branchKept: false))
         #expect(trouble.sentence.contains("'inventory' is not on this Mac either"))
-        #expect(trouble.sentence.contains("asks the remote first"))
+        #expect(trouble.sentence.contains("looks for it on the project's remote first"))
         #expect(trouble.sentence.contains("cuts nothing while it cannot tell whether the remote still has it"))
+        #expect(trouble.sentence.contains("Only when there is no remote, or the remote answers"))
         #expect(trouble.sentence.contains("cut a new branch of that name from 'main'"))
         #expect(!trouble.sentence.contains("still in the project"))
     }

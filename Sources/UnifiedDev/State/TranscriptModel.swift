@@ -136,6 +136,8 @@ final class TranscriptModel {
     }
 
     private var chatStop = ChatStop.notStopped
+    var isHeldByOwner: Bool { chatStop.holdsMessages }
+
     private var wasStoppedByHand: Bool {
         get { chatStop.holdsMessages }
         set { chatStop = newValue ? .byOwner : .notStopped }

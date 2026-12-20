@@ -518,7 +518,7 @@ extension AppModel {
     private func retryRestoring(
         _ workspace: Workspace, recreating: Bool, for chat: TranscriptModel?
     ) -> @MainActor () -> Void {
-        { [weak self, weak chat] in
+        { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if recreating {

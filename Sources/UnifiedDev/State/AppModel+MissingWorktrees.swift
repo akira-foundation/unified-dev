@@ -30,13 +30,20 @@ extension AppModel {
 
     private func resendMessagesAwaitingFolder(of workspace: Workspace, askedFrom chat: TranscriptModel?) async {
         var chats = workspaceModels[workspace.id]?.openTranscripts ?? []
-        if let chat, !chats.contains(where: { $0 === chat }) { chats.append(chat) }
-        for transcript in chats where MissingWorktreeLaunch.resends(
-            askedFromThisChat: transcript === chat,
-            lastRowKind: transcript.rows.last?.kind,
-            payload: transcript.rows.last?.payload,
-            firstWaiting: Delivery.messages(in: transcript.pendingDeliveries).first?.state
-        ) {
+        if let chat, !chats.contains(where: { $0.session.id == chat.session.id }) { chats.append(chat) }
+        let candidates = chats.map { transcript in
+            MissingWorktreeLaunch.ResendCandidate(
+                id: transcript.session.id,
+                heldByOwner: transcript.isHeldByOwner,
+                lastRowKind: transcript.rows.last?.kind,
+                lastRowPayload: transcript.rows.last?.payload,
+                firstWaiting: Delivery.messages(in: transcript.pendingDeliveries).first?.state
+            )
+        }
+        let resent = Set(MissingWorktreeLaunch.chatsToResend(
+            candidates, askedFrom: chat?.session.id, folder: workspace.path
+        ))
+        for transcript in chats where resent.contains(transcript.session.id) {
             await transcript.retryPending()
         }
     }
