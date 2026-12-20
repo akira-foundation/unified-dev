@@ -33,9 +33,7 @@ extension Acknowledgements {
 
     public static func blocks(ofLicence text: String) -> [LicenceBlock] {
         let lines = text.components(separatedBy: .newlines)
-        guard lines.contains(where: { heading(in: $0) != nil }) || text.contains("](") else {
-            return [.paragraph(AttributedString(text))]
-        }
+        guard isMarkdown(lines: lines, text: text) else { return plainBlocks(lines: lines, text: text) }
         var blocks: [LicenceBlock] = []
         var paragraph: [String] = []
         for raw in lines {
@@ -56,7 +54,34 @@ extension Acknowledgements {
         return blocks
     }
 
+    private static func isMarkdown(lines: [String], text: String) -> Bool {
+        let first = lines.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return text.contains("](") || first.flatMap(heading(in:)) != nil
+    }
+
+    private static func plainBlocks(lines: [String], text: String) -> [LicenceBlock] {
+        guard lines.contains(where: { heading(in: $0) != nil }) else { return [.paragraph(AttributedString(text))] }
+        var blocks: [LicenceBlock] = []
+        var chunk: [String] = []
+        for line in lines {
+            guard let heading = heading(in: line) else {
+                chunk.append(line)
+                continue
+            }
+            blocks += verbatim(chunk)
+            chunk = []
+            blocks.append(.heading(level: heading.level, text: heading.text))
+        }
+        return blocks + verbatim(chunk)
+    }
+
+    private static func verbatim(_ lines: [String]) -> [LicenceBlock] {
+        let text = lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+        return text.isEmpty ? [] : [.paragraph(AttributedString(text))]
+    }
+
     private static func block(for line: String) -> LicenceBlock? {
+        guard !isRule(line) else { return nil }
         if let heading = heading(in: line) {
             return .heading(level: heading.level, text: String(inline(heading.text).characters))
         }

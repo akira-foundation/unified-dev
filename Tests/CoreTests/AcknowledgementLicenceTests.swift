@@ -67,6 +67,27 @@ struct AcknowledgementLicenceTests {
         #expect(blocks.map(\.text) == [text])
     }
 
+    @Test("a plain text licence with a heading line keeps every other line as written")
+    func plainTextHeadingOnly() throws {
+        let text = try Self.fixture("swift-argument-parser-licence.txt")
+        let blocks = Acknowledgements.blocks(ofLicence: text)
+        let exception = "Runtime Library Exception to the Apache 2.0 License:"
+        let original = text.components(separatedBy: .newlines).filter { !$0.hasPrefix("##") }
+        let kept = Self.lines(of: blocks).filter { $0 != exception }
+
+        #expect(blocks.contains(.heading(level: 2, text: exception)))
+        #expect(!Self.lines(of: blocks).contains { $0.hasPrefix("#") })
+        #expect(kept.filter { !$0.isEmpty } == original.filter { !$0.isEmpty })
+        #expect(Self.lines(of: blocks).contains { $0.hasPrefix("    As an exception, if you use this Software") })
+    }
+
+    @Test("a rule written with spaces is a rule, not an item")
+    func spacedRuleIsNotAnItem() {
+        let blocks = Acknowledgements.blocks(ofLicence: "# Name\n\nFirst.\n\n* * *\n\nSecond.")
+
+        #expect(blocks.map(\.text) == ["Name", "First.", "Second."])
+    }
+
     @Test("a licence that is not shipped has nothing to show")
     func noLicenceNoBlocks() {
         let package = Acknowledgement(name: "x", version: nil, page: nil, licence: nil)
