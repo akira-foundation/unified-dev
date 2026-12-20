@@ -862,7 +862,6 @@ final class AppModel {
 
     func forgetWorkspace(_ id: WorkspaceID) {
         stopHidingFromSidebar(id)
-        forgetWorkspaceDefaults(id, sessions: workspaceModels[id]?.sessions.map(\.id) ?? [])
         workspaceModels[id] = nil
         archiveBookings[id] = nil
         mergeArchiveWaits.forget(id)

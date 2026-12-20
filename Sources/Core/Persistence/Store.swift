@@ -1748,6 +1748,13 @@ public actor Store {
         ).map(Self.session(from:))
     }
 
+    public func everySessionID(workspaceID: WorkspaceID) throws -> [SessionID] {
+        try db.query(
+            "SELECT id FROM sessions WHERE workspace_id = ? ORDER BY sort_order, created_at",
+            [.text(workspaceID)]
+        ).compactMap { $0.string("id").map(SessionID.init) }
+    }
+
     public func crew(of parentID: SessionID) throws -> [Session] {
         try db.query(
             "SELECT * FROM sessions WHERE parent_session_id = ? AND archived_at IS NULL ORDER BY created_at",

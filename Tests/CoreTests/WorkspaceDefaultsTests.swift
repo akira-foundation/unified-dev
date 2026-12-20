@@ -58,13 +58,13 @@ struct WorkspaceDefaultsTests {
         #expect(keys(name).isEmpty)
     }
 
-    @Test("an archived workspace is not live, an active one is")
-    func liveIsActive() {
+    @Test("an archived workspace still exists, as an active one does")
+    func archivedStillExists() {
         var archived = Workspace(id: gone, repoID: RepoID("r"), name: "a", branch: "a", path: "/a", baseBranch: "main")
         archived.state = .archived
         let active = Workspace(id: live, repoID: RepoID("r"), name: "b", branch: "b", path: "/b", baseBranch: "main")
 
-        #expect(WorkspaceDefaults.live([archived, active]) == [live])
+        #expect(WorkspaceDefaults.existing([archived, active]) == [gone, live])
     }
 
     @Test("the sweep runs only over this app's own database, and never over an empty one")

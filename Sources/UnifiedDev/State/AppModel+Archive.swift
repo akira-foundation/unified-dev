@@ -35,6 +35,7 @@ extension AppModel {
 
     func removeArchivedRecords(_ ids: [WorkspaceID]) async -> ArchiveDeletionOutcome {
         guard let store, !ids.isEmpty else { return .deleted(0) }
+        let sessions = await WorkspaceDefaults.sessions(of: ids, in: store)
         let removed: [WorkspaceID]
         do {
             removed = try await store.deleteArchivedWorkspaces(ids: ids)
@@ -42,6 +43,7 @@ extension AppModel {
             return .refused(complaint: WorkspaceTrouble.complaint(about: error))
         }
         guard !removed.isEmpty else { return .deleted(0) }
+        await forgetDefaults(ofGone: removed, sessions: sessions, in: store)
 
         await flushCanvasDocuments(of: removed)
         if let open = selection.archivedWorkspaceID, removed.contains(open) {

@@ -66,8 +66,28 @@ public enum WorkspaceDefaults {
         return rest.isEmpty ? nil : WorkspaceID(rest)
     }
 
-    public static func live(_ workspaces: [Workspace]) -> Set<WorkspaceID> {
-        Set(workspaces.filter { $0.state == .active }.map(\.id))
+    public static func existing(_ workspaces: [Workspace]) -> Set<WorkspaceID> {
+        Set(workspaces.map(\.id))
+    }
+
+    public static func sessions(of workspaceIDs: [WorkspaceID], in store: Store) async -> [WorkspaceID: [SessionID]] {
+        var sessions: [WorkspaceID: [SessionID]] = [:]
+        for id in workspaceIDs {
+            sessions[id] = (try? await store.everySessionID(workspaceID: id)) ?? []
+        }
+        return sessions
+    }
+
+    public static func gone(_ workspaceIDs: [WorkspaceID], from store: Store) async -> [WorkspaceID] {
+        var gone: [WorkspaceID] = []
+        for id in workspaceIDs {
+            do {
+                if try await store.workspace(id: id) == nil { gone.append(id) }
+            } catch {
+                continue
+            }
+        }
+        return gone
     }
 
     public static func maySweep(databasePath: String, ownDirectory: URL, workspaces: [Workspace]) -> Bool {
@@ -78,12 +98,12 @@ public enum WorkspaceDefaults {
 
     @discardableResult
     public static func sweep(
-        keeping live: Set<WorkspaceID>, keys: some Sequence<String>, in defaults: UserDefaults
+        keeping existing: Set<WorkspaceID>, keys: some Sequence<String>, in defaults: UserDefaults
     ) -> Set<WorkspaceID> {
-        let gone = Set(keys.compactMap(owner(ofKey:))).subtracting(live)
+        let gone = Set(keys.compactMap(owner(ofKey:))).subtracting(existing)
         guard !gone.isEmpty else { return [] }
 
-        let kept = live.reduce(into: Set<String>()) { $0.formUnion(owned(by: $1, in: defaults)) }
+        let kept = existing.reduce(into: Set<String>()) { $0.formUnion(owned(by: $1, in: defaults)) }
         let doomed = gone.reduce(into: Set<String>()) { $0.formUnion(owned(by: $1, in: defaults)) }
         for key in doomed.subtracting(kept) { defaults.removeObject(forKey: key) }
         return gone
