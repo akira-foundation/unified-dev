@@ -16,29 +16,57 @@ Run app commands from this repository root. `.github/workflows/release.yml` is t
 2. Work out the version from the commits rather than choosing it: `git-cliff --bumped-version`.
    The workflow refuses a stable tag that disagrees with it. Tags use `v1.4.0`, or `v1.4.0-beta.1`
    for a prerelease, which skips that check and publishes as a GitHub prerelease.
-3. Tag the commit on `release/<version>` and push the tag. Tagging and pushing publish, so only do it when
+3. **Check the changelog before the tag.** On the release branch, with `origin/main` fetched, run:
+
+   ```sh
+   ./Tools/release/changelog-check.sh
+   ```
+
+   It takes every commit since the last tag, a prerelease included because that is where
+   git-cliff starts, which covers every pull request merged since, and compares it with what
+   `git-cliff --offline --config cliff.toml --use-branch-tags --unreleased --strip all` will write. It also
+   compares every entry of those notes with `CHANGELOG.md` on `HEAD` and on `origin/main`. It exits
+   non-zero and names each one when a pull request will not reach the notes, because its squash
+   subject is not a conventional commit and `filter_unconventional` drops it, or when the notes
+   repeat an entry an earlier release already published, which is a fix cherry-picked into a patch
+   release whose original on `develop` does not descend from that tag. It also writes the next
+   version's section into `CHANGELOG.md` the way the workflow will, and fails when that would change
+   the text of any section already on `origin/main` or on `HEAD`, a hand correction included; such a
+   section is restored from the ref it is named with, never regenerated. A commit inside a branch
+   merged without squashing that will not reach the notes is printed as well, and blocks nothing:
+   read it, because the pull request it belongs to may have no other entry.
+
+   Nothing in `release.yml` runs this check, so it holds only because this step is followed.
+   **If it fails, stop and do not tag.** Report the list to the owner. The repair is an entry in
+   `cliff.toml`, by commit sha, through a pull request into the release branch, and which entry is
+   the owner's decision. `develop`, `main` and published tags are never rewritten for it.
+
+4. Tag the commit on `release/<version>` and push the tag. Tagging and pushing publish, so only do it when
    asked to publish:
 
    ```sh
    git tag v<version> && git push origin v<version>
    ```
 
-4. Watch the **Release** workflow for that tag with `gh run list`, `gh run view` and
+5. Watch the **Release** workflow for that tag with `gh run list`, `gh run view` and
    `gh run watch`. The `tests` job runs `test.yml` on the tagged commit and nothing else starts
    until it passes. A real failure there means fix the branch and move the unpublished tag, as
-   `RELEASING.md` says, since a rerun tests the same commit; that run made no draft. The `changelog`
-   job regenerates `CHANGELOG.md`, commits it to `release/<version>` and creates
-   the GitHub Release as a draft with the git-cliff notes. The `release` job builds, signs,
+   `RELEASING.md` says, since a rerun tests the same commit; that run made no draft. The
+   `changelog` job writes only the new version's section into `CHANGELOG.md` on
+   `release/<version>`, the line the tag was cut on, with `Tools/release/changelog-section.sh`,
+   leaving the header and every earlier section byte for byte as they are, commits it as
+   `chore(changelog): v<version>`, and creates the GitHub Release as a draft with
+   the git-cliff notes. The `release` job builds, signs,
    notarises, attaches the DMG and ZIP, publishes the draft, and posts to Discord when that secret
    is set. If it fails, inspect the
    failed job before retrying and prefer `gh run rerun <run-id> --failed`. Do not delete or move a
    published tag. `workflow_dispatch` with a tag attaches the artefacts to a release that is still a
    draft and publishes it, not as Latest, without touching the changelog, so set Latest by hand when
    it is the newest stable tag. A published release is immutable and takes no new files.
-5. Verify the GitHub release notes and both assets. Installed copies update from the latest
+6. Verify the GitHub release notes and both assets. Installed copies update from the latest
    stable release and only accept `unified_dev_<version>_aarch64.zip` signed by the same team, so
    check that asset is there, and that `CHANGELOG.md` on `release/<version>` carries the new version. Report the release URL and the workflow result.
-6. Land the release with a **merge commit, never a squash**, at every pull request that carries
+7. Land the release with a **merge commit, never a squash**, at every pull request that carries
    history. A squash leaves the base with the right tree and none of the history, and the tag
    stops being reachable from it.
 
