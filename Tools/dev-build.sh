@@ -14,6 +14,9 @@
 #   UD_BUILD_JOBS, UD_BUILD_SLOTS, UD_BUILD_BACKGROUND, UD_BUILD_QUEUE
 #                       the job limit, the shared compile queue and the background priority,
 #                       taken after the reservation below. Tools/build-queue.sh has the whole list
+#   UD_FAST_CACHE_DIR, UD_FAST_SEED
+#                       where --fast and --preview keep their caches, and =0 to start a new
+#                       worktree's cache cold. Tools/fast-cache.sh has both
 #
 # `make dev` is the first of those.
 #
@@ -60,6 +63,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source "$PWD/Tools/guard.sh"
 source "$PWD/Tools/build-queue.sh"
+source "$PWD/Tools/fast-cache.sh"
 ud_build_background
 
 REF=HEAD
@@ -106,6 +110,7 @@ BUILD_LOCK="$(git rev-parse --path-format=absolute --git-common-dir)"
 BUILD_LOCK="${BUILD_LOCK:h}/.claude/preview.lock"
 BUILD_LOCK_HELD=0
 FAST_LOCK=""
+BENCH_HELD=0
 STAGE=""
 
 take_build_lock() {
@@ -123,6 +128,11 @@ finish() {
   ud_queue_release
   release_build_lock
   [[ -n "$STAGE" ]] && rm -rf "$STAGE"
+  if (( BENCH_HELD )); then
+    ud_fast_bench_park
+    ud_lock_release "$UD_FAST_BENCH_LOCK"
+    BENCH_HELD=0
+  fi
   [[ -n "$FAST_LOCK" ]] && ud_lock_release "$FAST_LOCK"
   return 0
 }
@@ -144,14 +154,13 @@ take_build_lock
 ud_queue_take
 
 if (( FAST )); then
-  FAST_ROOT="/tmp/unifieddev-dev-fast-$(printf '%s' "$PWD" | shasum | cut -c1-12)"
-  mkdir -p "$FAST_ROOT"
-  if ! ud_lock_try "$FAST_ROOT/lock.pid"; then
-    echo "Another fast build of this checkout is running: $(cat "$FAST_ROOT/lock.pid" 2>/dev/null)" >&2
+  ud_fast_paths || exit 1
+  if ! ud_lock_try "$UD_FAST_LOCK"; then
+    echo "Another fast build of this checkout is running: $(cat "$UD_FAST_LOCK" 2>/dev/null)" >&2
     exit 1
   fi
-  FAST_LOCK="$FAST_ROOT/lock.pid"
-  WORK="$(mktemp -d "$FAST_ROOT/stage.XXXXXX")"
+  FAST_LOCK="$UD_FAST_LOCK"
+  WORK="$(mktemp -d "$UD_FAST_ROOT/stage.XXXXXX")"
   STAGE="$WORK"
   python3 - "$WORK" <<'COPY'
 import os
@@ -244,12 +253,14 @@ python3 Tools/icon/dev-tint.py "$WORK/Resources/UnifiedDev.icon/icon.json"
 # which is the reason Tools/master.sh takes a scratch path of its own.
 if (( FAST )); then
   # Apply identity edits before syncing so unchanged Swift files keep their timestamps.
-  mkdir -p "$FAST_ROOT/src" "$FAST_ROOT/build"
-  rsync -a --no-times --checksum --delete --exclude=.build "$WORK/" "$FAST_ROOT/src/"
+  ud_lock_wait "$UD_FAST_BENCH_LOCK" "the build bench of this repository" || exit 1
+  BENCH_HELD=1
+  ud_fast_bench_take
+  rsync -a --no-times --checksum --delete --exclude=.build "$WORK/" "$UD_FAST_BENCH/src/"
   rm -rf "$WORK"
   STAGE=""
-  WORK="$FAST_ROOT/src"
-  ln -sfn "$FAST_ROOT/build" "$WORK/.build"
+  WORK="$UD_FAST_BENCH/src"
+  ln -sfn ../build "$WORK/.build"
 else
   mkdir -p /tmp/unifieddev-dev-build
   ln -sfn /tmp/unifieddev-dev-build "$WORK/.build"
@@ -282,7 +293,7 @@ rm -rf "$WORK/.build/$CONFIG/UnifiedDev.app"
 # the top and then keeps compiling, so the line that explains the failure is not
 # reliably in the last forty.
 BUILD_LOG=/tmp/unifieddev-dev-build.log
-(( FAST )) && BUILD_LOG="$FAST_ROOT/build.log"
+(( FAST )) && BUILD_LOG="$UD_FAST_LOG"
 if ! ( cd "$WORK" && ./Tools/build.sh "${BUILD_ARGS[@]}" && { (( ! IDENTITY )) || swift build -c "$CONFIG" "${BUILD_ARGS[@]}" --product preview; } ) >"$BUILD_LOG" 2>&1; then
   cat "$BUILD_LOG" >&2
   print -ru2 -- ""
@@ -290,6 +301,7 @@ if ! ( cd "$WORK" && ./Tools/build.sh "${BUILD_ARGS[@]}" && { (( ! IDENTITY )) |
   print -ru2 -- "    Nothing was installed, so $DEST is whatever it was before."
   exit 1
 fi
+(( FAST )) && touch "$UD_FAST_BENCH/built"
 
 BUILT="$WORK/.build/$CONFIG/UnifiedDev.app"
 [ -d "$BUILT" ] || BUILT="$(cd "$WORK" && swift build -c "$CONFIG" --show-bin-path)/UnifiedDev.app"
