@@ -297,6 +297,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check a new worktree's fast build is seeded from a warm one
+        run: zsh Tools/tests/fast-cache.sh
+
       # There is no cache step here, and that is a measured decision rather
       # than an omission.
       #

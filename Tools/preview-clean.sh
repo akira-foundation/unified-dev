@@ -11,9 +11,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source "$PWD/Tools/guard.sh"
 source "$PWD/Tools/build-queue.sh"
+source "$PWD/Tools/fast-cache.sh"
 
 ROOT="$PWD/.build/preview"
-FAST_ROOT="/tmp/unifieddev-dev-fast-$(printf '%s' "$PWD" | shasum | cut -c1-12)"
 
 if [[ -f "$ROOT/identity.env" ]]; then
   ud_read_preview_identity "$ROOT/identity.env"
@@ -80,14 +80,7 @@ if [[ -d "$ROOT" ]]; then
   rm -rf "$ROOT"
 fi
 
-if [[ -d "$FAST_ROOT" ]]; then
-  holder="$(cat "$FAST_ROOT/lock.pid" 2>/dev/null || true)"
-  if [[ -n "$holder" ]] && ud_lock_alive "$holder"; then
-    print -ru2 -- "==> a fast build is running in $FAST_ROOT, so its cache was left alone: $holder"
-    exit 1
-  fi
-  echo "==> removing $FAST_ROOT"
-  rm -rf "$FAST_ROOT"
-fi
+ud_fast_paths
+ud_fast_clean
 
 echo "==> nothing of this worktree's preview is left"
