@@ -81,12 +81,12 @@ struct MissingWorktreeLaunchTests {
         }
     }
 
-    @Test("an older row that names the folder reads as the folder missing, whatever else it says")
+    @Test("an older row that only names the folder keeps its own cause")
     func olderRowNamingTheFolder() {
-        let named = AgentError.notStarted(message: "The agent could not be started in \(path).")
-        let exit = MissingWorktreeLaunch.row(AgentExit.decode(named.raw), folderMissingAt: path)
+        let named = AgentError.notStarted(message: "The account for this project is signed out, in \(path).")
+        let exit = AgentExit.decode(named.raw)
 
-        #expect(exit.missingWorktreePath == path)
+        #expect(MissingWorktreeLaunch.row(exit, folderMissingAt: path) == exit)
     }
 
     @Test("the same older row reads as it was once the folder is back")
@@ -104,7 +104,8 @@ struct MissingWorktreeLaunchTests {
 
         #expect(exit.missingWorktreePath == nil)
         #expect(exit.title == "Not sent")
-        #expect(exit.summary.contains("was not on disk when this message was sent"))
+        #expect(exit.summary.contains("was not on disk when this message was sent: \(path)"))
+        #expect(exit.detail == path)
         #expect(!exit.summary.contains("not on disk any more"))
     }
 

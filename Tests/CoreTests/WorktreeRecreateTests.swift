@@ -229,7 +229,7 @@ struct WorktreeRecreateTests {
         try await dropBranchAndFolder(of: workspace, in: repo)
 
         let source = await manager.restoreSource(workspace: workspace, repo: registered)
-        #expect(source == .unconfirmed(remote: "its remote"))
+        #expect(source == .unconfirmed(remote: "origin"))
         #expect(!source.explanation(branch: workspace.branch).contains("someone"))
     }
 
@@ -288,14 +288,42 @@ struct WorktreeRecreateTests {
         #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "origin"))
     }
 
-    @Test("a push remote that is not a configured remote is not named")
-    func anUnconfiguredRemoteIsNotNamed() async throws {
+    @Test("a push remote that is not a configured remote counts as no remote")
+    func anUnconfiguredRemoteCountsAsNone() async throws {
         let (repo, registered, manager, workspace) = try await makeWorkspace()
         defer { repo.cleanUp() }
         try await Shell.check("git", ["config", "remote.pushdefault", "upstream"], cwd: repo.path)
         try await dropBranchAndFolder(of: workspace, in: repo)
 
-        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .unconfirmed(remote: "its remote"))
+        #expect(await manager.restoreSource(workspace: workspace, repo: registered) == .gone)
+    }
+
+    @Test("a branch pushed only to a second remote is found there, not cut again from the base")
+    func branchOnlyOnASecondRemote() async throws {
+        let (repo, registered, manager, workspace) = try await makeWorkspace()
+        defer { repo.cleanUp() }
+        let origin = TestScratch.unique("unifieddev-origin") + ".git"
+        let fork = TestScratch.unique("unifieddev-fork") + ".git"
+        try await Shell.check("git", ["init", "-q", "--bare", origin])
+        try await Shell.check("git", ["init", "-q", "--bare", fork])
+        try await Shell.check("git", ["remote", "add", "origin", origin], cwd: repo.path)
+        try await Shell.check("git", ["remote", "add", "fork", fork], cwd: repo.path)
+        try await Shell.check("git", ["push", "-q", "fork", workspace.branch], cwd: repo.path)
+        try await dropBranchAndFolder(of: workspace, in: repo)
+        try await Shell.check("git", ["update-ref", "-d", "refs/remotes/fork/\(workspace.branch)"], cwd: repo.path)
+
+        #expect(
+            await manager.restoreSource(workspace: workspace, repo: registered)
+                == .remoteBranch(ref: "refs/remotes/fork/\(workspace.branch)")
+        )
+    }
+
+    @Test("remotes are asked publish remote first, then the primary one, then the rest, configured ones only")
+    func askingOrder() {
+        #expect(RestoreSource.askingOrder(publish: "fork", configured: ["alpha", "fork", "origin"]) == ["fork", "origin", "alpha"])
+        #expect(RestoreSource.askingOrder(publish: nil, configured: ["beta", "alpha"]) == ["alpha", "beta"])
+        #expect(RestoreSource.askingOrder(publish: "https://someone@host/x.git", configured: ["origin"]) == ["origin"])
+        #expect(RestoreSource.askingOrder(publish: nil, configured: []).isEmpty)
     }
 
     @Test("the refusal names the remote it could not reach, not the branch twice")
@@ -312,6 +340,8 @@ struct WorktreeRecreateTests {
         #expect(upstream.contains("last fetched from upstream"))
         let hidden = RestoreSource.remoteBranch(ref: "refs/remotes/someone@estuary/orchestrate").explanation(branch: "orchestrate")
         #expect(hidden.contains("last fetched from its remote"))
+        let colon = RestoreSource.remoteBranch(ref: "refs/remotes/host:path/orchestrate").explanation(branch: "orchestrate")
+        #expect(colon.contains("last fetched from its remote"))
         #expect(!sentence.contains("still has it"))
     }
 

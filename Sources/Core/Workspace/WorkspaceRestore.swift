@@ -38,16 +38,30 @@ public enum RestoreSource: Sendable, Equatable {
     public static func find(branch: String, base: String, in repo: String, fetching: Bool) async -> RestoreSource {
         if await Git.branchExists(branch, in: repo) { return .localBranch }
 
-        let context = try? await Git.repositoryContext(in: repo, baseBranch: base, branch: branch)
-        let configured = (try? await Git.remoteNames(of: repo)) ?? []
-        guard let remote = context?.publishRemote ?? Git.primaryRemote(of: configured) else { return .gone }
-        let ref = "refs/remotes/\(remote)/\(branch)"
-        let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
-        let remoteRef = await Git.revision(of: ref, in: repo) == nil ? nil : ref
-        if fetchFailed, remoteRef == nil, await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
-            return .unconfirmed(remote: await shownName(of: remote, in: repo))
+        guard let configured = try? await Git.remoteNames(of: repo) else {
+            return fetching ? .unconfirmed(remote: unnamedRemote) : .gone
         }
-        return of(hasLocalBranch: false, remoteRef: remoteRef)
+        let publish = (try? await Git.repositoryContext(in: repo, baseBranch: base, branch: branch))?.publishRemote
+        var unanswered: String?
+        for remote in askingOrder(publish: publish, configured: configured) {
+            let ref = "refs/remotes/\(remote)/\(branch)"
+            let fetchFailed = fetching ? !(await Git.fetch(branch, in: repo, remote: remote)) : false
+            if await Git.revision(of: ref, in: repo) != nil { return .remoteBranch(ref: ref) }
+            guard fetchFailed, unanswered == nil else { continue }
+            if await Git.remoteHasBranch(branch, remote: remote, in: repo) != false {
+                unanswered = await shownName(of: remote, in: repo)
+            }
+        }
+        return unanswered.map { .unconfirmed(remote: $0) } ?? .gone
+    }
+
+    static func askingOrder(publish: String?, configured: [String]) -> [String] {
+        var order: [String] = []
+        for remote in [publish, Git.primaryRemote(of: configured)].compactMap({ $0 }) + configured.sorted()
+        where configured.contains(remote) && !order.contains(remote) {
+            order.append(remote)
+        }
+        return order
     }
 
     static let unnamedRemote = "its remote"

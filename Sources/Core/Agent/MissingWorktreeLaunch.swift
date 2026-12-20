@@ -42,7 +42,7 @@ public enum MissingWorktreeLaunch {
                 detail: recorded
             )
         case .notStarted(let message):
-            guard let path, blamesTheFolder(message, path: path) else { return exit }
+            guard let path, blamesTheFolder(message) else { return exit }
             return AgentExit(status: exit.status, cause: .worktreeMissing(path: path), detail: message)
         default:
             return exit
@@ -65,7 +65,7 @@ public enum MissingWorktreeLaunch {
         "The worktree folder was not on disk when this message was sent: \(path)"
     }
 
-    static func blamesTheFolder(_ message: String, path: String) -> Bool {
-        message.contains(path) || message.localizedCaseInsensitiveContains(missingFileComplaint)
+    static func blamesTheFolder(_ message: String) -> Bool {
+        message.localizedCaseInsensitiveContains(missingFileComplaint)
     }
 }
