@@ -6,6 +6,7 @@ struct AppAlert: Identifiable {
     let id = UUID()
     var title: String
     var message: String
+    var retry: (@MainActor () -> Void)?
 }
 
 @MainActor

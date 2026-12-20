@@ -285,6 +285,11 @@ struct TranscriptListView: View {
             ))
         }
 
+        let missingFolder = MissingWorktreeLaunch.folderForRows(
+            hasErrorRow: drawnRows.contains { $0.kind == .error },
+            workspacePath: transcript.workspace?.path,
+            isMissing: { transcript.workspace.map(app.worktreeIsMissing) ?? false }
+        )
         for index in drawnRows.indices {
             let row = drawnRows[index]
             if let at = folds.index(containing: index) {
@@ -338,7 +343,8 @@ struct TranscriptListView: View {
                 wasRecovered: recovered != nil,
                 closesTranscript: closesTranscript,
                 stillRunning: stillRunning,
-                suggestion: suggestion
+                suggestion: suggestion,
+                missingFolder: row.kind == .error ? missingFolder : nil
             ).contentKey
             let settles = TranscriptMotion.fadesOnArrival(row.kind)
             let blank = TranscriptRowInk.drawsNothing(kind: row.kind, payload: row.payload)
@@ -389,6 +395,7 @@ struct TranscriptListView: View {
                                 projectName: projectName,
                                 missingFolder: row.kind == .error
                                     ? MissingFolderActions(transcript: transcript, app: app) : nil,
+                                missingFolderPath: row.kind == .error ? missingFolder : nil,
                                 onToggle: { toggle(row.seq) },
                                 onAnswer: { requestID, decision in
                                     if row.isQuestion { controller.willUnfold(.row(row.seq)) }

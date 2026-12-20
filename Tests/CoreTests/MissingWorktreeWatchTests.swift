@@ -198,6 +198,8 @@ struct MissingWorktreeWatchTests {
 
         #expect(notice.message.contains("2 workspaces"))
         #expect(notice.message.contains("`a`, `b`"))
+        #expect(notice.message.contains("Recreate Folder"))
+        #expect(!notice.message.contains("Restore them"))
     }
 
     @Test("a folder that returns before its notice is shown is not announced")
@@ -238,6 +240,8 @@ struct MissingWorktreeWatchTests {
         let notice = try #require(MissingWorktreeWatch.notice(for: [workspace("gulf")]))
 
         #expect(notice.message.contains("`gulf`"))
+        #expect(notice.message.contains("Recreate Folder"))
+        #expect(!notice.message.contains("Restore it"))
         #expect(notice.message.contains("archive the workspace"))
         #expect(notice.tone == .warning)
         #expect(notice.dismissal == .untilDismissed)

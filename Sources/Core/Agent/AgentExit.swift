@@ -114,9 +114,11 @@ public struct AgentExit: Sendable, Hashable {
             queue above the composer. Something outside Unified Dev deleted this workspace's folder, \
             so the agent has nowhere to run, and trying again will fail the same way until the \
             folder is back. Choose Recreate Folder to build the worktree again at the same path, \
-            from its branch if the branch is still there or from a new branch of the same name cut \
-            from the base branch if it is not, and the message is sent once it is back. Choose \
-            Archive Workspace if the work there is finished.
+            from its branch if this Mac has it or a copy of it was fetched from its remote, or from a \
+            new branch of the same name cut from the base branch if the project has no remote or \
+            every remote of it answers that it has none; while the remote cannot be reached nothing \
+            is cut. The message is sent once the folder is back. Choose Archive Workspace \
+            if the work there is finished.
             """
         case .modelRefused:
             """

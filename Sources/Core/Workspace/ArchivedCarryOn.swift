@@ -73,7 +73,7 @@ public struct CarryOnPlan: Sendable, Hashable {
 
 public enum CarryOnGate {
     public static func decide(_ facts: CarryOnFacts) -> CarryOnDecision {
-        guard let source = facts.restoreSource else { return .refuse(.stillLooking) }
+        guard let source = facts.restoreSource, source.isSettled else { return .refuse(.stillLooking) }
         guard !source.canRebuild else { return .refuse(.canBeRestored) }
 
         guard let thread = facts.agentSessionID?.trimmingCharacters(in: .whitespacesAndNewlines),

@@ -452,7 +452,9 @@ extension AppModel {
     }
 
     @discardableResult
-    func restore(_ workspace: Workspace, recreating: Bool = false) async -> Bool {
+    func restore(
+        _ workspace: Workspace, recreating: Bool = false, askedFrom chat: TranscriptModel? = nil
+    ) async -> Bool {
         guard let manager else { return false }
         guard let repo = repo(for: workspace) else {
             alert = AppAlert(
@@ -506,9 +508,25 @@ extension AppModel {
             )
             alert = AppAlert(
                 title: "Could not bring \(workspace.name) back",
-                message: trouble.sentence
+                message: trouble.sentence,
+                retry: trouble.offersRetry ? retryRestoring(workspace, recreating: recreating, for: chat) : nil
             )
             return false
+        }
+    }
+
+    private func retryRestoring(
+        _ workspace: Workspace, recreating: Bool, for chat: TranscriptModel?
+    ) -> @MainActor () -> Void {
+        { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if recreating {
+                    await self.recreateFolder(of: workspace, askedFrom: chat)
+                } else {
+                    await self.restore(workspace)
+                }
+            }
         }
     }
 }
