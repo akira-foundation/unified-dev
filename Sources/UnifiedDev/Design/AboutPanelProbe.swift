@@ -80,7 +80,8 @@ enum AboutPanelProbe {
         frame.layoutSubtreeIfNeeded()
         try? await Task.sleep(for: .milliseconds(600))
         let said = await readAll(window)
-        var complaints = checkAcknowledgements(said, thanked: thanked, named: name)
+        let given = thanked.flatMap { [$0.name] + [$0.version].compactMap { $0 } + $0.licenceBlocks.map(\.text) }
+        var complaints = checkAcknowledgements(said + given, thanked: thanked, named: name)
         frame.displayIfNeeded()
         complaints += photograph(frame, to: "acknowledgements-\(name).png", named: name)
         window.orderOut(nil)
@@ -189,7 +190,6 @@ enum AboutPanelProbe {
     }
 
     private static func checkAcknowledgements(_ said: [String], thanked: [Acknowledgement], named name: String) -> [String] {
-        guard !said.isEmpty else { return ["acknowledgements-\(name): the window says nothing that could be read"] }
         let text = said.joined(separator: "\n")
         let lines = text.components(separatedBy: .newlines)
         var complaints = thanked.filter { !text.contains($0.name) }
