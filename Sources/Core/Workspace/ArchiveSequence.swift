@@ -96,8 +96,10 @@ public enum ArchiveSequence {
         stoppedCommands: [Subagent],
         allowsConfirmation: Bool
     ) -> ArchiveQuestion {
+        var current = hazards
+        current.isDeletingBranch = deleteBranch ?? hazards.isDeletingBranch
         let request = ArchiveRequest(
-            workspace: workspace, report: fresh, deleteBranch: deleteBranch, hazards: hazards,
+            workspace: workspace, report: fresh, deleteBranch: deleteBranch, hazards: current,
             stoppedCommands: stoppedCommands
         )
         return asking(request, as: .offer(request), allowsConfirmation: allowsConfirmation)

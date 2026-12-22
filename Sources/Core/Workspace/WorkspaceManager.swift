@@ -510,7 +510,7 @@ public struct WorkspaceManager: Sendable {
         deleteBranch: Bool? = nil,
         force: Bool = false,
         mergedPullRequestHead: String? = nil,
-        measuredTip: String? = nil,
+        shown: WorkspaceSafetyReport? = nil,
         archiveScriptTimeout: Duration = WorkspaceManager.archiveScriptTimeout
     ) async throws -> ArchiveKeptBranch? {
         guard workspace.state == .active else { return nil }
@@ -525,26 +525,29 @@ public struct WorkspaceManager: Sendable {
             workspace: workspace, defaultBranch: repo.defaultBranch
         )
 
-        let isPullRequestMerged = mergedPullRequestHead != nil
-        let tipAtStart = if let measuredTip { measuredTip } else {
-            await Git.revision(of: "refs/heads/\(workspace.branch)", in: repo.path)
+        let accepted = force ? shown : WorkspaceSafetyReport()
+        let scriptHadRun = accepted?.archiveScriptHasRun ?? false
+        func measure(scriptHasRun: Bool) async throws -> WorkspaceSafetyReport {
+            var measured = try await safetyReport(
+                workspace: workspace, repo: repo, mergedPullRequestHead: mergedPullRequestHead
+            )
+            measured.archiveScriptHasRun = scriptHasRun
+            return measured
         }
-        let report: WorkspaceSafetyReport?
-        if force {
-            report = try? await safetyReport(
-                workspace: workspace, repo: repo, mergedPullRequestHead: mergedPullRequestHead
-            )
-        } else {
-            let computed = try await safetyReport(
-                workspace: workspace, repo: repo, mergedPullRequestHead: mergedPullRequestHead
-            )
-            guard computed.isSafeToDiscard(
-                deletingBranch: shouldDeleteBranch, isPullRequestMerged: isPullRequestMerged
-            ) else {
-                throw WorkspaceError.unsafeToArchive(computed)
+        let report = accepted == nil
+            ? try? await measure(scriptHasRun: scriptHadRun)
+            : try await measure(scriptHasRun: scriptHadRun)
+        let consent = ArchiveConsent(
+            shown: accepted ?? report,
+            deletingBranch: shouldDeleteBranch,
+            isPullRequestMerged: mergedPullRequestHead != nil
+        )
+        func keepPlans(scriptHasRun: Bool) async throws {
+            guard try await AgentPlans.keep(worktree: workspace.path, repo: repo.path, under: consent) else {
+                throw WorkspaceError.unsafeToArchive(try await measure(scriptHasRun: scriptHasRun))
             }
-            report = computed
         }
+        if let report, !consent.covers(report) { throw WorkspaceError.unsafeToArchive(report) }
 
         if report?.preservedFolderPath != nil {
             try await store.update(workspaceID: workspace.id) { $0.archive() }
@@ -557,12 +560,13 @@ public struct WorkspaceManager: Sendable {
         )
         let archiveRuns: Bool
         switch archiveLaunch {
-        case .executable, .source: archiveRuns = true
+        case .executable, .source: archiveRuns = !scriptHadRun
         case .missing, nil: archiveRuns = false
         }
         if let archiveLaunch, archiveRuns,
            FileManager.default.fileExists(atPath: workspace.path) {
             await LoginShellPath.ready()
+            try await keepPlans(scriptHasRun: false)
             let stored = try? await store.workspace(id: workspace.id)
             let env = environment(for: workspace, repo: repo, port: stored?.port ?? workspace.port)
             let result: ShellResult
@@ -585,14 +589,11 @@ public struct WorkspaceManager: Sendable {
         try await refuseArchivingAnOrchestrator(workspace.id)
         try await store.requireWorkspaceCanBeRemoved(id: workspace.id)
         if FileManager.default.fileExists(atPath: workspace.path) {
-            let plansAreSafe = try await AgentPlans.keep(
-                worktree: workspace.path, repo: repo.path, acceptingLoss: force
-            )
-            guard plansAreSafe else {
-                throw WorkspaceError.unsafeToArchive(try await safetyReport(
-                    workspace: workspace, repo: repo, mergedPullRequestHead: mergedPullRequestHead
-                ))
+            if archiveRuns, consent.shown != nil {
+                let fresh = try await measure(scriptHasRun: true)
+                guard consent.coversWorkingCopy(of: fresh) else { throw WorkspaceError.unsafeToArchive(fresh) }
             }
+            try await keepPlans(scriptHasRun: scriptHadRun || archiveRuns)
         }
         try await removeWorktree(of: repo, at: workspace.path, force: force)
 
@@ -602,9 +603,7 @@ public struct WorkspaceManager: Sendable {
                 workspace: workspace,
                 repo: repo,
                 worktreeWasOnDisk: worktreeWasOnDisk,
-                force: force,
-                report: report,
-                tipAtStart: tipAtStart,
+                consent: consent,
                 mergedPullRequestHead: mergedPullRequestHead
             )
         } else {
@@ -620,16 +619,12 @@ public struct WorkspaceManager: Sendable {
         workspace: Workspace,
         repo: Repo,
         worktreeWasOnDisk: Bool,
-        force: Bool,
-        report: WorkspaceSafetyReport?,
-        tipAtStart: String?,
+        consent: ArchiveConsent,
         mergedPullRequestHead: String?
     ) async -> ArchiveKeptBranch? {
         let branch = workspace.branch
-        var lostNow: Int?
+        var lostNow: Set<String>?
         if worktreeWasOnDisk {
-            if (try? await Git.deleteBranch(branch, in: repo.path)) != nil { return nil }
-            let isPullRequestMerged = mergedPullRequestHead != nil
             let measured = try? await Git.safetyReport(
                 worktree: workspace.path,
                 branch: branch,
@@ -637,22 +632,16 @@ public struct WorkspaceManager: Sendable {
                 repo: repo.path,
                 mergedPullRequestHead: mergedPullRequestHead
             )
-            lostNow = measured?.commitsLostWithBranch(deletingBranch: true, isPullRequestMerged: isPullRequestMerged)
-            let currentTip = await Git.revision(of: "refs/heads/\(branch)", in: repo.path)
-            let acceptedLoss = ArchiveBranchDeletion.acceptedLoss(
-                force: force,
-                tipUnchanged: tipAtStart != nil && currentTip == tipAtStart,
-                lostAtStart: report?.commitsLostWithBranch(
-                    deletingBranch: true, isPullRequestMerged: isPullRequestMerged
-                )
+            lostNow = measured?.shasLostWithBranch(
+                deletingBranch: true, isPullRequestMerged: mergedPullRequestHead != nil
             )
-            if ArchiveBranchDeletion.forcesDeletion(lostNow: lostNow, acceptedLoss: acceptedLoss) {
+            if consent.coversDeletingBranch(losing: lostNow) {
                 try? await Git.deleteBranch(branch, in: repo.path, force: true)
                 lostNow = nil
             }
         }
         guard await Git.branchExists(branch, in: repo.path) else { return nil }
-        return ArchiveKeptBranch(branch: branch, commitsNowhereElse: lostNow)
+        return ArchiveKeptBranch(branch: branch, commitsNowhereElse: lostNow?.count)
     }
 
     private func refuseArchivingAnOrchestrator(_ id: WorkspaceID) async throws {
