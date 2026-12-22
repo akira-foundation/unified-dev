@@ -9,7 +9,8 @@ struct MarkdownCodeHeader: View {
     var command: String?
     var canRun: Bool
     var actions: TranscriptLinkActions
-    var onControls: (CGRect) -> Void
+    var onRow: (CGSize) -> Void
+    var onControls: (CGSize) -> Void
 
     var body: some View {
         HStack(spacing: Metrics.spacing) {
@@ -28,12 +29,12 @@ struct MarkdownCodeHeader: View {
                 }
                 CopyButton(text: code, title: "Copy code", size: MarkdownMetrics.iconButton)
             }
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(markdownChromeSpace)) }, action: onControls)
+            .onGeometryChange(for: CGSize.self, of: \.size, action: onControls)
         }
+        .onGeometryChange(for: CGSize.self, of: \.size, action: onRow)
         .padding(.horizontal, MarkdownMetrics.blockGap)
         .padding(.vertical, Metrics.spacing)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .coordinateSpace(.named(markdownChromeSpace))
     }
 
     private static func displayName(for language: Language) -> String {
@@ -62,7 +63,7 @@ struct MarkdownCodeFooter: View {
     var actions: TranscriptLinkActions
     var onToggle: () -> Void
     var onHeight: (CGFloat) -> Void
-    var onControls: (CGRect) -> Void
+    var onControls: (CGSize) -> Void
     var onOutput: (CGRect) -> Void
 
     var body: some View {
@@ -81,7 +82,7 @@ struct MarkdownCodeFooter: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeight)
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(markdownChromeSpace)) }, action: onControls)
+        .onGeometryChange(for: CGSize.self, of: \.size, action: onControls)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .coordinateSpace(.named(markdownChromeSpace))
     }

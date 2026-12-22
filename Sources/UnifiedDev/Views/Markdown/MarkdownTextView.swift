@@ -181,7 +181,8 @@ final class MarkdownTextOverlay {
                 MarkdownCodeHeader(
                     code: spec.code, language: spec.language, command: command,
                     canRun: chrome.runsCommands && isExpanded, actions: chrome.actions,
-                    onControls: { [weak header = host.header] in header?.controls = $0 }
+                    onRow: { [weak header = host.header] in header?.headerRow = $0 },
+                    onControls: { [weak header = host.header] in header?.headerControls = $0 }
                 )
                 .environment(\.fontScale, chrome.fontScale)
                 .environment(\.chatFont, chrome.chatFont)
@@ -193,7 +194,7 @@ final class MarkdownTextOverlay {
                     actions: chrome.actions,
                     onToggle: { chrome.onToggleFold(index) },
                     onHeight: { chrome.onFooterHeight(index, $0) },
-                    onControls: { [weak footer = host.footer] in footer?.controls = $0 },
+                    onControls: { [weak footer = host.footer] in footer?.controls = CGRect(origin: .zero, size: $0) },
                     onOutput: { [weak footer = host.footer] in footer?.selectableText = $0 }
                 )
                 .environment(\.fontScale, chrome.fontScale)
