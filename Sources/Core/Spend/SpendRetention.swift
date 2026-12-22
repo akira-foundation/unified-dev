@@ -10,7 +10,7 @@ public enum SpendRetention {
         return calendar.date(byAdding: .day, value: -days, to: today) ?? today
     }
 
-    public static func mustRebuild(storedPricedOn: String?, table: Date) -> Bool {
+    public static func mustReprice(storedPricedOn: String?, table: Date) -> Bool {
         storedPricedOn != stamp(of: table)
     }
 

@@ -40,6 +40,25 @@ func codexCount(_ output: Int) -> String {
     """
 }
 
+func indexedTurn(
+    _ key: String,
+    model: String,
+    usage: TokenUsage,
+    tier: PriceTier,
+    provider: AgentKind = .claudeCode
+) -> SpendTurn {
+    SpendTurn(
+        file: "/gone/a.jsonl",
+        key: key,
+        provider: provider,
+        day: Calendar.current.startOfDay(for: Date()),
+        model: model,
+        directory: "/Users/ada/work",
+        tier: tier,
+        usage: usage
+    )
+}
+
 struct SpendHome {
     let root: URL
 

@@ -50,9 +50,19 @@ enum SpendColumns {
 
     static let prune = "DELETE FROM usage_turns WHERE day < ?"
 
-    static let forgetEveryTurn = "DELETE FROM usage_turns"
+    static let models = "SELECT DISTINCT provider, model FROM usage_turns"
 
-    static let forgetEveryCursor = "DELETE FROM usage_files"
+    static let reprice = """
+        UPDATE usage_turns
+        SET price_tier = CASE
+            WHEN fresh_input + cache_read + cache_write_short + cache_write_long > ?1 THEN ?2
+            ELSE ?3
+        END
+        WHERE provider = ?4 AND model = ?5 AND price_tier <> CASE
+            WHEN fresh_input + cache_read + cache_write_short + cache_write_long > ?1 THEN ?2
+            ELSE ?3
+        END
+        """
 
     static let since = """
         SELECT file, day, model, directory, provider, price_tier,
@@ -98,6 +108,19 @@ enum SpendColumns {
             .int(Int64(turn.usage.cacheWriteShort)),
             .int(Int64(turn.usage.cacheWriteLong)),
             .int(Int64(turn.usage.output)),
+        ]
+    }
+
+    static func repricing(_ model: String, provider: AgentKind) -> [SQLValue] {
+        let pricing = ModelPrices.pricing(for: model, provider: provider)
+        let above = pricing?.tier(forPrompt: .max) ?? .unpriced
+        let base = pricing?.tier(forPrompt: 0) ?? .unpriced
+        return [
+            .int(Int64(pricing?.aboveTokens ?? .max)),
+            .int(Int64(above.rawValue)),
+            .int(Int64(base.rawValue)),
+            .text(provider.rawValue),
+            .text(model),
         ]
     }
 

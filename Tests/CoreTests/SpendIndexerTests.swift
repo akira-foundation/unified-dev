@@ -49,6 +49,76 @@ struct SpendIndexerTests {
         #expect(abs(long.spend.cost.freshInput - 0.050_000_5) < 0.000_001)
     }
 
+    @Test("a new price table reprices indexed turns whose transcript is gone, and deletes none")
+    func newTableRepricesInPlace() async throws {
+        let home = try SpendHome()
+        let store = try makeTestStore("indexer")
+        try await store.setSetting(SpendRetention.pricedOnKey, "0")
+        try await store.record(
+            [
+                indexedTurn("a", model: "claude-opus-5-6", usage: TokenUsage(freshInput: 1_000_000), tier: .unpriced),
+                indexedTurn("b", model: "claude-haiku-5-5", usage: TokenUsage(freshInput: 100_000), tier: .unpriced),
+                indexedTurn("c", model: "claude-haiku-5-5", usage: TokenUsage(freshInput: 100_001), tier: .base),
+                indexedTurn(
+                    "cached", model: "claude-haiku-5-5",
+                    usage: TokenUsage(freshInput: 1, cacheRead: 40_000, cacheWriteShort: 40_000, cacheWriteLong: 40_000),
+                    tier: .base
+                ),
+                indexedTurn(
+                    "short", model: "gpt-6.2-sol", usage: TokenUsage(freshInput: 272_000),
+                    tier: .unpriced, provider: .codex
+                ),
+                indexedTurn(
+                    "long", model: "gpt-6.2-sol", usage: TokenUsage(freshInput: 272_001),
+                    tier: .base, provider: .codex
+                ),
+                indexedTurn("d", model: "claude-unpublished", usage: TokenUsage(freshInput: 10), tier: .base),
+            ],
+            reaching: TranscriptCursor(
+                path: "/gone/a.jsonl", provider: .claudeCode, size: 1, modifiedAt: Date(), offset: 1
+            )
+        )
+
+        let indexer = SpendIndexer(store: store, home: home.root)
+        let first = try await indexer.refresh()
+        let second = try await indexer.refresh()
+
+        #expect(first.repriced)
+        #expect(!second.repriced)
+        let days = try await store.spendDays(since: Date(timeIntervalSince1970: 0))
+        #expect(days.map(\.turns).reduce(0, +) == 7)
+        let opus = try #require(days.first { $0.model == "claude-opus-5-6" })
+        #expect(opus.spend.cost.total == 4)
+        #expect(!opus.spend.hasUnpricedTokens)
+        let haiku = days.filter { $0.model == "claude-haiku-5-5" }
+        #expect(haiku.first { $0.tier == .base }?.usage.freshInput == 100_000)
+        #expect(haiku.first { $0.tier == .longPrompt }?.usage.freshInput == 100_002)
+        #expect(haiku.first { $0.tier == .longPrompt }?.turns == 2)
+        let codex = days.filter { $0.model == "gpt-6.2-sol" }
+        #expect(codex.first { $0.tier == .base }?.usage.freshInput == 272_000)
+        #expect(codex.first { $0.tier == .unpriced }?.usage.freshInput == 272_001)
+        #expect(days.first { $0.model == "claude-unpublished" }?.tier == .unpriced)
+    }
+
+    @Test("turns indexed under the current table are left as they are")
+    func currentTableRepricesNothing() async throws {
+        let home = try SpendHome()
+        let store = try makeTestStore("indexer")
+        try await store.setSetting(
+            SpendRetention.pricedOnKey, SpendRetention.stamp(of: ModelPrices.measuredOn)
+        )
+        try await store.record(
+            [indexedTurn("a", model: "claude-opus-5-6", usage: TokenUsage(freshInput: 10), tier: .unpriced)],
+            reaching: TranscriptCursor(
+                path: "/gone/a.jsonl", provider: .claudeCode, size: 1, modifiedAt: Date(), offset: 1
+            )
+        )
+        let outcome = try await SpendIndexer(store: store, home: home.root).refresh()
+        #expect(!outcome.repriced)
+        let days = try await store.spendDays(since: Date(timeIntervalSince1970: 0))
+        #expect(days.map(\.tier) == [.unpriced])
+    }
+
     @Test("two turns with no response id of their own are two turns, not one")
     func idlessTurnsStayApart() async throws {
         let home = try SpendHome()
