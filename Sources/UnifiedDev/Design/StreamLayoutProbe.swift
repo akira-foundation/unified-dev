@@ -67,7 +67,7 @@ enum StreamLayoutProbe {
         let finished = MarkdownSelectionProbe.textViews(in: host).first
         let tenths = buckets(samples)
         let first = tenths.first?.layout ?? 0, last = tenths.last?.layout ?? 0
-        let passStart = tenths.prefix(2).map(\.pass).min() ?? 0, passEnd = tenths.last?.pass ?? 0
+        let passStart = tenths.prefix(2).map(\.passMedian).min() ?? 0, passEnd = tenths.last?.passMedian ?? 0
         let passHolds = passEnd <= passStart * passGrowthLimit + 0.5
         let matches = streamed == finished?.textStorage?.string && streamedHeight == finished?.frame.height
             && heights.shown == heights.measured && heights.shown == streamedHeight
@@ -115,6 +115,7 @@ enum StreamLayoutProbe {
         var layout: Double
         var parse: Double
         var pass: Double
+        var passMedian: Double
 
         var report: JSONValue {
             .object([
@@ -122,6 +123,7 @@ enum StreamLayoutProbe {
                 "layoutMsPerFlush": .number(layout),
                 "parseMsPerFlush": .number(parse),
                 "passMsPerFlush": .number(pass),
+                "passMedianMs": .number(passMedian),
             ])
         }
     }
@@ -135,7 +137,8 @@ enum StreamLayoutProbe {
                 upTo: slice.last?.length ?? 0,
                 layout: slice.reduce(0) { $0 + $1.layout } / count,
                 parse: slice.reduce(0) { $0 + $1.parse } / count,
-                pass: slice.reduce(0) { $0 + $1.pass } / count
+                pass: slice.reduce(0) { $0 + $1.pass } / count,
+                passMedian: slice.map(\.pass).sorted()[slice.count / 2]
             )
         }
     }
