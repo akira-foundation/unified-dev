@@ -32,7 +32,9 @@ public enum MergeArchivePolicy {
         let own = workspaceBranch.trimmingCharacters(in: .whitespacesAndNewlines)
         let head = pullRequest.branch.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !own.isEmpty, !head.isEmpty, !isLongLived(own) else { return false }
-        return head == own || (pullRequest.isFromFork == true && own.hasSuffix("-\(head)"))
+        guard head != own else { return true }
+        guard pullRequest.isFromFork == true, let owner = pullRequest.author, !owner.isEmpty else { return false }
+        return own == "\(owner)-\(head)"
     }
 
     public static func isLongLived(_ branch: String) -> Bool {

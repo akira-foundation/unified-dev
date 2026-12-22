@@ -6,6 +6,7 @@ public struct MergeArchiveWaits: Sendable, Equatable {
         case keepWaiting
         case archive(pullRequest: Int)
         case dropStopped
+        case dropMoved
     }
 
     public static let recheckInterval = Duration.seconds(15)
@@ -66,7 +67,7 @@ public struct MergeArchiveWaits: Sendable, Equatable {
         guard let pullRequest = pullRequests[id] else { return .notWaiting }
         if let waitedOn = ownBranches[id], let ownBranch, waitedOn != ownBranch {
             forget(id)
-            return .notWaiting
+            return .dropMoved
         }
         if wasStopped {
             forget(id)

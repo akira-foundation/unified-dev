@@ -4,7 +4,7 @@ import Foundation
 
 @Suite("A merge archives only the workspace whose own branch it merged")
 struct MergeArchiveOwnBranchTests {
-    private func pullRequest(_ branch: String, isFromFork: Bool? = nil) -> PullRequest {
+    private func pullRequest(_ branch: String, isFromFork: Bool? = nil, author: String? = nil) -> PullRequest {
         PullRequest(
             number: 11,
             title: "Archive on merge",
@@ -12,6 +12,7 @@ struct MergeArchiveOwnBranchTests {
             state: "MERGED",
             branch: branch,
             closedAt: Date(),
+            author: author,
             isFromFork: isFromFork
         )
     }
@@ -56,16 +57,23 @@ struct MergeArchiveOwnBranchTests {
 
     @Test("a fork's pull request checked out under its owner's name archives that workspace")
     func archivesAForkCheckedOutUnderItsOwnersName() {
-        let fork = pullRequest("fix/12-x", isFromFork: true)
+        let fork = pullRequest("fix/12-x", isFromFork: true, author: "alice")
         #expect(decide(fork, workspaceBranch: "alice-fix/12-x") == .archiveNow)
-        #expect(decide(pullRequest("fix/12-x", isFromFork: false), workspaceBranch: "alice-fix/12-x") == .forget)
+        #expect(decide(pullRequest("fix/12-x", isFromFork: false, author: "alice"), workspaceBranch: "alice-fix/12-x") == .forget)
+        #expect(decide(pullRequest("fix/12-x", isFromFork: true), workspaceBranch: "alice-fix/12-x") == .forget)
+    }
+
+    @Test("a fork's head that only ends another workspace's branch does not archive it")
+    func keepsAWorkspaceWhoseBranchOnlyEndsInAForkHead() {
+        let fork = pullRequest("login", isFromFork: true, author: "alice")
+        #expect(decide(fork, workspaceBranch: "perf-login") == .forget)
     }
 
     @Test("a pull request or a workspace with no branch named is not archived")
     func keepsWhatNamesNoBranch() {
         #expect(decide(pullRequest(""), workspaceBranch: "feat/337-archive-on-merge") == .forget)
         #expect(decide(pullRequest("feat/337-archive-on-merge"), workspaceBranch: " ") == .forget)
-        #expect(decide(pullRequest("", isFromFork: true), workspaceBranch: "alice-") == .forget)
+        #expect(decide(pullRequest("", isFromFork: true, author: "alice"), workspaceBranch: "alice-") == .forget)
     }
 
     @Test("a wait whose workspace moved to another branch is dropped rather than archived")
@@ -78,7 +86,7 @@ struct MergeArchiveOwnBranchTests {
             id, isAgentMidTurn: false, isCommandRunning: false, wasStopped: false, ownBranch: "feat/338-next"
         )
 
-        #expect(moved == .notWaiting)
+        #expect(moved == .dropMoved)
         #expect(waits.ids.isEmpty)
     }
 

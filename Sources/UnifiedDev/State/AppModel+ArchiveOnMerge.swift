@@ -58,6 +58,8 @@ extension AppModel {
             return
         case .keepWaiting:
             watchMergeWaits()
+        case .dropMoved:
+            try? await store?.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
         case .dropStopped:
             try? await store?.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
             notice = Notice(
