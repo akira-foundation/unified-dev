@@ -129,14 +129,13 @@ public struct WorkSuggestionLaunch: Sendable {
     static func owner(
         of suggestion: WorkSuggestion, spawnID: String, store: Store
     ) async throws -> (WorkspaceOrigin, BridgeIdentity) {
-        guard let parent = suggestion.workspaceID else {
-            return (.ownerClient(spawnToolUseID: spawnID), BridgeIdentity(ownerSession: suggestion.sessionID))
-        }
-        let identity = BridgeIdentity(sessionID: suggestion.sessionID, workspaceID: parent, role: .workspace)
-        guard try await store.workspace(id: parent)?.origin.isAgentSpawned != true else {
-            return (.ownerClient(spawnToolUseID: spawnID), identity)
-        }
-        return (.agent(parentWorkspaceID: parent, spawnToolUseID: spawnID), identity)
+        let owners = (WorkspaceOrigin.ownerClient(spawnToolUseID: spawnID), BridgeIdentity(ownerSession: suggestion.sessionID))
+        guard let parent = suggestion.workspaceID else { return owners }
+        guard try await store.workspace(id: parent)?.origin.isAgentSpawned != true else { return owners }
+        return (
+            .agent(parentWorkspaceID: parent, spawnToolUseID: spawnID),
+            BridgeIdentity(sessionID: suggestion.sessionID, workspaceID: parent, role: .workspace)
+        )
     }
 
     private func here(

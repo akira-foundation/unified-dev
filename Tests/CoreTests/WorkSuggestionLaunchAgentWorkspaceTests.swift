@@ -77,6 +77,7 @@ struct WorkSuggestionLaunchAgentWorkspaceTests {
             prompt: WorkSuggestionBrief.task(from: s.prompt), name: WorkspaceName.given(s.title)
         ).spawnID(suggestion: s.id))
         #expect(try await f.store.countWorkspaces(startedBy: f.helper.id) == 0)
+        #expect(try await f.store.unspentWorkspaceDoneWatches(targetWorkspaceID: born.id).map(\.watcherSessionID) == [f.chat.id])
 
         let bornChat = try await f.store.upsert(Session(workspaceID: born.id, title: "Keep the last row"))
         let whoami = await WhoamiTool().call(
@@ -129,5 +130,31 @@ struct WorkSuggestionLaunchAgentWorkspaceTests {
         #expect(result.isError)
         #expect(result.text.contains("itself started by an agent"))
         #expect(recorded.origins.count == startedByCard)
+    }
+
+    @Test("the workspace the card started is the owner's, so its own agent may start workspaces like any other")
+    func clickedWorkspaceIsNotAGrandchild() async throws {
+        let f = try await fixture("agent-card-born-starts")
+        let s = try await suggest(f, target: .project(f.almanac.id))
+        let recorded = Recorded()
+        let outcome = await creatingRows(f.store, origins: recorded).launch(s.id, as: .newWorkspace, store: f.store)
+        guard case .startedWorkspace(let bornID, _)? = outcome.startedSuggestion?.state else { Issue.record("\(outcome)"); return }
+        let bornChat = try await f.store.upsert(Session(workspaceID: bornID, title: "Keep the last row"))
+
+        let tool = WorkspaceStartTool(start: { order, project, _, origin in
+            recorded.append(origin)
+            return StartedWorkspaceSummary(
+                workspaceID: WorkspaceID("w-child"), name: order.name ?? "Child", branch: "child", path: project.path
+            )
+        })
+        let result = await tool.call(
+            MCPRequest(id: .number(3), method: "workspace_start", params: .object([
+                "prompt": .string("Write the release note."),
+            ])),
+            as: BridgeIdentity(sessionID: bornChat.id, workspaceID: bornID, role: .workspace), store: f.store
+        )
+
+        #expect(!result.isError, "\(result.text)")
+        #expect(recorded.origins.last?.parentWorkspaceID == bornID)
     }
 }
