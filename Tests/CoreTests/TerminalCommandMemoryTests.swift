@@ -117,9 +117,18 @@ struct ProcessTableTests {
         #expect(table.foregroundCommand(ofShell: 40123) == "php artisan serve")
     }
 
+    private func firstAnswer(within limit: Duration = .seconds(120)) async -> ProcessTable? {
+        let end = ContinuousClock.now + limit
+        repeat {
+            if let table = await ProcessTable.current() { return table }
+            try? await Task.sleep(for: .milliseconds(250))
+        } while ContinuousClock.now < end
+        return nil
+    }
+
     @Test("The real ps answers in the shape the parser expects")
     func againstTheMachine() async throws {
-        let table = try #require(await ProcessTable.current())
+        let table = try #require(await firstAnswer())
         let mine = try #require(table.rows.first { $0.pid == getpid() })
         #expect(mine.parent == getppid())
         #expect(!mine.command.isEmpty)

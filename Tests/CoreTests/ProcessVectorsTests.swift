@@ -37,16 +37,16 @@ struct ProcessVectorsTests {
         #expect(Mirror(reflecting: vector).children.map(\.label) == ["pid"])
     }
 
-    @Test func aRunningProcessIsNotAZombieAndAReapedOneCountsAsGone() async throws {
+    @Test func aRunningProcessIsNotEndingAndAReapedOneCountsAsGone() async throws {
         let sleeper = try ChildProcess("/bin/sleep", ["30"])
-        let whileRunning = ProcessVectors.isZombie(sleeper.process.processIdentifier)
+        let whileRunning = ProcessVectors.isEnding(pid: sleeper.process.processIdentifier)
         await sleeper.stop()
 
         #expect(!whileRunning)
-        #expect(ProcessVectors.isZombie(sleeper.process.processIdentifier))
+        #expect(ProcessVectors.isEnding(pid: sleeper.process.processIdentifier))
     }
 
-    @Test func aChildNobodyHasWaitedForIsAZombie() async throws {
+    @Test func aChildNobodyHasWaitedForIsEnding() async throws {
         var spawned: pid_t = 0
         let path = strdup("/usr/bin/true")
         defer { free(path) }
@@ -57,12 +57,12 @@ struct ProcessVectorsTests {
         defer { waitpid(child, nil, 0) }
 
         var attempts = 0
-        while !ProcessVectors.isZombie(child), attempts < 1_000 {
+        while !ProcessVectors.isEnding(pid: child), attempts < 1_000 {
             attempts += 1
             try await Task.sleep(for: .milliseconds(10))
         }
 
-        #expect(ProcessVectors.isZombie(child))
+        #expect(ProcessVectors.isEnding(pid: child))
     }
 
     @Test func onlyTheUnreadableAreReadAgainAndOnlyWhileAnyRemain() {
@@ -75,7 +75,7 @@ struct ProcessVectorsTests {
                 calls[pid, default: 0] += 1
                 return pid == 1 || calls[pid, default: 0] > 1 ? .strings(["x"]) : .unreadable
             },
-            isZombie: { _ in false },
+            isEnding: { _ in false },
             pause: { pauses += 1 }
         )
 
@@ -92,7 +92,7 @@ struct ProcessVectorsTests {
                 reads += 1
                 return reads < 3 ? .unreadable : .strings(["sleep"])
             },
-            isZombie: { _ in false },
+            isEnding: { _ in false },
             pause: {}
         )
 
@@ -101,18 +101,58 @@ struct ProcessVectorsTests {
 
     @Test func aProcessThatNeverBecomesReadableIsReportedUnreadable() {
         let vectors = ProcessVectors.settle(
-            pids: [7], rereads: 3, read: { _ in .unreadable }, isZombie: { _ in false }, pause: {}
+            pids: [7], rereads: 3, read: { _ in .unreadable }, isEnding: { _ in false }, pause: {}
         )
 
         #expect(vectors == [ProcessVector(pid: 7, strings: nil)])
     }
 
     @Test func aProcessThatExitsOrDiesWhileBeingReadIsDropped() {
-        let gone = ProcessVectors.settle(pids: [7], read: { _ in .gone }, isZombie: { _ in false }, pause: {})
-        let zombie = ProcessVectors.settle(pids: [7], read: { _ in .unreadable }, isZombie: { _ in true }, pause: {})
+        let gone = ProcessVectors.settle(pids: [7], read: { _ in .gone }, isEnding: { _ in false }, pause: {})
+        let zombie = ProcessVectors.settle(pids: [7], read: { _ in .unreadable }, isEnding: { _ in true }, pause: {})
 
         #expect(gone.isEmpty)
         #expect(zombie.isEmpty)
+    }
+
+    @Test func aProcessStillTearingDownCountsAsEndingThoughItIsNotYetAZombie() {
+        #expect(ProcessVectors.isEnding(status: Int8(SRUN), flags: P_WEXIT | P_LP64))
+        #expect(ProcessVectors.isEnding(status: Int8(SZOMB), flags: P_LP64))
+        #expect(!ProcessVectors.isEnding(status: Int8(SRUN), flags: P_LP64 | P_EXEC))
+        #expect(!ProcessVectors.isEnding(status: Int8(SSLEEP), flags: 0))
+    }
+
+    @Test func aTableThatGrewBetweenMeasuringAndReadingIsReadAgain() {
+        var reads = 0
+        let rows = ProcessVectors.readTable(attempts: 5) { () -> ProcessVectors.TableRead<Int> in
+            reads += 1
+            return reads < 3 ? .grew : .rows([1, 2])
+        }
+
+        #expect(rows == [1, 2])
+        #expect(reads == 3)
+    }
+
+    @Test func aTableThatKeepsGrowingGivesUpAfterItsAttempts() {
+        var reads = 0
+        let rows = ProcessVectors.readTable(attempts: 4) { () -> ProcessVectors.TableRead<Int> in
+            reads += 1
+            return .grew
+        }
+
+        #expect(rows == nil)
+        #expect(reads == 4)
+    }
+
+    @Test func aTableThatCannotBeReadIsNotAskedAgain() {
+        var reads = 0
+        let rows = ProcessVectors.readTable(attempts: 4) { () -> ProcessVectors.TableRead<Int> in
+            reads += 1
+            return .failed
+        }
+
+        #expect(rows == nil)
+        #expect(reads == 1)
     }
 
     @Test func theArgumentCountAndEveryStringAreRead() {
