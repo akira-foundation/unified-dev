@@ -7,20 +7,20 @@ struct SoftwareUpdateTests {
     private static let releaseJSON = """
     {
       "tag_name": "v1.5.0",
-      "html_url": "https://github.com/akira-foundation/unified-dev-swift/releases/tag/v1.5.0",
+      "html_url": "https://github.com/akira-foundation/unified-dev/releases/tag/v1.5.0",
       "body": "### Features\\n\\n- Something new",
       "prerelease": false,
       "draft": false,
       "assets": [
         {
           "name": "unified_dev_1.5.0_aarch64.dmg",
-          "browser_download_url": "https://github.com/akira-foundation/unified-dev-swift/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.dmg",
+          "browser_download_url": "https://github.com/akira-foundation/unified-dev/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.dmg",
           "size": 9000,
           "digest": null
         },
         {
           "name": "unified_dev_1.5.0_aarch64.zip",
-          "browser_download_url": "https://github.com/akira-foundation/unified-dev-swift/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.zip",
+          "browser_download_url": "https://github.com/akira-foundation/unified-dev/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.zip",
           "size": 4096,
           "digest": "sha256:9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08"
         }
@@ -165,7 +165,7 @@ struct SoftwareUpdateTests {
     @Test("Only github.com over https is trusted for the release page and its downloads")
     func onlyGitHubURLsAreTrusted() throws {
         let foreignPage = Self.releaseJSON.replacingOccurrences(
-            of: "https://github.com/akira-foundation/unified-dev-swift/releases/tag/v1.5.0",
+            of: "https://github.com/akira-foundation/unified-dev/releases/tag/v1.5.0",
             with: "file:///Applications/Calculator.app"
         )
         #expect(throws: GitHubRelease.DecodingTrouble.unreadable) {
@@ -173,7 +173,7 @@ struct SoftwareUpdateTests {
         }
 
         let foreignAsset = Self.releaseJSON.replacingOccurrences(
-            of: "https://github.com/akira-foundation/unified-dev-swift/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.zip",
+            of: "https://github.com/akira-foundation/unified-dev/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.zip",
             with: "http://evil.example/unified_dev_1.5.0_aarch64.zip"
         )
         let release = try release(foreignAsset)

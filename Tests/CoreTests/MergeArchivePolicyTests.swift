@@ -8,7 +8,7 @@ struct MergeArchivePolicyTests {
         PullRequest(
             number: number,
             title: "Archive on merge",
-            url: "https://github.com/akira-foundation/unified-dev-swift/pull/\(number)",
+            url: "https://github.com/akira-foundation/unified-dev/pull/\(number)",
             state: state,
             branch: "feat/337-archive-on-merge",
             closedAt: state == "OPEN" ? nil : Date()

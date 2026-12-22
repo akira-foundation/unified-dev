@@ -12,10 +12,10 @@ struct CloneTargetTests {
 
     @Test("an https address lands in a folder named after the repository")
     func httpsAddress() {
-        let target = verdict("https://github.com/akira-foundation/unified-dev-swift.git").target
+        let target = verdict("https://github.com/akira-foundation/unified-dev.git").target
 
-        #expect(target?.name == "unified-dev-swift")
-        #expect(target?.destination == "/Users/someone/Projects/unified-dev-swift")
+        #expect(target?.name == "unified-dev")
+        #expect(target?.destination == "/Users/someone/Projects/unified-dev")
     }
 
     @Test("the .git suffix is optional, and a trailing slash does not become the name")
@@ -139,7 +139,7 @@ struct CloneTargetTests {
 
     @Test("something that is not an address at all is refused rather than handed to git")
     func refusesNonAddress() {
-        #expect(verdict("unified-dev-swift") == .refuse(.unsupported("unified-dev-swift")))
+        #expect(verdict("unified-dev") == .refuse(.unsupported("unified-dev")))
         #expect(verdict("github.com") == .refuse(.unsupported("github.com")))
     }
 

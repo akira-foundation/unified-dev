@@ -18,7 +18,7 @@ struct PullRequestStandingTests {
         PullRequest(
             number: 213,
             title: "The pull request bar announces where the work stands",
-            url: "https://github.com/akira-foundation/unified-dev-swift/pull/213",
+            url: "https://github.com/akira-foundation/unified-dev/pull/213",
             state: state,
             isDraft: isDraft,
             mergeable: mergeable,
