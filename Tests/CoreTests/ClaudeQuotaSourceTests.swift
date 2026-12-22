@@ -137,8 +137,8 @@ struct ClaudeQuotaSourceTests {
         #expect(plan == "Ultra")
     }
 
-    @Test("an API key in the session's environment names no plan even when the cache answers")
-    func apiKeyIgnoresTheFiles() async throws {
+    @Test("an API key the launch clears leaves the files naming the plan when the cache answers")
+    func aClearedApiKeyKeepsTheFiles() async throws {
         let cached = """
             {"oauthAccount":{"organizationType":"claude_max","organizationRateLimitTier":"default_claude_max_20x"},\
             "cachedUsageUtilization":{"fetchedAtMs":\(fetchedAtMs),\
@@ -147,7 +147,7 @@ struct ClaudeQuotaSourceTests {
         let plan = try await reportedPlan(
             answer: nil, identity: cached, environment: ["ANTHROPIC_API_KEY": "fixture"]
         )
-        #expect(plan == nil)
+        #expect(plan == "Ultra")
     }
 
     @Test("an empty value in the environment leaves the files in charge")
