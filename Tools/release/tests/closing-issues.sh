@@ -87,7 +87,7 @@ done
 for arguments in "" "issues" "issues $repository $references" "issues not-a-repository $references $body" \
   "issues $repository $work/missing $body" "issues $repository $references $work/missing" \
   "comment" "comment 12" "comment abc release/1.3.3" "comment 0 release/1.3.3" "comment 12 develop" \
-  "comment 12 main" "comment 12 release/" "comment 12 release/next" "comment 12 release/1" "comment 12 milestone/" "sideways a b"; do
+  "comment 12 main" "comment 12 release/" "comment 12 release/next" "comment 12 release/1" "comment 12 release/1.3" "comment 12 release/2.0.0.1" "comment 12 release/v1.3.3" "comment 12 release/1.3.3/x" "comment 12 release/1.3.3-" "comment 12 release/1.3.3-." "comment 12 xrelease/1.3.3" "comment 12 milestone/" "sideways a b"; do
   code=0
   zsh "$tool" ${(z)arguments} >/dev/null 2>&1 || code=$?
   (( code == 2 )) || no "'$arguments' exited $code rather than 2"
@@ -101,7 +101,9 @@ expect_comment() {
 }
 
 expect_comment "a release branch" "Fixed by #776 in release/1.3.3; ships in v1.3.3." 776 release/1.3.3
-expect_comment "a release branch of four parts" "Fixed by #9 in release/2.0.0.1; ships in v2.0.0.1." 9 release/2.0.0.1
+expect_comment "an upper case prerelease" "Fixed by #9 in release/1.3.3-RC.1; ships in v1.3.3-RC.1." 9 release/1.3.3-RC.1
+expect_comment "a hyphenated prerelease" "Fixed by #9 in release/1.4.0-beta-2; ships in v1.4.0-beta-2." 9 release/1.4.0-beta-2
+expect_comment "a nested milestone" "Fixed by #9 in milestone/a/b; ships when that milestone is released." 9 milestone/a/b
 expect_comment "a prerelease branch" "Fixed by #9 in release/1.4.0-rc.1; ships in v1.4.0-rc.1." 9 release/1.4.0-rc.1
 expect_comment "a milestone branch" "Fixed by #12 in milestone/profiles; ships when that milestone is released." 12 milestone/profiles
 
@@ -167,7 +169,7 @@ run_step() {
   : > "$work/fake/closed"
   step_code=0
   step_output="$(cd "$root" && PATH="$fake:$PATH" FAKE_DIR="$work/fake" FAKE_REPO="$repository" FAKE_NUMBER=776 \
-    RUNNER_TEMP="$work/runner" REPO="$repository" NUMBER=776 BASE=release/1.3.3 BODY="$text" GH_TOKEN=unused \
+    RUNNER_TEMP="$work/runner" REPO="$repository" NUMBER=776 BASE="${step_base:-release/1.3.3}" BODY="$text" GH_TOKEN=unused \
     bash -e "$step" 2>&1)" || step_code=$?
   step_closed="$(<"$work/fake/closed")"
 }
@@ -190,6 +192,11 @@ run_step "" "Closes #1 and closes #2" $'1 open false\n2 open false' "1"
 
 run_step "" "Tidies the panel." "" ""
 (( step_code == 0 )) && [[ -z "$step_closed" ]] || no "a pull request naming no issue closed something or failed"
+
+step_base=release/next run_step "" "Tidies the panel." "" ""
+(( step_code == 0 )) || no "a pull request naming no issue failed on a release branch not named for a version: $step_output"
+step_base=release/next run_step "" "Closes #1" $'1 open false' ""
+(( step_code != 0 )) && [[ -z "$step_closed" ]] || no "a release branch not named for a version closed '$step_closed' or did not fail"
 
 (( failed == 0 )) || exit 1
 print -- "closing-issues: ok"

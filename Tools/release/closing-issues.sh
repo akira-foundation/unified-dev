@@ -134,7 +134,7 @@ issues() {
 comment() {
   (( $# == 2 )) || usage
   [[ "$1" =~ '^[1-9][0-9]*$' ]] || { print -u2 -- "$program: not a pull request: '$1'"; exit 2; }
-  if [[ "$2" =~ '^release/([0-9]+(\.[0-9]+)+(-[0-9a-z.]+)?)$' ]]; then
+  if [[ "$2" =~ '^release/([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]*[0-9A-Za-z])?)$' ]]; then
     print -r -- "Fixed by #$1 in $2; ships in v${match[1]}."
     return 0
   fi

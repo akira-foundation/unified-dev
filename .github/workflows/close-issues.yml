@@ -43,11 +43,11 @@ jobs:
             --jq '.closingIssuesReferences[] | "\(.repository.owner.login)/\(.repository.name)#\(.number)"' > "$references"
           printf '%s\n' "$BODY" > "$body"
           issues="$(zsh Tools/release/closing-issues.sh issues "$REPO" "$references" "$body")"
-          comment="$(zsh Tools/release/closing-issues.sh comment "$NUMBER" "$BASE")"
           if [ -z "$issues" ]; then
             echo "#$NUMBER closes no issue of $REPO."
             exit 0
           fi
+          comment="$(zsh Tools/release/closing-issues.sh comment "$NUMBER" "$BASE")"
           failed=0
           for issue in $issues; do
             if ! found="$(gh api "repos/$REPO/issues/$issue" --jq '[.state, (.pull_request != null)] | @tsv')"; then

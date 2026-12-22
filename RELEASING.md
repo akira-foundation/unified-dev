@@ -374,7 +374,9 @@ the comment `Fixed by #<pr> in release/X.Y.Z; ships in vX.Y.Z.`, or for a milest
 `Fixed by #<pr> in milestone/<name>; ships when that milestone is released.`, and leaves alone an
 issue that is already closed, a number that is a pull request, and a number it cannot read. An
 issue it fails to close is reported, the rest are still tried, and the run then fails. A release
-branch not named for a version fails the run before anything is closed. It never reopens anything.
+branch named other than `release/X.Y.Z` or `release/X.Y.Z-<prerelease>`, the versions
+`release.yml` builds, fails the run before anything is closed, and only when there is an issue to
+close. It never reopens anything.
 
 `Tools/release/closing-issues.sh` decides which issues those are. It takes the pull request's
 `closingIssuesReferences` when GitHub recorded any, and otherwise reads the body for
