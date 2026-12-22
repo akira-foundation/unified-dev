@@ -107,13 +107,15 @@ final class MarkdownTextOverlay {
         let held = selected.map { storage.mutableString.substring(with: $0) }
         if let old = content, new.source === old,
            let splice = MarkdownSettledPrefix.splice(kept: new.keptLength, shown: storage.length, built: new.attributed.length) {
-            storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
+            MarkdownStreamStages.timed(.edit) {
+                storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
+            }
         } else {
-            storage.setAttributedString(new.attributed)
+            MarkdownStreamStages.timed(.edit) { storage.setAttributedString(new.attributed) }
         }
         Self.restore(selected, holding: held, in: view, storage: storage)
         view.needsLayout = true
-        view.needsDisplay = true
+        MarkdownStreamStages.timed(.display) { view.needsDisplay = true }
     }
 
     private static func restore(_ selected: [NSRange], holding held: [String], in view: LinkTextView, storage: NSTextStorage) {

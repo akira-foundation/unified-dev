@@ -195,7 +195,7 @@ final class LinkTextView: NSTextView, HoverQuickLookSource {
     }
 
     override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
+        MarkdownStreamStages.timed(.resize) { super.setFrameSize(newSize) }
         if markdown != nil { needsLayout = true }
     }
 

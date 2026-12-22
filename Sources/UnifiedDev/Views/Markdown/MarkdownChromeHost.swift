@@ -6,6 +6,10 @@ final class MarkdownChromeHost: NSHostingView<AnyView> {
     var controls: CGRect = .null
     var selectableText: CGRect = .null
 
+    override func layout() {
+        MarkdownStreamStages.timed(.hosts) { super.layout() }
+    }
+
     override func resetCursorRects() {
         super.resetCursorRects()
         addCursorRect(bounds, cursor: .arrow)
