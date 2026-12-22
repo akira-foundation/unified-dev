@@ -370,10 +370,11 @@ nine issues of 1.3.1 had to be closed by hand.
 closed into a `release/*` or `milestone/*` branch, does nothing unless it was merged, and runs with
 `issues: write` and `pull-requests: read` and nothing more. It skips a pull request from a fork,
 whose token could not close anything. It closes each issue as completed with
-the comment `Fixed by #<pr> in <base>; ships in the next <base> release.`, and leaves alone an
+the comment `Fixed by #<pr> in release/X.Y.Z; ships in vX.Y.Z.`, or for a milestone
+`Fixed by #<pr> in milestone/<name>; ships when that milestone is released.`, and leaves alone an
 issue that is already closed, a number that is a pull request, and a number it cannot read. An
-issue it fails to close is reported, the rest are still tried, and the run then fails. It never
-reopens anything.
+issue it fails to close is reported, the rest are still tried, and the run then fails. A release
+branch not named for a version fails the run before anything is closed. It never reopens anything.
 
 `Tools/release/closing-issues.sh` decides which issues those are. It takes the pull request's
 `closingIssuesReferences` when GitHub recorded any, and otherwise reads the body for

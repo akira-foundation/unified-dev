@@ -87,16 +87,23 @@ done
 for arguments in "" "issues" "issues $repository $references" "issues not-a-repository $references $body" \
   "issues $repository $work/missing $body" "issues $repository $references $work/missing" \
   "comment" "comment 12" "comment abc release/1.3.3" "comment 0 release/1.3.3" "comment 12 develop" \
-  "comment 12 main" "comment 12 release/" "sideways a b"; do
+  "comment 12 main" "comment 12 release/" "comment 12 release/next" "comment 12 release/1" "comment 12 milestone/" "sideways a b"; do
   code=0
   zsh "$tool" ${(z)arguments} >/dev/null 2>&1 || code=$?
   (( code == 2 )) || no "'$arguments' exited $code rather than 2"
 done
 
-[[ "$(zsh "$tool" comment 776 release/1.3.3)" == "Fixed by #776 in release/1.3.3; ships in the next release/1.3.3 release." ]] \
-  || no "the comment for a release branch is not the agreed text"
-[[ "$(zsh "$tool" comment 12 milestone/profiles)" == "Fixed by #12 in milestone/profiles; ships in the next milestone/profiles release." ]] \
-  || no "the comment for a milestone branch is not the agreed text"
+expect_comment() {
+  local label=$1 expected=$2 got
+  shift 2
+  got="$(zsh "$tool" comment "$@")"
+  [[ "$got" == "$expected" ]] || no "$label: expected '$expected', got '$got'"
+}
+
+expect_comment "a release branch" "Fixed by #776 in release/1.3.3; ships in v1.3.3." 776 release/1.3.3
+expect_comment "a release branch of four parts" "Fixed by #9 in release/2.0.0.1; ships in v2.0.0.1." 9 release/2.0.0.1
+expect_comment "a prerelease branch" "Fixed by #9 in release/1.4.0-rc.1; ships in v1.4.0-rc.1." 9 release/1.4.0-rc.1
+expect_comment "a milestone branch" "Fixed by #12 in milestone/profiles; ships when that milestone is released." 12 milestone/profiles
 
 permissions="$(awk '/^permissions:/ { on = 1; next } on && /^[^ ]/ { exit } on && NF' "$workflow" | sed 's/^ *//' | sort | paste -sd ' ' -)"
 [[ "$permissions" == "issues: write pull-requests: read" ]] \
@@ -165,7 +172,7 @@ run_step() {
   step_closed="$(<"$work/fake/closed")"
 }
 
-agreed="Fixed by #776 in release/1.3.3; ships in the next release/1.3.3 release."
+agreed="Fixed by #776 in release/1.3.3; ships in v1.3.3."
 run_step "" $'Closes #1, fixes #2, fixes #3, fixes #4, fixes #5\nFixes someone/else#6' \
   $'1 open false\n2 closed false\n3 open true\n5 open false\n6 open false' ""
 (( step_code == 0 )) || no "the step failed on issues it should only skip: $step_output"
