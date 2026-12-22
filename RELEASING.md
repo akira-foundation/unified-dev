@@ -359,6 +359,32 @@ head, so it cannot keep squash for `fix/*` and refuse it for `merge/*` on the sa
   become reachable again. A commit whose message says `[skip ci]` skips the check, so a squash
   whose body carries those words is not seen.
 
+## Closing the issues a release fix fixes
+
+GitHub closes an issue from `Closes #n` only when the pull request merges into the default branch,
+which is `develop`. A fix for a patch release merges into `release/X.Y.Z`, so without help its
+issue stays open until the merge-back, and a squashed merge-back closes none of them: that is how
+nine issues of 1.3.1 had to be closed by hand.
+
+`.github/workflows/close-issues.yml` closes them when the fix lands. It runs on a pull request
+closed into a `release/*` or `milestone/*` branch, does nothing unless it was merged, and runs with
+`issues: write` and `pull-requests: read` and nothing more. It closes each issue as completed with
+the comment `Fixed by #<pr> in <base>; ships in the next <base> release.`, and leaves alone an
+issue that is already closed, a number that is a pull request, and a number it cannot read. It
+never reopens anything.
+
+`Tools/release/closing-issues.sh` decides which issues those are. It takes the pull request's
+`closingIssuesReferences` when GitHub recorded any, and otherwise reads the body for
+`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved`, in any
+case and with or without a colon, each followed by `#n`, `owner/name#n` or an issue URL. Every
+issue needs its own keyword, as on GitHub: `Closes #4, #5` closes #4 alone. A reference inside a
+code span, a fenced block or an HTML comment, which is where a pull request template keeps its
+examples, is not read. Only issues of this repository are returned.
+`Tools/release/tests/closing-issues.sh` holds it, and the `lint` job runs it.
+
+A pull request from a fork gets a read-only token and closes nothing; its issues wait for the
+merge-back as before. So does a fix merged before the workflow reached its base branch.
+
 ## When it goes wrong
 
 - **`No signing identity matches UD_CODESIGN_IDENTITY`.** Compare the two byte lines it prints,

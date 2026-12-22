@@ -1,0 +1,66 @@
+name: Close Fixed Issues
+
+on:
+  pull_request:
+    types: [closed]
+    branches: ['release/**', 'milestone/**']
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  close:
+    name: Close the issues a merged pull request fixes
+    if: >-
+      github.event.pull_request.merged == true &&
+      (startsWith(github.event.pull_request.base.ref, 'release/') ||
+       startsWith(github.event.pull_request.base.ref, 'milestone/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+          sparse-checkout: Tools/release
+          sparse-checkout-cone-mode: true
+
+      - name: Close each issue of this repository the pull request closes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          command -v zsh >/dev/null || sudo apt-get install -y -qq zsh
+          references="$RUNNER_TEMP/references.txt"
+          body="$RUNNER_TEMP/body.md"
+          gh pr view "$NUMBER" --repo "$REPO" --json closingIssuesReferences \
+            --jq '.closingIssuesReferences[] | "\(.repository.owner.login)/\(.repository.name)#\(.number)"' > "$references"
+          printf '%s\n' "$BODY" > "$body"
+          issues="$(zsh Tools/release/closing-issues.sh issues "$REPO" "$references" "$body")"
+          comment="$(zsh Tools/release/closing-issues.sh comment "$NUMBER" "$BASE")"
+          if [ -z "$issues" ]; then
+            echo "#$NUMBER closes no issue of $REPO."
+            exit 0
+          fi
+          for issue in $issues; do
+            if ! found="$(gh api "repos/$REPO/issues/$issue" --jq '[.state, (.pull_request != null)] | @tsv')"; then
+              echo "::warning::#$issue named by #$NUMBER could not be read, so it was left as it is."
+              continue
+            fi
+            read -r state is_pull <<< "$found"
+            if [ "$is_pull" = "true" ]; then
+              echo "#$issue is a pull request, left as it is."
+              continue
+            fi
+            if [ "$state" != "open" ]; then
+              echo "#$issue is already $state, left as it is."
+              continue
+            fi
+            gh issue close "$issue" --repo "$REPO" --reason completed --comment "$comment"
+            echo "#$issue closed: $comment"
+          done

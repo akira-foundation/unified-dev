@@ -171,6 +171,9 @@ jobs:
       - name: Check a release or merge-back squash is told apart from a squashed fix
         run: zsh Tools/release/tests/merge-method.sh
 
+      - name: Check a pull request merged into a release or milestone branch closes only the issues of this repository it names
+        run: zsh Tools/release/tests/closing-issues.sh
+
       - name: Check the changelog and the docs name the repository the app names
         run: zsh Tools/release/tests/cliff-remote.sh
 
