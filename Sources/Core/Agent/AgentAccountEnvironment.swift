@@ -96,7 +96,7 @@ public enum AgentAccountEnvironment {
     }
 
     public static func filesDescribeTheSession(_ environment: [String: String]) -> Bool {
-        (environment["ANTHROPIC_API_KEY"] ?? "").isEmpty
+        !reachesTheAgent("ANTHROPIC_API_KEY", in: environment)
     }
 
     public static func shellArguments(

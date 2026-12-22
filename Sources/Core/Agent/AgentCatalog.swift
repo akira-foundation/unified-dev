@@ -189,9 +189,7 @@ public actor AgentCatalog {
                 accountJSON: readFile(claudeAccountPath),
                 credentialJSON: readFile(claudeCredentialPath),
                 version: version,
-                apiKeyIsSet: AgentAccountEnvironment.reachesTheAgent(
-                    "ANTHROPIC_API_KEY", in: ProcessInfo.processInfo.environment
-                )
+                apiKeyIsSet: apiKeyReachesTheAgent(kind, in: ProcessInfo.processInfo.environment)
             )
         case .codex:
             details = codexDetails(authJSON: readFile(codexAuthPath))
@@ -199,9 +197,7 @@ public actor AgentCatalog {
             details = grokDetails(
                 authJSON: readFile(grokAuthPath),
                 version: version,
-                apiKeyIsSet: AgentAccountEnvironment.reachesTheAgent(
-                    "XAI_API_KEY", in: ProcessInfo.processInfo.environment
-                )
+                apiKeyIsSet: apiKeyReachesTheAgent(kind, in: ProcessInfo.processInfo.environment)
             )
         case .antigravity:
             let result = try? await AntigravityModelList.run(executablePath)
@@ -281,6 +277,14 @@ public actor AgentCatalog {
             AgentDetail(label: "Organization", value: organization),
             AgentDetail(label: "Email", value: email),
         ]
+    }
+
+    static func apiKeyReachesTheAgent(_ kind: AgentKind, in environment: [String: String]) -> Bool {
+        switch kind {
+        case .claudeCode: AgentAccountEnvironment.reachesTheAgent("ANTHROPIC_API_KEY", in: environment)
+        case .grok: AgentAccountEnvironment.reachesTheAgent("XAI_API_KEY", in: environment)
+        case .codex, .antigravity, .cursor, .openCode: false
+        }
     }
 
     static let apiKeyLoginMethod = "API key (ANTHROPIC_API_KEY set)"

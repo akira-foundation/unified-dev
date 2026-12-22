@@ -322,9 +322,9 @@ struct AgentAccountLoginEnvironmentTests {
         #expect(AgentAccountEnvironment.filesDescribeTheSession(["CLAUDE_CONFIG_DIR": "/Users/ada/.claude-work"]))
     }
 
-    @Test("an API key in the environment means the files describe no session")
-    func anApiKeyMeansTheFilesDescribeNoSession() {
-        #expect(!AgentAccountEnvironment.filesDescribeTheSession(["ANTHROPIC_API_KEY": "sk-test"]))
+    @Test("an API key the launch clears leaves the files describing the session")
+    func aClearedApiKeyLeavesTheFilesDescribingTheSession() {
+        #expect(AgentAccountEnvironment.filesDescribeTheSession(["ANTHROPIC_API_KEY": "sk-test"]))
         #expect(AgentAccountEnvironment.filesDescribeTheSession([:]))
     }
 
