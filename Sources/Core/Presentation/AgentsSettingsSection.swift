@@ -6,7 +6,6 @@ public enum AgentsSettingsSection: Sendable, Hashable {
     case accounts
     case chrome
     case notInstalled
-    case gitHub
     case advanced
 
     public static func order(for agent: AgentKind, connection: AgentStatus.Connection) -> [AgentsSettingsSection] {
@@ -15,6 +14,6 @@ public enum AgentsSettingsSection: Sendable, Hashable {
         if connection == .notInstalled { sections.append(.notInstalled) }
         sections.append(.accounts)
         if agent == .claudeCode { sections.append(.chrome) }
-        return sections + [.gitHub, .advanced]
+        return sections + [.advanced]
     }
 }

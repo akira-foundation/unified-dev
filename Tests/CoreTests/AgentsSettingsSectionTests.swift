@@ -16,7 +16,7 @@ struct AgentsSettingsSectionTests {
     @Test func claudeCodesChromeSwitchComesAfterItsAccounts() {
         let order = AgentsSettingsSection.order(for: .claudeCode, connection: .connected)
 
-        #expect(order == [.status, .accounts, .chrome, .gitHub, .advanced])
+        #expect(order == [.status, .accounts, .chrome, .advanced])
     }
 
     @Test func onlyClaudeCodeHasTheChromeSwitch() {
@@ -34,11 +34,11 @@ struct AgentsSettingsSectionTests {
     @Test func anAgentThatIsNotInstalledSaysSoBeforeItsDisabledAddAccount() {
         let order = AgentsSettingsSection.order(for: .codex, connection: .notInstalled)
 
-        #expect(order == [.status, .notInstalled, .accounts, .gitHub, .advanced])
+        #expect(order == [.status, .notInstalled, .accounts, .advanced])
     }
 
     @Test func anAgentThatIsInstalledButNotConnectedIsNotCalledMissing() {
-        #expect(AgentsSettingsSection.order(for: .codex, connection: .installed) == [.status, .accounts, .gitHub, .advanced])
+        #expect(AgentsSettingsSection.order(for: .codex, connection: .installed) == [.status, .accounts, .advanced])
     }
 
     @Test func anAgentThatCannotRunWorkspacesAndIsMissingSaysBothBeforeItsAccounts() throws {

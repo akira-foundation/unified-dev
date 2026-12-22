@@ -21,6 +21,7 @@ struct ComposerTextEditor: NSViewRepresentable {
     var folderRoot: String?
     var dropOwner: @MainActor () -> String = { "" }
     var handle: ComposerEditorHandle?
+    var provisionalRange: NSRange?
 
     @Environment(\.fontScale) private var fontScale
     @Environment(\.chatFont) private var chatFont
@@ -142,9 +143,12 @@ struct ComposerTextEditor: NSViewRepresentable {
         }
 
         let rewritesText = refaced
+            || provisionalRange != context.coordinator.appliedProvisionalRange
             || ComposerChipText.draft(of: textView.attributedString()) != text
         if rewritesText {
             context.coordinator.write(text, into: textView, font: font)
+            shade(provisionalRange, in: textView)
+            context.coordinator.appliedProvisionalRange = provisionalRange
         }
 
         if rewritesText || caret != context.coordinator.lastReportedCaret {
@@ -154,6 +158,14 @@ struct ComposerTextEditor: NSViewRepresentable {
         context.coordinator.applyFocus(to: textView)
 
         context.coordinator.reportHeight(of: textView)
+    }
+
+    private func shade(_ range: NSRange?, in textView: ComposerTextView) {
+        guard let range, range.length > 0, let storage = textView.textStorage else { return }
+        let start = ComposerChipText.storageOffset(forDraft: range.location, in: storage)
+        let end = ComposerChipText.storageOffset(forDraft: range.location + range.length, in: storage)
+        let shaded = NSIntersectionRange(NSRange(location: start, length: end - start), NSRange(location: 0, length: storage.length))
+        storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: shaded)
     }
 
     private func place(caretAt caret: Int, in textView: ComposerTextView, coordinator: Coordinator) {
@@ -171,6 +183,7 @@ struct ComposerTextEditor: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: ComposerTextEditor
         var lastReportedCaret: Int?
+        var appliedProvisionalRange: NSRange?
         private var lastReportedHeight: CGFloat = 0
 
         init(_ parent: ComposerTextEditor) {

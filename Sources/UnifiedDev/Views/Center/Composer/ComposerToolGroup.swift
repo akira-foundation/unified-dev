@@ -8,6 +8,9 @@ struct ComposerToolGroup: View {
     var onOpenQuickPrompts: (@MainActor () -> Void)?
     var onSideConversation: (@MainActor () -> Void)?
     var onAttach: @MainActor () -> Void
+    var dictation: DictationRecorder?
+    var onDictate: (@MainActor (String, Bool) -> Void)?
+    var dictationHints: [String] = []
     var usesCLIChat: Binding<Bool>?
     var supportsCLIChat: Bool
     var height: CGFloat?
@@ -19,6 +22,7 @@ struct ComposerToolGroup: View {
         case quickPrompts
         case sideConversation
         case attach
+        case dictate
         case cliChat
     }
 
@@ -27,6 +31,7 @@ struct ComposerToolGroup: View {
         if showsAgentControls, onQuickPrompt != nil { tools.append(.quickPrompts) }
         if onSideConversation != nil { tools.append(.sideConversation) }
         if showsAgentControls { tools.append(.attach) }
+        if dictation != nil, onDictate != nil { tools.append(.dictate) }
         if usesCLIChat != nil { tools.append(.cliChat) }
         return tools
     }
@@ -80,6 +85,24 @@ struct ComposerToolGroup: View {
             Button(action: onAttach) { glyph("paperclip", isOn: false) }
                 .help("Attach a file")
                 .accessibilityLabel("Attach a file")
+        case .dictate:
+            if let dictation {
+                Button { toggle(dictation) } label: {
+                    glyph(dictation.isListening ? "mic.fill" : "mic", isOn: dictation.isListening)
+                        .symbolEffect(.pulse, isActive: dictation.isListening)
+                }
+                .help(dictation.isListening ? "Stop dictating" : "Dictate")
+                .accessibilityLabel("Dictate")
+                .accessibilityAddTraits(.isToggle)
+                .accessibilityValue(dictation.isListening ? "Listening" : "Off")
+                .alert(
+                    dictation.failure ?? "",
+                    isPresented: Binding(
+                        get: { dictation.failure != nil },
+                        set: { isShown in if !isShown { dictation.dismissFailure() } }
+                    )
+                ) {}
+            }
         case .cliChat:
             let isOn = usesCLIChat?.wrappedValue ?? false
             Button { usesCLIChat?.wrappedValue.toggle() } label: {
@@ -90,6 +113,16 @@ struct ComposerToolGroup: View {
             .accessibilityLabel("Open chat in CLI")
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(isOn ? "On" : "Off")
+        }
+    }
+
+    private func toggle(_ dictation: DictationRecorder) {
+        Task {
+            guard dictation.isListening else {
+                await dictation.start(hints: dictationHints)
+                return
+            }
+            onDictate?(await dictation.stop(), true)
         }
     }
 

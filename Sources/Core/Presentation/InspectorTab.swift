@@ -5,6 +5,7 @@ public enum InspectorTab: String, Hashable, CaseIterable, Sendable {
     case changes = "Changes"
     case side = "Side"
     case tasks = "Tasks"
+    case pullRequest = "Pull request"
     case checks = "Checks"
 
     public var symbol: String {
@@ -13,6 +14,7 @@ public enum InspectorTab: String, Hashable, CaseIterable, Sendable {
         case .changes: "plus.forwardslash.minus"
         case .side: "arrow.turn.down.right"
         case .tasks: "checklist"
+        case .pullRequest: "arrow.triangle.pull"
         case .checks: "checkmark.circle"
         }
     }
@@ -27,6 +29,7 @@ public enum InspectorTab: String, Hashable, CaseIterable, Sendable {
             case .allFiles, .changes: true
             case .side: hasSideConversation
             case .tasks: hasTasks
+            case .pullRequest: pullRequest != nil
             case .checks: hasChecks(pullRequest)
             }
         }

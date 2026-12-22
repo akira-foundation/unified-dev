@@ -13,6 +13,7 @@ struct ComposerFooterView: View {
     var adaptsToWidth: Bool = true
     var project: String?
     var onAttach: @MainActor () -> Void
+    var onDictate: (@MainActor (String, Bool) -> Void)?
     var onQuickPrompt: (@MainActor (QuickPromptPanelRow) -> Void)?
     var projectQuickPrompts: [ProjectQuickPrompt] = []
     var onOpenQuickPrompts: (@MainActor () -> Void)?
@@ -52,6 +53,7 @@ struct ComposerFooterView: View {
     private var catalog: ComposerModelCatalog { ComposerModelCatalog.shared }
 
     @State private var isShowingContextDetail = false
+    @State private var dictation = DictationRecorder()
     @State private var controlHeight: CGFloat?
     @State private var gaugeFrame: CGRect?
 
@@ -90,6 +92,10 @@ struct ComposerFooterView: View {
             remember(id, known: efforts, in: &extraEfforts)
         }
         .task { if showsAgentControls { catalog.load() } }
+        .onDisappear { dictation.cancel() }
+        .onChange(of: dictation.transcript) { _, heard in
+            if dictation.isListening { onDictate?(heard, false) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if showsAgentControls { catalog.load() }
         }
@@ -209,6 +215,9 @@ struct ComposerFooterView: View {
                 onOpenQuickPrompts: onOpenQuickPrompts,
                 onSideConversation: onSideConversation,
                 onAttach: onAttach,
+                dictation: onDictate == nil ? nil : dictation,
+                onDictate: onDictate,
+                dictationHints: project.map { [URL(fileURLWithPath: $0).lastPathComponent] } ?? [],
                 usesCLIChat: usesCLIChat,
                 supportsCLIChat: supportsCLIChat,
                 height: controlHeight
