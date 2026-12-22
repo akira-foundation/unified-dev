@@ -4,22 +4,26 @@ import Foundation
 
 @Suite("A pull request read against what was seen open", .tags(.persistence), .scratchDirectory)
 struct MergeArchiveReadTests {
-    private func pullRequest(_ number: Int, _ state: String) -> PullRequest {
+    private func pullRequest(
+        _ number: Int, _ state: String, branch: String = "feat/337-archive-on-merge"
+    ) -> PullRequest {
         PullRequest(
             number: number,
             title: "Archive on merge",
             url: "https://github.com/akira-foundation/unified-dev/pull/\(number)",
             state: state,
-            branch: "feat/337-archive-on-merge",
+            branch: branch,
             closedAt: state == "OPEN" ? nil : Date()
         )
     }
 
-    private func seed(_ store: Store) async throws -> Workspace {
+    private func seed(
+        _ store: Store, branch: String = "feat/337-archive-on-merge", baseBranch: String = "develop"
+    ) async throws -> Workspace {
         let repo = try await store.upsert(Repo(name: "valencia", path: TestScratch.unique("repo")))
         return try await store.upsert(Workspace(
-            repoID: repo.id, name: "valencia", branch: "feat/337-archive-on-merge",
-            path: TestScratch.unique("worktree"), baseBranch: "develop"
+            repoID: repo.id, name: "valencia", branch: branch,
+            path: TestScratch.unique("worktree"), baseBranch: baseBranch
         ))
     }
 
@@ -28,7 +32,7 @@ struct MergeArchiveReadTests {
         isEnabled: Bool = true, isAgentMidTurn: Bool = false, isCommandRunning: Bool = false
     ) async throws -> MergeArchiveDecision {
         try await MergeArchiveRead.note(
-            pullRequest, workspaceID: workspace.id, isEnabled: isEnabled,
+            pullRequest, workspaceID: workspace.id, workspaceBranch: workspace.branch, isEnabled: isEnabled,
             isAgentMidTurn: isAgentMidTurn, isCommandRunning: isCommandRunning, store: store
         )
     }
@@ -89,5 +93,17 @@ struct MergeArchiveReadTests {
         let store = try makeTestStore("merge-read-unseen")
         let workspace = try await seed(store)
         #expect(try await note(pullRequest(11, "MERGED"), workspace, store) == .leave)
+    }
+
+    @Test("a workspace started on a release branch outlives the merge of a side branch checked out in it")
+    func releaseWorkspaceOutlivesItsSideBranch() async throws {
+        let store = try makeTestStore("merge-read-release-side-branch")
+        let workspace = try await seed(store, branch: "release/1.3.2", baseBranch: "release/1.3.2")
+        let sideBranch = "fix/728-changelog-new-section-on-1.3.2"
+        _ = try await note(pullRequest(765, "OPEN", branch: sideBranch), workspace, store)
+
+        #expect(try await note(pullRequest(765, "MERGED", branch: sideBranch), workspace, store) == .forget)
+        #expect(try await store.pullRequestSeenOpen(workspaceID: workspace.id) == nil)
+        #expect(try await note(pullRequest(765, "MERGED", branch: sideBranch), workspace, store) == .leave)
     }
 }

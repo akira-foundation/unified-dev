@@ -11,6 +11,7 @@ extension AppModel {
         let decision = try? await MergeArchiveRead.note(
             pullRequest,
             workspaceID: id,
+            workspaceBranch: workspace.branch,
             isEnabled: SettingsLoader.load(repo: repo.path).archiveOnMerge,
             isAgentMidTurn: isAgentMidTurn(workspace),
             isCommandRunning: isCommandRunning,
@@ -18,7 +19,8 @@ extension AppModel {
         )
         let isNewCommandWait = decision.map {
             mergeArchiveWaits.record(
-                $0, for: id, pullRequest: pullRequest.number, mergedHead: pullRequest.headCommit
+                $0, for: id, pullRequest: pullRequest.number, mergedHead: pullRequest.headCommit,
+                ownBranch: workspace.branch
             )
         } ?? false
         switch decision {
@@ -48,13 +50,16 @@ extension AppModel {
             workspace.id,
             isAgentMidTurn: isAgentMidTurn(workspace),
             isCommandRunning: isCommandRunning,
-            wasStopped: wasStopped
+            wasStopped: wasStopped,
+            ownBranch: workspace.branch
         )
         switch settlement {
         case .notWaiting:
             return
         case .keepWaiting:
             watchMergeWaits()
+        case .dropMoved:
+            try? await store?.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
         case .dropStopped:
             try? await store?.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
             notice = Notice(
