@@ -52,6 +52,12 @@ expect_issues "a backtick fence inside a tilde fence" "" $'~~~\n```\ncloses #63\
 expect_issues "an HTML comment from the template" "" $'<!-- Closes #70 -->\nCloses #71\n<!--\nfixes #72\n-->' "71"
 expect_issues "an unclosed HTML comment" "" $'Closes #73 <!-- fixes #74' "73"
 
+expect_issues "a fence in a bullet item" "" $'- ```\n  fixes #8\n  ```\n\nCloses #20' "20"
+expect_issues "a fence in a numbered item" "" $'1. ```sh\n   fixes #21\n   ```\n2) ~~~\n   fixes #22\n   ~~~\nfixes #23' "23"
+expect_issues "indented code after a heading" "" $'## Testing\n    fixes #24\nCloses #25' "25"
+expect_issues "indented code after a thematic break" "" $'text\n\n---\n    fixes #26\n* * *\n    fixes #27' ""
+expect_issues "indented code after a fence" "" $'Text\n```\nx\n```\n    fixes #28' ""
+expect_issues "an indented line inside a list item" "" $'- item\n    closes #29' "29"
 expect_issues "an http issue URL" "" "Fixes http://github.com/akira-foundation/unified-dev/issues/43" "43"
 expect_issues "a longer fence holding a shorter one" "" $'````\n```\nfixes #9\n```\n````\nfixes #10' "10"
 expect_issues "a fence line with an info string does not close a fence" "" $'```\n```js\n```\nfixes #3' "3"
@@ -112,12 +118,20 @@ fake="$work/bin"
 mkdir -p "$fake"
 cat > "$fake/gh" <<'FAKE'
 #!/bin/sh
+jq_filter=""
+previous=""
+for argument in "$@"; do
+  [ "$previous" = "--jq" ] && jq_filter="$argument"
+  previous="$argument"
+done
 case "$1 $2" in
-  "pr view") cat "$FAKE_DIR/references" ;;
-  "api repos/"*)
-    number="${2##*/}"
-    line="$(grep "^$number " "$FAKE_DIR/issues")" || exit 1
-    printf '%s\t%s\n' "$(echo "$line" | cut -d' ' -f2)" "$(echo "$line" | cut -d' ' -f3)"
+  "pr view")
+    [ "$3 $4 $5" = "$FAKE_NUMBER --repo $FAKE_REPO" ] || exit 4
+    jq -r "$jq_filter" "$FAKE_DIR/pull.json"
+    ;;
+  "api repos/$FAKE_REPO/issues/"*)
+    [ -f "$FAKE_DIR/issue-${2##*/}.json" ] || exit 1
+    jq -r "$jq_filter" "$FAKE_DIR/issue-${2##*/}.json"
     ;;
   "issue close")
     grep -qx "$3" "$FAKE_DIR/locked" && exit 1
@@ -129,17 +143,26 @@ FAKE
 chmod +x "$fake/gh"
 
 run_step() {
-  local refs=$1 text=$2 table=$3 locked=$4
-  print -rn -- "$refs" > "$work/references"
-  print -r -- "$table" > "$work/issues"
-  print -r -- "$locked" > "$work/locked"
-  : > "$work/closed"
-  mkdir -p "$work/runner"
+  local refs=$1 text=$2 table=$3 locked=$4 ref row pull
+  local -a entries fields
+  rm -rf "$work/fake"
+  mkdir -p "$work/fake" "$work/runner"
+  for ref in ${(f)refs}; do
+    entries+=("{\"number\": ${ref##*\#}, \"repository\": {\"name\": \"${${ref%%\#*}#*/}\", \"owner\": {\"login\": \"${ref%%/*}\"}}}")
+  done
+  print -r -- "{\"closingIssuesReferences\": [${(j:, :)entries}]}" > "$work/fake/pull.json"
+  for row in ${(f)table}; do
+    fields=(${=row})
+    [[ "${fields[3]}" == true ]] && pull='{"url": "x"}' || pull=null
+    print -r -- "{\"state\": \"${fields[2]}\", \"pull_request\": $pull}" > "$work/fake/issue-${fields[1]}.json"
+  done
+  print -r -- "$locked" > "$work/fake/locked"
+  : > "$work/fake/closed"
   step_code=0
-  step_output="$(cd "$root" && PATH="$fake:$PATH" FAKE_DIR="$work" RUNNER_TEMP="$work/runner" \
-    REPO="$repository" NUMBER=776 BASE=release/1.3.3 BODY="$text" GH_TOKEN=unused \
+  step_output="$(cd "$root" && PATH="$fake:$PATH" FAKE_DIR="$work/fake" FAKE_REPO="$repository" FAKE_NUMBER=776 \
+    RUNNER_TEMP="$work/runner" REPO="$repository" NUMBER=776 BASE=release/1.3.3 BODY="$text" GH_TOKEN=unused \
     bash -e "$step" 2>&1)" || step_code=$?
-  step_closed="$(<"$work/closed")"
+  step_closed="$(<"$work/fake/closed")"
 }
 
 agreed="Fixed by #776 in release/1.3.3; ships in the next release/1.3.3 release."
@@ -150,8 +173,9 @@ run_step "" $'Closes #1, fixes #2, fixes #3, fixes #4, fixes #5\nFixes someone/e
   || no "the step closed '$step_closed' rather than #1 and #5 as completed with the agreed comment"
 [[ "$step_output" == *"#4 named by #776 could not be read"* ]] || no "an unreadable number is not reported"
 
-run_step "akira-foundation/unified-dev#7"$'\n' "Closes #8" $'7 open false\n8 open false' ""
-[[ "$step_closed" == "issue close 7 "* && "$step_closed" != *"close 8 "* ]] || no "the step did not prefer the references over the body: '$step_closed'"
+run_step $'Akira-Foundation/Unified-Dev#7\nsomeone/else#9' "Closes #8" $'7 open false\n8 open false\n9 open false' ""
+[[ "$step_closed" == "issue close 7 --repo $repository "* && "$step_closed" != *$'\n'* ]] \
+  || no "the step did not take #7 alone from closingIssuesReferences over the body: '$step_closed' $step_output"
 
 run_step "" "Closes #1 and closes #2" $'1 open false\n2 open false' "1"
 (( step_code != 0 )) || no "a close that failed did not fail the step"

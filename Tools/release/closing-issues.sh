@@ -32,7 +32,11 @@ issue_of() {
 }
 
 without_blocks() {
-  local line fence="" fence_end="" previous_blank=1 indented=0
+  local line fence="" fence_end="" after_paragraph=0
+  local list_marker='(([-+*]|[0-9]{1,9}[.)])[[:blank:]]+)*'
+  local backtick_fence="^[[:blank:]]*${list_marker}(\`{3,})[^\`]*\$"
+  local tilde_fence="^[[:blank:]]*${list_marker}(~{3,})"
+  local heading='^ {0,3}(#{1,6}([[:blank:]]|$)|(-[[:blank:]]*){3,}$|(\*[[:blank:]]*){3,}$|(_[[:blank:]]*){3,}$|(=[[:blank:]]*)+$)'
   local -a kept
   for line in "${(@f)1}"; do
     [[ "$line" =~ '^( {0,3}> ?)+' ]] && line="${line[MEND+1,-1]}"
@@ -40,17 +44,17 @@ without_blocks() {
       [[ "$line" =~ $fence_end ]] && fence=""
       continue
     fi
-    if [[ "$line" =~ '^ {0,3}(`{3,})[^`]*$' || "$line" =~ '^ {0,3}(~{3,})' ]]; then
-      fence="${match[1]}"
-      fence_end="^ {0,3}${fence[1]}{${#fence},}[[:blank:]]*\$"
+    if [[ "$line" =~ $backtick_fence || "$line" =~ $tilde_fence ]]; then
+      fence="${match[-1]}"
+      fence_end="^[[:blank:]]*${fence[1]}{${#fence},}[[:blank:]]*\$"
+      after_paragraph=0
       continue
     fi
-    if [[ "$line" =~ $'^(    |\t)' ]] && (( previous_blank || indented )); then
-      indented=1
+    if [[ "$line" =~ $'^(    |\t)' ]] && (( ! after_paragraph )); then
       continue
     fi
-    indented=0
-    [[ -z "${line//[[:blank:]]/}" ]] && previous_blank=1 || previous_blank=0
+    after_paragraph=1
+    [[ -z "${line//[[:blank:]]/}" || "$line" =~ $heading ]] && after_paragraph=0
     kept+=("$line")
   done
   print -r -- "${(F)kept}"

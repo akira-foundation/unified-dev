@@ -380,8 +380,10 @@ reopens anything.
 `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved`, in any
 case and with or without a colon, each followed by `#n`, `owner/name#n` or an issue URL. Every
 issue needs its own keyword, as on GitHub: `Closes #4, #5` closes #4 alone. A reference inside a
-code span, a fenced or indented code block, a fence inside a quote, or an HTML comment, which is
-where a pull request template keeps its examples, is not read. Only issues of this repository are returned.
+code span, a fenced or indented code block, a fence inside a quote or a list item, or an HTML
+comment, which is where a pull request template keeps its examples, is not read. That is the part
+of Markdown a body uses for examples, not all of it, so a body with an unusual layout is worth
+reading before the merge. Only issues of this repository are returned.
 `Tools/release/tests/closing-issues.sh` holds it, and the `lint` job runs it.
 
 The issues of a fix from a fork wait for the merge-back as before, and so do those of a fix merged
