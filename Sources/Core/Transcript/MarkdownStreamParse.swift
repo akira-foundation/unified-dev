@@ -15,8 +15,9 @@ public struct MarkdownStreamParse: Sendable {
         read(text).blocks
     }
 
-    public mutating func read(_ text: String) -> (blocks: [MarkdownBlock], pieces: [MarkdownPiece]) {
+    public mutating func read(_ text: String) -> (blocks: [MarkdownBlock], pieces: [MarkdownPiece], shared: Int) {
         if !MarkdownStreamSource.continues(text, settled: settledSource) { self = MarkdownStreamParse() }
+        let shared = settledPieceCount
         let source = String(decoding: text.utf8.dropFirst(settledSource.utf8.count), as: UTF8.self)
         let lines = MarkdownParser.normalized(source).components(separatedBy: "\n")
         let parsed = MarkdownParser.parse(lines: lines)
@@ -27,7 +28,7 @@ public struct MarkdownStreamParse: Sendable {
             if offset == cut { settling = flattener }
             flattener.append(block)
         }
-        let read = (blocks: settledBlocks + parsed.blocks, pieces: flattener.pieces)
+        let read = (blocks: settledBlocks + parsed.blocks, pieces: flattener.pieces, shared: shared)
         if let cut, let settling {
             let line = parsed.starts[cut]
             settledSource += MarkdownStreamSource.prefix(of: source, lines: line)

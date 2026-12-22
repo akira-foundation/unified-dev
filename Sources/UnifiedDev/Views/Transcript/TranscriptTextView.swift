@@ -174,7 +174,7 @@ final class LinkTextView: NSTextView, HoverQuickLookSource {
     var markdown: MarkdownTextOverlay?
 
     override func layout() {
-        MarkdownStreamStages.timed(.textLayout) { super.layout() }
+        super.layout()
         MarkdownStreamStages.timed(.chrome) { markdown?.placeChrome(in: self) }
     }
 
@@ -195,7 +195,7 @@ final class LinkTextView: NSTextView, HoverQuickLookSource {
     }
 
     override func setFrameSize(_ newSize: NSSize) {
-        MarkdownStreamStages.timed(.resize) { super.setFrameSize(newSize) }
+        super.setFrameSize(newSize)
         if markdown != nil { needsLayout = true }
     }
 

@@ -5,10 +5,6 @@ enum MarkdownStreamStages {
     enum Stage: String, CaseIterable {
         case build
         case apply
-        case edit
-        case display
-        case resize
-        case textLayout
         case chrome
         case hosts
     }

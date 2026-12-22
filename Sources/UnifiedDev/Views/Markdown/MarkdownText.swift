@@ -104,9 +104,9 @@ final class MarkdownText {
         self.rules = rules
     }
 
-    func keptPrefix(for new: [MarkdownPiece]) -> MarkdownSettledPrefix? {
+    func keptPrefix(for new: [MarkdownPiece], shared: Int) -> MarkdownSettledPrefix? {
         guard !isSpent else { return nil }
-        return MarkdownSettledPrefix.between(pieces, new, rootStarts: rootStarts, length: attributed.length)
+        return MarkdownSettledPrefix.between(pieces, new, shared: shared, rootStarts: rootStarts, length: attributed.length)
     }
 
     func takeBuffer() -> NSMutableAttributedString? {

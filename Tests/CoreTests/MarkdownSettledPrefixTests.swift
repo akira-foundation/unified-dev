@@ -60,6 +60,25 @@ struct MarkdownSettledPrefixTests {
         #expect(prefix == MarkdownSettledPrefix(pieces: 1, boundary: 1, length: 100))
     }
 
+    @Test("Pieces known to be shared are not compared again, and the kept prefix is the same")
+    func sharedPiecesAreTrusted() {
+        let old = pieces("One\n\n- a\n- b\n\nTwo")
+        let new = pieces("One\n\n- a\n- b\n\nTwo grows")
+        let compared = MarkdownSettledPrefix.between(old, new, rootStarts: starts(old), length: 250)
+        for shared in 0...3 {
+            #expect(MarkdownSettledPrefix.between(old, new, shared: shared, rootStarts: starts(old), length: 250) == compared)
+        }
+        let renamed = pieces("Uno\n\n- a\n- b\n\nTwo grows")
+        #expect(MarkdownSettledPrefix.between(old, renamed, shared: 3, rootStarts: starts(old), length: 250) == compared)
+    }
+
+    @Test("Specs of kept blocks lead, and the ones after them are dropped")
+    func leadingSpecs() {
+        #expect(MarkdownSettledPrefix.leading([1, 4, 9]) { $0 <= 4 } == [1, 4])
+        #expect(MarkdownSettledPrefix.leading([5, 9]) { $0 <= 4 }.isEmpty)
+        #expect(MarkdownSettledPrefix.leading([1, 2]) { $0 <= 4 } == [1, 2])
+    }
+
     @Test("An empty kept length keeps nothing")
     func emptyLength() {
         let old = pieces("One")

@@ -60,14 +60,14 @@ public struct MarkdownView: View {
         self.isStreaming = isStreaming
     }
 
-    private var parsed: (blocks: [MarkdownBlock], pieces: [MarkdownPiece]?, addresses: [String]) {
+    private var parsed: (blocks: [MarkdownBlock], pieces: [MarkdownPiece]?, shared: Int, addresses: [String]) {
         guard isStreaming else {
             streamSlot.forgetStream()
             let box = MarkdownParseCache.parsed(for: text)
-            return (box.blocks, nil, box.addresses)
+            return (box.blocks, nil, 0, box.addresses)
         }
         let read = streamSlot.read(streaming: text)
-        return (read.blocks, read.pieces, [])
+        return (read.blocks, read.pieces, read.shared, [])
     }
 
     public var body: some View {
@@ -81,6 +81,7 @@ public struct MarkdownView: View {
                     for: MarkdownTextKey(text: text, isStreaming: isStreaming, style: style, expanded: expanded, footers: footers),
                     blocks: parsed.blocks,
                     pieces: parsed.pieces,
+                    shared: parsed.shared,
                     slot: streamSlot
                 )
             },

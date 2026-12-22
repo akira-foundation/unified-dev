@@ -18,6 +18,7 @@ struct MarkdownTextView: NSViewRepresentable {
     func makeNSView(context: Context) -> LinkTextView {
         let view = TranscriptTextView.makeLinkView(delegate: context.coordinator)
         view.markdown = MarkdownTextOverlay()
+        view.autoresizesSubviews = false
         update(view, context: context)
         return view
     }
@@ -107,15 +108,13 @@ final class MarkdownTextOverlay {
         let held = selected.map { storage.mutableString.substring(with: $0) }
         if let old = content, new.source === old,
            let splice = MarkdownSettledPrefix.splice(kept: new.keptLength, shown: storage.length, built: new.attributed.length) {
-            MarkdownStreamStages.timed(.edit) {
-                storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
-            }
+            storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
         } else {
-            MarkdownStreamStages.timed(.edit) { storage.setAttributedString(new.attributed) }
+            storage.setAttributedString(new.attributed)
         }
         Self.restore(selected, holding: held, in: view, storage: storage)
         view.needsLayout = true
-        MarkdownStreamStages.timed(.display) { view.needsDisplay = true }
+        view.needsDisplay = true
     }
 
     private static func restore(_ selected: [NSRange], holding held: [String], in view: LinkTextView, storage: NSTextStorage) {

@@ -32,10 +32,10 @@ struct MarkdownTextBuilder {
         self.footers = footers
     }
 
-    mutating func build(_ pieces: [MarkdownPiece], continuing previous: MarkdownText?) -> MarkdownText {
+    mutating func build(_ pieces: [MarkdownPiece], shared: Int, continuing previous: MarkdownText?) -> MarkdownText {
         var start = 0
         if let previous, isStreaming {
-            start = keep(from: previous, pieces: pieces)
+            start = keep(from: previous, pieces: pieces, shared: shared)
         }
         for index in start..<pieces.count {
             let piece = pieces[index]
@@ -54,17 +54,18 @@ struct MarkdownTextBuilder {
         return text
     }
 
-    private mutating func keep(from previous: MarkdownText, pieces: [MarkdownPiece]) -> Int {
-        guard let prefix = previous.keptPrefix(for: pieces) else { return 0 }
-        let kept = prefix.pieces, boundary = prefix.boundary, length = prefix.length
+    private mutating func keep(from previous: MarkdownText, pieces: [MarkdownPiece], shared: Int) -> Int {
+        guard let prefix = previous.keptPrefix(for: pieces, shared: shared) else { return 0 }
+        let kept = prefix.pieces, length = prefix.length
         keptLength = length
         output = Self.truncated(previous, to: length)
-        rootStarts = previous.rootStarts.filter { $0.key < boundary }
-        code = previous.code.filter { $0.piece < kept }
+        rootStarts = previous.rootStarts
+        for piece in previous.pieces.dropFirst(kept) { rootStarts[piece.root] = nil }
+        code = MarkdownSettledPrefix.leading(previous.code) { $0.piece < kept }
         let end = output.length
-        quotes = previous.quotes.filter { NSMaxRange($0.range) <= end }
-        tables = previous.tables.filter { $0.last.location < end }
-        rules = previous.rules.filter { NSMaxRange($0) <= end }
+        quotes = MarkdownSettledPrefix.leading(previous.quotes) { NSMaxRange($0.range) <= end }
+        tables = MarkdownSettledPrefix.leading(previous.tables) { $0.last.location < end }
+        rules = MarkdownSettledPrefix.leading(previous.rules) { NSMaxRange($0) <= end }
         separatorAttributes = output.attributes(at: end - 1, effectiveRange: nil)
         separatorAttributes[.markdownPiece] = nil
         separatorAttributes[.markdownMarker] = nil

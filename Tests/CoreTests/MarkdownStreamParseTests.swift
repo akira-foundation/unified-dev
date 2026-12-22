@@ -149,6 +149,22 @@ struct MarkdownStreamParseTests {
         #expect(stream.settledPieceCount > whole.count - sectionPieces)
     }
 
+    @Test("the pieces a flush calls shared are the ones the flush before it had", arguments: documents.indices)
+    func sharedPiecesMatchTheFlushBefore(_ document: Int) {
+        var stream = MarkdownStreamParse()
+        var before: [MarkdownPiece] = []
+        var mostShared = 0
+        for prefix in pieces(of: Self.documents[document], sizes: [1, 5, 2]) {
+            let read = stream.read(prefix)
+            #expect(read.pieces.prefix(read.shared) == before.prefix(read.shared))
+            #expect(read.shared <= before.count)
+            mostShared = max(mostShared, read.shared)
+            before = read.pieces
+        }
+        #expect(mostShared > 0)
+        #expect(stream.read("Another reply").shared == 0)
+    }
+
     @Test("a reply written with carriage returns settles on the raw bytes it was sent")
     func carriageReturnsSettle() {
         let text = String(repeating: "One line.\r\n\r\nAnother\rline.\r\n\r\n", count: 20)
