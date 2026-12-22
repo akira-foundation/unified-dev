@@ -74,6 +74,7 @@ final class MarkdownTextOverlay {
     private struct Frames {
         var content: MarkdownText
         var width: CGFloat
+        var origin: NSPoint
         var code: [NSRect]
         var quotes: [NSRect]
         var tables: [(whole: NSRect, head: NSRect)]
@@ -205,18 +206,30 @@ final class MarkdownTextOverlay {
 
     private func measuredFrames(of content: MarkdownText, in view: LinkTextView, layout: NSLayoutManager) -> Frames {
         let width = view.textContainer?.containerSize.width ?? 0
-        if let frames, frames.content === content, frames.width == width { return frames }
         let origin = view.textContainerOrigin
+        if let frames, frames.content === content, frames.width == width, frames.origin == origin { return frames }
         func frame(_ block: NSTextBlock, _ location: Int, _ length: Int = 0) -> NSRect {
             bounds(of: block, range: NSRange(location: location, length: length), layout: layout)
                 .offsetBy(dx: origin.x, dy: origin.y)
         }
+        let kept = frames.flatMap { $0.content === content.source && $0.width == width && $0.origin == origin ? $0 : nil }
+        func reused<Spec, Frame>(_ specs: [Spec], _ held: [Frame]?, end: (Spec) -> Int, measure: (Spec) -> Frame) -> [Frame] {
+            let count = MarkdownKeptFrames.count(
+                ends: specs.map(end), keptLength: content.keptLength, measured: held?.count ?? 0
+            )
+            return Array((held ?? []).prefix(count)) + specs.dropFirst(count).map(measure)
+        }
         let measured = Frames(
             content: content,
             width: width,
-            code: content.code.map { frame($0.block, $0.range.location, $0.range.length) },
-            quotes: content.quotes.map { frame($0.block, $0.range.location, $0.range.length) },
-            tables: content.tables.map { table in
+            origin: origin,
+            code: reused(content.code, kept?.code, end: { NSMaxRange($0.range) }) {
+                frame($0.block, $0.range.location, $0.range.length)
+            },
+            quotes: reused(content.quotes, kept?.quotes, end: { NSMaxRange($0.range) }) {
+                frame($0.block, $0.range.location, $0.range.length)
+            },
+            tables: reused(content.tables, kept?.tables, end: \.end) { table in
                 let first = frame(table.first.block, table.first.location)
                 return (
                     whole: first.union(frame(table.last.block, table.last.location)),

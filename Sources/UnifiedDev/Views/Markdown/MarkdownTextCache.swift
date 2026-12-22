@@ -28,15 +28,15 @@ final class MarkdownStreamSlot {
     var key: MarkdownTextKey?
     var text: MarkdownText?
     private var parse = MarkdownStreamParse()
-    private var parsed: (text: String, blocks: [MarkdownBlock])?
+    private var parsed: (text: String, blocks: [MarkdownBlock], pieces: [MarkdownPiece])?
 
-    func blocks(streaming text: String) -> [MarkdownBlock] {
-        if let parsed, parsed.text == text { return parsed.blocks }
+    func read(streaming text: String) -> (blocks: [MarkdownBlock], pieces: [MarkdownPiece]) {
+        if let parsed, parsed.text == text { return (parsed.blocks, parsed.pieces) }
         let started = ProcessInfo.processInfo.systemUptime
-        let blocks = parse.blocks(for: text)
-        parsed = (text, blocks)
-        Self.probeTap?(text, blocks, ProcessInfo.processInfo.systemUptime - started)
-        return blocks
+        let read = parse.read(text)
+        parsed = (text, read.blocks, read.pieces)
+        Self.probeTap?(text, read.blocks, ProcessInfo.processInfo.systemUptime - started)
+        return read
     }
 
     func forgetStream() {
@@ -54,14 +54,16 @@ enum MarkdownTextCache {
         return cache
     }()
 
-    static func text(for key: MarkdownTextKey, blocks: [MarkdownBlock], slot: MarkdownStreamSlot) -> MarkdownText {
+    static func text(
+        for key: MarkdownTextKey, blocks: [MarkdownBlock], pieces: [MarkdownPiece]?, slot: MarkdownStreamSlot
+    ) -> MarkdownText {
         var builder = MarkdownTextBuilder(
             style: key.style, isStreaming: key.isStreaming, expanded: key.expanded, footers: key.footers
         )
         guard key.isStreaming else {
             let box = MarkdownTextKeyBox(key)
             if let held = values.object(forKey: box) { return held }
-            let text = builder.build(blocks, continuing: nil)
+            let text = builder.build(pieces ?? MarkdownPieces.flatten(blocks), continuing: nil)
             values.setObject(text, forKey: box, cost: key.text.utf8.count * 8)
             return text
         }
@@ -70,7 +72,7 @@ enum MarkdownTextCache {
         if let held = slot.key, held.style == key.style, held.footers == key.footers, held.expanded == key.expanded {
             reusable = slot.text
         }
-        let text = builder.build(blocks, continuing: reusable)
+        let text = builder.build(pieces ?? MarkdownPieces.flatten(blocks), continuing: reusable)
         slot.key = key
         slot.text = text
         return text

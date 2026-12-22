@@ -57,12 +57,24 @@ public struct MarkdownCell: Sendable, Hashable {
 
 public enum MarkdownPieces {
     public static func flatten(_ blocks: [MarkdownBlock]) -> [MarkdownPiece] {
-        var writer = Writer()
-        for (root, block) in blocks.enumerated() {
-            writer.root = root
-            writer.write(block, gap: root == 0 ? .none : .block, isFirst: root == 0)
+        var flattener = Flattener()
+        for block in blocks { flattener.append(block) }
+        return flattener.pieces
+    }
+
+    public struct Flattener: Sendable {
+        private var writer = Writer()
+        private var roots = 0
+
+        public init() {}
+
+        public var pieces: [MarkdownPiece] { writer.pieces }
+
+        public mutating func append(_ block: MarkdownBlock) {
+            writer.root = roots
+            writer.write(block, gap: roots == 0 ? .none : .block, isFirst: roots == 0)
+            roots += 1
         }
-        return writer.pieces
     }
 
     private struct Context {
