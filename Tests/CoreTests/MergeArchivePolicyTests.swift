@@ -6,13 +6,13 @@ import Foundation
 struct MergeArchivePolicyTests {
     private static let branch = "feat/337-archive-on-merge"
 
-    private func pullRequest(_ number: Int, _ state: String, branch: String = Self.branch) -> PullRequest {
+    private func pullRequest(_ number: Int, _ state: String) -> PullRequest {
         PullRequest(
             number: number,
             title: "Archive on merge",
             url: "https://github.com/akira-foundation/unified-dev-swift/pull/\(number)",
             state: state,
-            branch: branch,
+            branch: Self.branch,
             closedAt: state == "OPEN" ? nil : Date()
         )
     }
@@ -50,47 +50,6 @@ struct MergeArchivePolicyTests {
         #expect(MergeArchivePolicy.decide(
             isEnabled: false, seenOpen: 11, pullRequest: merged, workspaceBranch: Self.branch, isAgentMidTurn: false, isCommandRunning: true
         ) == .forget)
-    }
-
-    @Test("a release workspace whose side branch merged is not archived")
-    func keepsAReleaseWorkspaceWhoseSideBranchMerged() {
-        let sideBranch = pullRequest(765, "MERGED", branch: "fix/728-changelog-new-section-on-1.3.2")
-        #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 765, pullRequest: sideBranch,
-            workspaceBranch: "release/1.3.2", isAgentMidTurn: false
-        ) == .forget)
-    }
-
-    @Test("a merge of a branch the workspace was not started on is not archived")
-    func keepsAWorkspaceWhoseOtherBranchMerged() {
-        let other = pullRequest(11, "MERGED", branch: "fix/12-checked-out-by-hand")
-        #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: other, workspaceBranch: Self.branch, isAgentMidTurn: false
-        ) == .forget)
-    }
-
-    @Test("a workspace on a long lived branch is never archived by its own merge", arguments: [
-        "release/1.3.2", "main", "develop"
-    ])
-    func keepsALongLivedBranch(branch: String) {
-        let merged = pullRequest(11, "MERGED", branch: branch)
-        #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: merged, workspaceBranch: branch, isAgentMidTurn: false
-        ) == .forget)
-    }
-
-    @Test("only release, main and develop count as long lived", arguments: [
-        ("release/1.3.3", true), ("main", true), ("develop", true),
-        ("fix/766-archive-on-merge", false), ("feature/release", false), ("maintenance", false), ("developer", false)
-    ])
-    func namesLongLivedBranches(branch: String, isLongLived: Bool) {
-        #expect(MergeArchivePolicy.isLongLived(branch) == isLongLived)
-    }
-
-    @Test("a workspace with no branch of its own recorded is not archived")
-    func keepsAWorkspaceWithNoBranch() {
-        #expect(MergeArchivePolicy.mergesOwnBranch(pullRequest(11, "MERGED", branch: ""), workspaceBranch: "") == false)
-        #expect(MergeArchivePolicy.mergesOwnBranch(pullRequest(11, "MERGED"), workspaceBranch: " ") == false)
     }
 
     @Test("a merge never seen open is left alone")

@@ -13,6 +13,7 @@ public struct MergeArchiveWaits: Sendable, Equatable {
     public private(set) var pullRequests: [WorkspaceID: Int] = [:]
     public private(set) var recheckedIDs: Set<WorkspaceID> = []
     public private(set) var mergedHeads: [WorkspaceID: String] = [:]
+    public private(set) var ownBranches: [WorkspaceID: String] = [:]
     private var announcedIDs: Set<WorkspaceID> = []
 
     public init() {}
@@ -26,15 +27,23 @@ public struct MergeArchiveWaits: Sendable, Equatable {
     public mutating func forget(_ id: WorkspaceID) {
         pullRequests[id] = nil
         mergedHeads[id] = nil
+        ownBranches[id] = nil
         recheckedIDs.remove(id)
         announcedIDs.remove(id)
     }
 
     @discardableResult
     public mutating func record(
-        _ decision: MergeArchiveDecision, for id: WorkspaceID, pullRequest: Int, mergedHead: String? = nil
+        _ decision: MergeArchiveDecision,
+        for id: WorkspaceID,
+        pullRequest: Int,
+        mergedHead: String? = nil,
+        ownBranch: String? = nil
     ) -> Bool {
-        if decision == .archiveAfterTurn || decision == .waitForCommand { mergedHeads[id] = mergedHead }
+        if decision == .archiveAfterTurn || decision == .waitForCommand {
+            mergedHeads[id] = mergedHead
+            ownBranches[id] = ownBranch
+        }
         switch decision {
         case .archiveAfterTurn:
             wait(for: id, pullRequest: pullRequest)
@@ -52,9 +61,13 @@ public struct MergeArchiveWaits: Sendable, Equatable {
     }
 
     public mutating func settle(
-        _ id: WorkspaceID, isAgentMidTurn: Bool, isCommandRunning: Bool, wasStopped: Bool
+        _ id: WorkspaceID, isAgentMidTurn: Bool, isCommandRunning: Bool, wasStopped: Bool, ownBranch: String? = nil
     ) -> Settlement {
         guard let pullRequest = pullRequests[id] else { return .notWaiting }
+        if let waitedOn = ownBranches[id], let ownBranch, waitedOn != ownBranch {
+            forget(id)
+            return .notWaiting
+        }
         if wasStopped {
             forget(id)
             return .dropStopped

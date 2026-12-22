@@ -19,7 +19,8 @@ extension AppModel {
         )
         let isNewCommandWait = decision.map {
             mergeArchiveWaits.record(
-                $0, for: id, pullRequest: pullRequest.number, mergedHead: pullRequest.headCommit
+                $0, for: id, pullRequest: pullRequest.number, mergedHead: pullRequest.headCommit,
+                ownBranch: workspace.branch
             )
         } ?? false
         switch decision {
@@ -49,7 +50,8 @@ extension AppModel {
             workspace.id,
             isAgentMidTurn: isAgentMidTurn(workspace),
             isCommandRunning: isCommandRunning,
-            wasStopped: wasStopped
+            wasStopped: wasStopped,
+            ownBranch: workspace.branch
         )
         switch settlement {
         case .notWaiting:

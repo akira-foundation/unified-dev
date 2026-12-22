@@ -30,11 +30,12 @@ public enum MergeArchivePolicy {
 
     public static func mergesOwnBranch(_ pullRequest: PullRequest, workspaceBranch: String) -> Bool {
         let own = workspaceBranch.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !own.isEmpty, !isLongLived(own) else { return false }
-        return pullRequest.branch.trimmingCharacters(in: .whitespacesAndNewlines) == own
+        let head = pullRequest.branch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !own.isEmpty, !head.isEmpty, !isLongLived(own) else { return false }
+        return head == own || (pullRequest.isFromFork == true && own.hasSuffix("-\(head)"))
     }
 
     public static func isLongLived(_ branch: String) -> Bool {
-        branch == "main" || branch == "develop" || branch.hasPrefix("release/")
+        ["main", "master", "develop"].contains(branch) || branch.hasPrefix("release/")
     }
 }
