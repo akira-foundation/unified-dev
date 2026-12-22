@@ -104,7 +104,7 @@ final class MarkdownTextOverlay {
         defer { content = new }
         guard let storage = view.textStorage else { return }
         let selected = view.selectedRanges.map(\.rangeValue)
-        let held = selected.map { (storage.string as NSString).substring(with: $0) }
+        let held = selected.map { storage.mutableString.substring(with: $0) }
         if let old = content, new.source === old,
            let splice = MarkdownSettledPrefix.splice(kept: new.keptLength, shown: storage.length, built: new.attributed.length) {
             storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
@@ -117,7 +117,7 @@ final class MarkdownTextOverlay {
     }
 
     private static func restore(_ selected: [NSRange], holding held: [String], in view: LinkTextView, storage: NSTextStorage) {
-        let string = storage.string as NSString
+        let string = storage.mutableString
         guard selected.contains(where: { $0.length > 0 }),
               zip(selected, held).allSatisfy({ NSMaxRange($0) <= string.length && string.substring(with: $0) == $1 })
         else { return }
@@ -137,10 +137,14 @@ final class MarkdownTextOverlay {
         let measured = measuredFrames(of: content, in: view, layout: layout)
         for (spec, frame) in zip(content.code, measured.code) {
             guard let host = hosts[spec.index] else { continue }
-            host.header.frame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: MarkdownTextBlocks.codeHeader)
             let footer = max(spec.footer, 1)
-            host.footer.frame = NSRect(x: frame.minX, y: frame.maxY - footer, width: frame.width, height: footer)
+            Self.place(host.header, at: NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: MarkdownTextBlocks.codeHeader))
+            Self.place(host.footer, at: NSRect(x: frame.minX, y: frame.maxY - footer, width: frame.width, height: footer))
         }
+    }
+
+    private static func place(_ host: MarkdownChromeHost, at frame: NSRect) {
+        if host.frame != frame { host.frame = frame }
     }
 
     private func refreshHosts(_ content: MarkdownText, chrome: Chrome, in view: LinkTextView) {
@@ -278,7 +282,7 @@ final class MarkdownTextOverlay {
     }
 
     private func bounds(of block: NSTextBlock, range: NSRange, layout: NSLayoutManager) -> NSRect {
-        guard let text = layout.textStorage?.string as NSString?, range.location <= text.length else { return .zero }
+        guard let text = layout.textStorage?.mutableString, range.location <= text.length else { return .zero }
         let whole = text.paragraphRange(for: range)
         let glyphs = layout.glyphRange(forCharacterRange: whole, actualCharacterRange: nil)
         return layout.boundsRect(for: block, glyphRange: glyphs)
