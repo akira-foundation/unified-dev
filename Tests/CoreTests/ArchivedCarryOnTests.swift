@@ -61,6 +61,11 @@ struct CarryOnGateTests {
         #expect(CarryOnGate.decide(facts(source: nil)).refusal == .stillLooking)
     }
 
+    @Test("nothing is offered while the remote that may still hold the branch cannot be reached")
+    func unconfirmedRemote() {
+        #expect(CarryOnGate.decide(facts(source: .unconfirmed(remote: "origin"))).refusal == .stillLooking)
+    }
+
     @Test("a workspace that can be restored is not offered a lossier way back")
     func restorable() {
         #expect(CarryOnGate.decide(facts(source: .localBranch)).refusal == .canBeRestored)

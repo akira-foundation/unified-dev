@@ -2,19 +2,31 @@ import Foundation
 import Testing
 @testable import Core
 
-@Suite("Agent launch priority")
+@Suite("Agent launch priority", .serialized)
 struct AgentLaunchPriorityTests {
     static let backgroundCeiling = 4
     static let reportsItsPriority = "/bin/sh -c '/bin/ps -o pri= -p $$'"
 
-    @Test("Background is the default and only an explicit choice turns it off")
+    @Test("Normal is the default and only an explicit choice turns the background on")
     func storedChoice() async {
-        #expect(AgentLaunchPriority.stored(nil) == .background)
-        #expect(AgentLaunchPriority.stored("1") == .background)
+        #expect(AgentLaunchPriority.stored(nil) == .normal)
         #expect(AgentLaunchPriority.stored("0") == .normal)
-        #expect(AgentLaunchPriority.storedValue(.background) == nil)
+        #expect(AgentLaunchPriority.stored("") == .normal)
+        #expect(AgentLaunchPriority.stored("1") == .background)
+        #expect(AgentLaunchPriority.storedValue(.background) == "1")
         #expect(AgentLaunchPriority.storedValue(.normal) == "0")
-        #expect(await AgentLaunchPriority.current(in: nil) == .background)
+        #expect(await AgentLaunchPriority.current(in: nil) == .normal)
+    }
+
+    @Test("The setting is named for what it gives and its footer states the cost")
+    func settingCopy() {
+        #expect(AgentLaunchPriority.settingTitle == "Give my apps priority over agents")
+        #expect(AgentLaunchPriority.settingFooter == "Agents and everything they run, such as builds and tests, use only what your other apps leave free. Your Mac stays responsive, but agents take much longer to finish.")
+    }
+
+    @Test("Nothing chosen yet launches at normal priority")
+    func chosenDefault() {
+        #expect(AgentLaunchPriority.chosen == .normal)
     }
 
     @Test("Only a background launch carries a clamp")
@@ -46,28 +58,45 @@ struct AgentLaunchPriorityTests {
     @Test("A stored choice survives the store and comes back as the priority it named")
     func storeRoundTrip() async throws {
         let store = try makeTestStore("launch-priority")
-        #expect(await AgentLaunchPriority.current(in: store) == .background)
-        try await store.setSetting(AgentLaunchPriority.settingKey, AgentLaunchPriority.storedValue(.normal))
         #expect(await AgentLaunchPriority.current(in: store) == .normal)
         try await store.setSetting(AgentLaunchPriority.settingKey, AgentLaunchPriority.storedValue(.background))
         #expect(await AgentLaunchPriority.current(in: store) == .background)
+        try await store.setSetting(AgentLaunchPriority.settingKey, AgentLaunchPriority.storedValue(.normal))
+        #expect(await AgentLaunchPriority.current(in: store) == .normal)
+    }
+
+    @Test("A store with nothing saved launches at normal priority and one saved as on stays on")
+    func storedDefaultAndExplicitOn() async throws {
+        let untouched = try makeTestStore("launch-priority-untouched")
+        #expect(try await untouched.setting(AgentLaunchPriority.settingKey) == nil)
+        #expect(await AgentLaunchPriority.current(in: untouched) == .normal)
+        let chosen = try makeTestStore("launch-priority-on")
+        try await chosen.setSetting(AgentLaunchPriority.settingKey, "1")
+        #expect(await AgentLaunchPriority.current(in: chosen) == .background)
     }
 
     @Test("Every headless spawner launches under the chosen priority", arguments: [
         AgentLaunch.spawn, AgentRunner.spawn, CodexClient.spawn, ACPClient.spawn
     ])
     func spawnersFollowTheChoice(spawn: @Sendable (AgentLaunch) -> any AgentProcessing) async throws {
-        #expect(AgentLaunchPriority.chosen == .background)
-        #expect(try await priority(of: spawn(Self.reportingLaunch)) <= Self.backgroundCeiling)
+        let unclamped = try await grandchildPriority(nil)
+        let normal = try await priority(of: spawn(Self.reportingLaunch))
+        let background = try await choosingBackground { try await priority(of: spawn(Self.reportingLaunch)) }
+        #expect(background <= Self.backgroundCeiling)
+        #expect(normal == unclamped)
     }
 
     @Test("An interactive command left to its default carries the chosen priority")
-    func interactiveDefaultFollowsTheChoice() throws {
-        #expect(AgentLaunchPriority.chosen == .background)
-        let command = try #require(AgentKind.claudeCode.interactiveCommand(
-            directory: "/tmp", prompt: "", sessionID: .new(), model: "", effort: ""
-        ))
-        #expect(command.contains("'/usr/sbin/taskpolicy' '-c' 'background'"))
+    func interactiveDefaultFollowsTheChoice() async throws {
+        let launch = {
+            try #require(AgentKind.claudeCode.interactiveCommand(
+                directory: "/tmp", prompt: "", sessionID: .new(), model: "", effort: ""
+            ))
+        }
+        let normal = try launch()
+        let background = try await choosingBackground { try launch() }
+        #expect(!normal.contains("taskpolicy"))
+        #expect(background.contains("'/usr/sbin/taskpolicy' '-c' 'background'"))
     }
 
     @Test("A captured run asked for the background holds its grandchild there")
@@ -80,9 +109,11 @@ struct AgentLaunchPriorityTests {
 
     @Test("The Antigravity quota probe runs under the chosen priority")
     func antigravityQuotaProbe() async throws {
-        let result = try #require(await AntigravityQuotaSource.shell(
-            "/bin/sh", ["-c", Self.reportsItsPriority + "; exit $?"], FileManager.default.temporaryDirectory.path
-        ))
+        let result = try await choosingBackground {
+            try #require(await AntigravityQuotaSource.shell(
+                "/bin/sh", ["-c", Self.reportsItsPriority + "; exit $?"], FileManager.default.temporaryDirectory.path
+            ))
+        }
         #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
     }
 
@@ -90,13 +121,16 @@ struct AgentLaunchPriorityTests {
     func antigravityModelList() async throws {
         let script = try Self.reportingScript("agy")
         defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
-        let result = try await AntigravityModelList.run(script.path)
+        let result = try await choosingBackground { try await AntigravityModelList.run(script.path) }
         #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
     }
 
     @Test("A prepared terminal launch writes the clamp into its launch file", arguments: [nil, "native-session"])
-    func preparedLaunchFile(resuming: String?) throws {
-        #expect(AgentLaunchPriority.chosen == .background)
+    func preparedLaunchFile(resuming: String?) async throws {
+        try await choosingBackground { try writesClamp(resuming: resuming) }
+    }
+
+    private func writesClamp(resuming: String?) throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("unifieddev-priority-\(UUID())")
         defer { try? FileManager.default.removeItem(at: base) }
         let sessionID = SessionID.new()
@@ -108,6 +142,12 @@ struct AgentLaunchPriorityTests {
         let file = folder.appendingPathComponent(resuming == nil ? "start.sh" : "resume.sh")
         let script = try String(contentsOf: file, encoding: .utf8)
         #expect(script.contains("'/usr/sbin/taskpolicy' '-c' 'background'"))
+    }
+
+    private func choosingBackground<T>(_ body: () async throws -> T) async rethrows -> T {
+        AgentLaunchPriority.choose(.background)
+        defer { AgentLaunchPriority.choose(.normal) }
+        return try await body()
     }
 
     static func reportingScript(_ name: String) throws -> URL {

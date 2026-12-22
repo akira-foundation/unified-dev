@@ -1,0 +1,129 @@
+import AppKit
+import Core
+import SwiftUI
+
+#if DEBUG
+@MainActor
+enum StreamLayoutProbe {
+    private static let harness = ProbeHarness(subject: "stream-layout")
+
+    static var isRequested: Bool { harness.isRequested }
+
+    private static var characters: Int { ProbeHarness.count("--stream-layout-characters", or: 20_000) }
+    private static var chunk: Int { ProbeHarness.count("--stream-layout-chunk", or: 20) }
+    private static var width: CGFloat { ProbeHarness.points("--stream-layout-width", or: 560) }
+
+    static func runAndExit() -> Never {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        NSApplication.shared.finishLaunching()
+        Task { await run() }
+        RunLoop.main.run()
+        exit(1)
+    }
+
+    private static func run() async {
+        let text = StreamMarkdownProbe.reply(characters: characters)
+        let window = NSWindow(
+            contentRect: NSRect(x: -9000, y: -9000, width: width, height: 900),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        func answer(_ shown: String, streaming: Bool) -> AnyView {
+            AnyView(MarkdownSelectionProbe.root(actions: TranscriptLinkActions(), text: shown, isStreaming: streaming))
+        }
+        let host = NSHostingView(rootView: answer("", streaming: true))
+        host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+
+        var layoutSeconds = 0.0
+        MarkdownTextView.probeLayoutTap = { layoutSeconds += $0 }
+        var samples: [Sample] = []
+        var cursor = text.startIndex
+        while cursor < text.endIndex {
+            cursor = text.index(cursor, offsetBy: max(1, chunk), limitedBy: text.endIndex) ?? text.endIndex
+            host.rootView = answer(String(text[..<cursor]), streaming: true)
+            layoutSeconds = 0
+            let started = ProcessInfo.processInfo.systemUptime
+            host.layoutSubtreeIfNeeded()
+            let pass = ProcessInfo.processInfo.systemUptime - started
+            samples.append(Sample(
+                length: text.distance(from: text.startIndex, to: cursor), layout: layoutSeconds * 1000, pass: pass * 1000
+            ))
+        }
+        MarkdownTextView.probeLayoutTap = nil
+
+        let views = MarkdownSelectionProbe.textViews(in: host)
+        let streamed = views.first?.textStorage?.string ?? ""
+        let streamedHeight = views.first?.frame.height ?? 0
+        let heights = shownAndMeasured(views.first)
+        host.rootView = answer(text, streaming: false)
+        host.layoutSubtreeIfNeeded()
+        let finished = MarkdownSelectionProbe.textViews(in: host).first
+        let tenths = buckets(samples)
+        let first = tenths.first?.layout ?? 0, last = tenths.last?.layout ?? 0
+        let matches = streamed == finished?.textStorage?.string && streamedHeight == finished?.frame.height
+            && heights.shown == heights.measured && heights.shown == streamedHeight
+        harness.write(.object([
+            "passed": .bool(matches && views.count == 1 && last <= first * 3 + 0.5),
+            "characters": .integer(text.count),
+            "flushes": .integer(samples.count),
+            "chunkCharacters": .integer(chunk),
+            "windowWidth": .number(Double(width)),
+            "textWidth": .number(Double(views.first?.frame.width ?? 0)),
+            "shownLayoutHeight": .number(Double(heights.shown)),
+            "measuredLayoutHeight": .number(Double(heights.measured)),
+            "textViews": .integer(views.count),
+            "streamedMatchesFinished": .bool(matches),
+            "streamedHeight": .number(Double(streamedHeight)),
+            "finishedHeight": .number(Double(finished?.frame.height ?? 0)),
+            "layoutMsTotal": .number(samples.reduce(0) { $0 + $1.layout }),
+            "passMsTotal": .number(samples.reduce(0) { $0 + $1.pass }),
+            "byLength": .array(tenths.map(\.report)),
+        ]), echo: true)
+        window.close()
+        exit(0)
+    }
+
+    private static func shownAndMeasured(_ view: LinkTextView?) -> (shown: CGFloat, measured: CGFloat) {
+        guard let view, let storage = view.textStorage, let layout = view.layoutManager,
+              let container = view.textContainer, let overlay = view.markdown else { return (-1, -2) }
+        layout.ensureLayout(for: container)
+        let shown = ceil(layout.usedRect(for: container).height)
+        return (shown, overlay.measuring.height(at: Double(container.containerSize.width), of: storage))
+    }
+
+    private struct Sample {
+        var length: Int
+        var layout: Double
+        var pass: Double
+    }
+
+    private struct Bucket {
+        var upTo: Int
+        var layout: Double
+        var pass: Double
+
+        var report: JSONValue {
+            .object([
+                "upToCharacters": .integer(upTo),
+                "layoutMsPerFlush": .number(layout),
+                "passMsPerFlush": .number(pass),
+            ])
+        }
+    }
+
+    private static func buckets(_ samples: [Sample]) -> [Bucket] {
+        let size = max(1, (samples.count + 9) / 10)
+        return stride(from: 0, to: samples.count, by: size).map { start in
+            let slice = samples[start..<min(samples.count, start + size)]
+            let count = Double(slice.count)
+            return Bucket(
+                upTo: slice.last?.length ?? 0,
+                layout: slice.reduce(0) { $0 + $1.layout } / count,
+                pass: slice.reduce(0) { $0 + $1.pass } / count
+            )
+        }
+    }
+}
+#endif

@@ -77,6 +77,14 @@ final class WorkspaceTabsStore {
         }
     }
 
+    func forget(_ workspaceID: WorkspaceID, removedKeys: Set<String>) {
+        stripOrders[workspaceID] = nil
+        selected[workspaceID] = nil
+        for key in removedKeys where key.hasPrefix(TabDefaults.tabPrefix) {
+            arrangements[String(key.dropFirst(TabDefaults.tabPrefix.count))] = nil
+        }
+    }
+
     func entries(in model: WorkspaceModel) -> [PaneContent] {
         let sessions = TabSet.tabbable(model.sessions)
         let tools = CenterTabStore.shared.stripToolIDs(for: model.workspace.id)

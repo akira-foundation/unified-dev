@@ -344,7 +344,9 @@ extension AppModel {
             error,
             workspace: workspace.name,
             path: workspace.path,
-            baseBranch: workspace.baseBranch
+            baseBranch: workspace.baseBranch,
+            branch: workspace.branch,
+            projectPath: repo(for: workspace)?.path ?? workspace.path
         )
     }
 

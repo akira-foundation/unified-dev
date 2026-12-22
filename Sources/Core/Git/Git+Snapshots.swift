@@ -2,8 +2,10 @@ import Foundation
 
 extension Git {
     public static func captureSnapshot(in worktree: String, sessionID: SessionID) async throws -> GitSnapshot {
-        try await validateSnapshotWorktree(worktree)
-        let gitDirectory = try await check(["rev-parse", "--absolute-git-dir"], in: worktree).trimmed
+        try await captureSnapshot(in: worktree, gitDirectory: snapshotGitDirectory(worktree), sessionID: sessionID)
+    }
+
+    static func captureSnapshot(in worktree: String, gitDirectory: String, sessionID: SessionID) async throws -> GitSnapshot {
         let indexPath = (gitDirectory as NSString).appendingPathComponent("index")
         let snapshot = GitSnapshot(sessionID: sessionID, indexWasPresent: FileManager.default.fileExists(atPath: indexPath))
         let temporary = (gitDirectory as NSString).appendingPathComponent("unifieddev-snapshot-\(snapshot.id)")
@@ -26,10 +28,12 @@ extension Git {
         } else {
             _ = try await snapshotCommand(["read-tree", "--empty"], in: worktree, index: savedIndex)
         }
+        let reuse = SnapshotReuseCache(gitDirectory: gitDirectory, sessionID: sessionID, snapshotID: snapshot.id)
         do {
+            if snapshot.indexWasPresent == true { try reuse.recordIndex(copying: savedIndex) }
             _ = try await snapshotCommand(["update-index", "--no-split-index"], in: worktree, index: savedIndex)
             let rawIndex = try await snapshotCommand(["hash-object", "-w", "--", savedIndex], in: worktree).trimmed
-            _ = try await snapshotCommand(["update-ref", snapshot.rawIndexRef, rawIndex], in: worktree)
+            var refs = "create \(snapshot.rawIndexRef) \(rawIndex)\n"
             try FileManager.default.copyItem(atPath: savedIndex, toPath: workIndex)
             let listing = try await snapshotBytes(["ls-files", "-s", "-z"], in: worktree, index: workIndex)
             let paths = pathsByStage(listing)
@@ -37,7 +41,7 @@ extension Git {
                 _ = try await snapshotBytes(["update-index", flag, "-z", "--stdin"],
                                             in: worktree, index: workIndex, stdin: paths.merged)
             }
-            _ = try await snapshotCommand(["add", "-A", "--", "."], in: worktree, index: workIndex)
+            _ = try await snapshotCommand(["-c", "core.ignoreStat=false", "add", "-A", "--", "."], in: worktree, index: workIndex)
             var stagedIndex = savedIndex
             if !paths.unmerged.isEmpty {
                 stagedIndex = cleanIndex
@@ -50,10 +54,13 @@ extension Git {
                 let commit = try await snapshotCommand(
                     ["commit-tree", tree, "-m", "Unified Dev workspace snapshot"], in: worktree, index: index
                 ).trimmed
-                _ = try await snapshotCommand(["update-ref", ref, commit], in: worktree, index: index)
+                refs += "create \(ref) \(commit)\n"
             }
+            _ = try await snapshotBytes(["update-ref", "--stdin"], in: worktree, stdin: Data(refs.utf8))
+            reuse.keep(workIndex: workIndex)
             return snapshot
         } catch {
+            reuse.discard()
             await Task.detached { try? await deleteSnapshot(snapshot, in: worktree) }.value
             throw error
         }
@@ -189,13 +196,27 @@ extension Git {
         return (merged, unmerged)
     }
 
-    private static func validateSnapshot(_ snapshot: GitSnapshot) throws {
+    static func snapshotGitDirectory(_ worktree: String) async throws -> String {
+        guard FileManager.default.fileExists(atPath: worktree) else { throw SnapshotFailure("The workspace no longer exists.") }
+        let lines = try await check(["rev-parse", "--show-toplevel", "--absolute-git-dir"], in: worktree).lines
+        guard lines.count == 2 else {
+            try await validateSnapshotWorktree(worktree)
+            return try await check(["rev-parse", "--absolute-git-dir"], in: worktree).trimmed
+        }
+        try requireSnapshotRoot(lines[0], of: worktree)
+        return lines[1]
+    }
+
+    static func validateSnapshot(_ snapshot: GitSnapshot) throws {
         guard UUID(uuidString: snapshot.id.rawValue) != nil else { throw SnapshotFailure("Invalid snapshot identifier.") }
     }
 
     private static func validateSnapshotWorktree(_ worktree: String) async throws {
         guard FileManager.default.fileExists(atPath: worktree) else { throw SnapshotFailure("The workspace no longer exists.") }
-        let root = try await check(["rev-parse", "--show-toplevel"], in: worktree).trimmed
+        try requireSnapshotRoot(try await check(["rev-parse", "--show-toplevel"], in: worktree).trimmed, of: worktree)
+    }
+
+    private static func requireSnapshotRoot(_ root: String, of worktree: String) throws {
         guard URL(fileURLWithPath: root).resolvingSymlinksInPath().path == URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path else {
             throw SnapshotFailure("The workspace is not the root of its Git checkout.")
         }
@@ -214,7 +235,7 @@ extension Git {
         }
     }
 
-    private static func snapshotBytes(
+    static func snapshotBytes(
         _ arguments: [String], in worktree: String, index: String? = nil, stdin: Data? = nil
     ) async throws -> Data {
         var environment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"]

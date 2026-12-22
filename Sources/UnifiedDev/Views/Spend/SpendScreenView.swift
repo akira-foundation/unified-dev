@@ -5,12 +5,17 @@ struct SpendScreenView: View {
     @Environment(AppModel.self) private var app
 
     @State private var span = SpendSpan.week
+    @State private var viewer = SpendViewerID()
 
     var body: some View {
-        SpendScreenBody(board: app.spendBoard(span: span), accounts: app.spendAccounts, span: $span)
-            .task { app.refreshSpend() }
-            .task(id: span) { app.loadSpendAccounts(span: span) }
-            .onDisappear { app.unloadSpendAccounts() }
+        SpendScreenBody(
+            board: app.spendBoard(span: span, at: app.spendAccounts.now(for: viewer)),
+            accounts: app.spendAccounts.state,
+            span: $span
+        )
+        .task { app.refreshSpend() }
+        .task(id: span) { app.showSpendAccounts(span: span, as: viewer) }
+        .onDisappear { app.spendAccounts.hide(viewer) }
     }
 }
 

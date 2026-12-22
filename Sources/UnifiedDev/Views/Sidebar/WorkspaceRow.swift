@@ -81,6 +81,14 @@ struct WorkspaceRow: View {
 
                     Spacer(minLength: Metrics.spacingSmall)
 
+                    if app.missingWorktreeIDs.contains(workspace.id) {
+                        Image(systemName: MissingFolderSidebarMark.symbol)
+                            .font(Typo.micro)
+                            .foregroundStyle(isEmphasized ? Palette.textInverted : Palette.negative)
+                            .help(MissingFolderSidebarMark.label)
+                            .accessibilityLabel(MissingFolderSidebarMark.label)
+                    }
+
                     if workspace.pinned {
                         Image(systemName: "pin.fill")
                             .font(Typo.micro)

@@ -164,7 +164,11 @@ struct RootView: View {
                 app.alert?.title ?? "",
                 isPresented: $app.alert.isPresent(),
                 presenting: app.alert
-            ) { _ in
+            ) { alert in
+                if let retry = alert.retry {
+                    Button("Try Again", action: retry)
+                    Button("Cancel", role: .cancel) {}
+                }
             } message: { alert in
                 Text(alert.message)
             }

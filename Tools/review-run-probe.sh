@@ -2,6 +2,7 @@
 # Runs the diff comment regression in an invisible, isolated bundle after swift build.
 # Pass --review-compare-eager to also measure the previous 5,000-line renderer.
 # Pass --review-navigation-only to check file jumps without sending any input events.
+# Pass --review-bands-only to count the hunk bands a long diff draws, eagerly and deferred.
 # Pass --review-fold-only to check that marking a file as viewed folds it, and that a resize leaves the folding alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -67,6 +68,18 @@ git('-c', 'commit.gpgsign=false', '-c', 'user.name=Review Probe',
 (fixture / 'Sources/WideLine.swift').write_text(
     'let banner = "' + 'a very long stretch of prose that never wraps ' * 40 + '"\n'
 )
+hunks = pathlib.Path(root, 'hunks')
+(hunks / 'Sources').mkdir(parents=True)
+many = hunks / 'Sources/ManyHunks.swift'
+many.write_text(''.join(f'let hunkLine{line} = {line}\n' for line in range(720)))
+subprocess.run(['git', '-C', str(hunks), 'init', '-b', 'main'], check=True, capture_output=True)
+subprocess.run(['git', '-C', str(hunks), 'add', '.'], check=True, capture_output=True)
+subprocess.run(['git', '-C', str(hunks), '-c', 'commit.gpgsign=false',
+                '-c', 'user.name=Review Probe', '-c', 'user.email=probe@example.test',
+                'commit', '-m', 'Fixture'], check=True, capture_output=True)
+many.write_text(''.join(
+    f'let hunkLine{line} = {line + 1 if line % 12 == 0 else line}\n' for line in range(720)
+))
 navigation = pathlib.Path(root, 'navigation')
 navigation.mkdir()
 subprocess.run(['git', '-C', str(navigation), 'init', '-b', 'main'], check=True, capture_output=True)

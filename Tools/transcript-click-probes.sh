@@ -27,6 +27,7 @@ if b'--markdown-selection-probe' not in pathlib.Path(app, 'Contents/MacOS/Unifie
 probes = {
     'markdown-selection': ['--markdown-selection-probe', '--markdown-selection-probe-out', root],
     'selection-reply': ['--selection-reply-probe', f'{root}/selection-reply.json', '-preview.holdsSeededQuotas', 'YES'],
+    'stream-layout': ['--stream-layout-probe', f'{root}/stream-layout.json'],
 }
 copies = ['--env', 'UD_PROBE_COPIES=1'] if os.environ.get('CI') else []
 for name, arguments in probes.items():

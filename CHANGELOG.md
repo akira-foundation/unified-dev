@@ -5,6 +5,84 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2](https://github.com/akira-foundation/unified-dev-swift/compare/v1.3.1...v1.3.2) (2026-12-20)
+
+### Bug Fixes
+
+- **release:** Fail the push that squashed a release or merge-back pull request ([b9f3cef](https://github.com/akira-foundation/unified-dev-swift/commit/b9f3cef9f95a51a9139136f7d6f411b8f718c705))
+- **release:** Judge a squash by the lines it brings in, and repair with -s ours ([6158c88](https://github.com/akira-foundation/unified-dev-swift/commit/6158c8852033e5187990cae621d1751e0166eff5))
+- **release:** Leave forks to the range rule, name main before develop ([bd048fd](https://github.com/akira-foundation/unified-dev-swift/commit/bd048fd634f47b0cc8678b76f23522a2dec9865a))
+- **release:** Skip the squash check on a branch deletion push ([58b0177](https://github.com/akira-foundation/unified-dev-swift/commit/58b017779166b17a6a9afd0dad0b4bb3f4cc2c5f))
+- **transcript:** Stop relaying a whole answer for the minimum width probe ([6c271be](https://github.com/akira-foundation/unified-dev-swift/commit/6c271be906419a55d15703cf263f48860c6a8153))
+- **transcript:** Measure every other width on a layout of its own ([50aa843](https://github.com/akira-foundation/unified-dev-swift/commit/50aa84332e7ea5b9da2225b53b6f5e7d849dc320))
+- **transcript:** Report the shown width when a proposal is that close ([7ae08c9](https://github.com/akira-foundation/unified-dev-swift/commit/7ae08c950f7c93c725964751b5825be544745ed6))
+- **transcript:** Reuse a turn snapshot when the worktree has not changed ([7f14e20](https://github.com/akira-foundation/unified-dev-swift/commit/7f14e206249f1bef00690ec157fd7948dccdc3a4))
+- **transcript:** Take a full snapshot when a reuse would differ from one ([2606a5b](https://github.com/akira-foundation/unified-dev-swift/commit/2606a5bb5eff1c6f1f6a340a273dd39b70586e45))
+- **transcript:** Keep stat checks on for the snapshot work index ([163f170](https://github.com/akira-foundation/unified-dev-swift/commit/163f170ddb05adc37f975f66a10fa200995fe1b4))
+- **core:** Launch agents, setup scripts and the language server byte for byte (#733) ([0fa36a3](https://github.com/akira-foundation/unified-dev-swift/commit/0fa36a3e54c388a9f0efbc6d30218691f051d151))
+- **core:** Stop a launched child's group reliably and name a missing working directory (#733) ([ea9d65c](https://github.com/akira-foundation/unified-dev-swift/commit/ea9d65c888e9f24b9f7d2673bfb34a0d11f87b2a))
+- **core:** Report the real reason a working directory cannot be entered (#733) ([28a3e6b](https://github.com/akira-foundation/unified-dev-swift/commit/28a3e6bdcbe5cdb4d06022481e137a7a54e60877))
+- **workspace:** Recover a workspace whose worktree folder is gone ([0390b67](https://github.com/akira-foundation/unified-dev-swift/commit/0390b670dea524e62ea7ac6ccc57e86b5dc35255))
+- **spend:** Read a transcript directory reached through two accounts once ([977dcec](https://github.com/akira-foundation/unified-dev-swift/commit/977dcec0d8ee3e83325f46b19fed3d68c6bdc4b7))
+- **spend:** Own the spend screen's account state in a model ([e12f561](https://github.com/akira-foundation/unified-dev-swift/commit/e12f56197dfd4e72c11d12d0832deefd7411b12e))
+- **spend:** Read a removed account through the account that stays ([3f07cfe](https://github.com/akira-foundation/unified-dev-swift/commit/3f07cfe9bb47b8fa543e38e8c56545b9efc16cac))
+- **workspace:** Drop a forgotten workspace's tab state from the defaults ([fc090ae](https://github.com/akira-foundation/unified-dev-swift/commit/fc090ae82bce84c2309114b3b18d7d2fc1f71462))
+- **workspace:** Sweep only over the database file itself, read splits leniently ([2e727f5](https://github.com/akira-foundation/unified-dev-swift/commit/2e727f5d69995af1cf10f4c891498adb1f4b7003))
+- **updates:** Name the repository by its current name ([2e41746](https://github.com/akira-foundation/unified-dev-swift/commit/2e41746a05fcacc2f126c7492284acacaaf2149f))
+- **release:** Ship a licence for every package in Package.resolved ([998010c](https://github.com/akira-foundation/unified-dev-swift/commit/998010c466514a7e8e8c72e400c75d6e1528ba7e))
+- **app:** Show the native About panel with links and acknowledgements ([0f60734](https://github.com/akira-foundation/unified-dev-swift/commit/0f607345d87f1584e7d8164deef5b846a24b11fb))
+- **app:** Keep the About links on two rows ([a12db7b](https://github.com/akira-foundation/unified-dev-swift/commit/a12db7b462ea58a0e67c99e594b720f7ce02988d))
+- **agent:** Launch agents at normal priority unless the background is chosen. "Give my apps priority over agents", called "Run agents in the background" in 1.3.1, comes back off for anyone who had it on there. Turn it on again in Settings, Agents ([ae66b77](https://github.com/akira-foundation/unified-dev-swift/commit/ae66b7792ee2e10f86da823c9a3c361eeadb67fb))
+- **agent:** Name the background setting for what it gives the owner ([3eba859](https://github.com/akira-foundation/unified-dev-swift/commit/3eba85994145efcadc6f1a18bc1335bd94b387ef))
+- **agent:** Read the background setting once the store is open ([e945797](https://github.com/akira-foundation/unified-dev-swift/commit/e945797743d6a51b551dc2f8288e41fa7d3feba0))
+- **workspace:** Keep a workspace's tab state when it is archived ([db9e5ab](https://github.com/akira-foundation/unified-dev-swift/commit/db9e5ab9ac6892cf599ebd414a7c187ddf38db82))
+- **workspace:** Name Recreate Folder in the missing folder notice ([c6544b0](https://github.com/akira-foundation/unified-dev-swift/commit/c6544b0089e19b3359316cfea145097630c07e48))
+- **workspace:** Wait for the remote before cutting a gone branch from the base ([5683987](https://github.com/akira-foundation/unified-dev-swift/commit/56839875d010caf4a426c36b9377563dc90d4646))
+- **transcript:** Offer Recreate and Archive on error rows from before the fix ([8ccaec1](https://github.com/akira-foundation/unified-dev-swift/commit/8ccaec193d1b5c0e4e48884299306540ff0e5116))
+- **workspace:** Resend the waiting message when the changes list recreates the folder ([c2cbd52](https://github.com/akira-foundation/unified-dev-swift/commit/c2cbd52f49b3a9726d996164ac6939ebbf53de27))
+- **workspace:** Resend only messages that certainly never left after a recreate ([d3d069f](https://github.com/akira-foundation/unified-dev-swift/commit/d3d069ff4a4cff1391084d66930680b5bd3aca36))
+- **workspace:** Read old rows and remotes the same way everywhere after a recreate ([61570c0](https://github.com/akira-foundation/unified-dev-swift/commit/61570c06410dace6d926695df386de8a7343e33d))
+- **workspace:** Ask a remote before every cut and resend only after a real recreate ([0380023](https://github.com/akira-foundation/unified-dev-swift/commit/0380023cfd1ed86339d7ce1903cbfd54d11f44c5))
+- **workspace:** Ask every configured remote before cutting a gone branch ([40fd885](https://github.com/akira-foundation/unified-dev-swift/commit/40fd88569e5639a91013b753715303f7ab46c22d))
+- **workspace:** Let an unanswered remote outweigh a stale copy on another ([ba0bca3](https://github.com/akira-foundation/unified-dev-swift/commit/ba0bca30b0b85b48d454f1ebffc51250d8e490af))
+- **settings:** Keep notes that come and go inside the section card (#287) ([a69dc2b](https://github.com/akira-foundation/unified-dev-swift/commit/a69dc2b3e7f4c39a91fd6c03631d8ba5d64941b5))
+- **preview:** Seed a new worktree's fast build from a warm cache ([6198cff](https://github.com/akira-foundation/unified-dev-swift/commit/6198cff215d3f017f96b574768e2529fc42ef19b))
+- **preview:** Keep a cache being removed out of the seeds ([867f18e](https://github.com/akira-foundation/unified-dev-swift/commit/867f18e74869e3300083416111312c726a011a11))
+- **review:** Defer every hunk band of a long diff, not only its code ([585e089](https://github.com/akira-foundation/unified-dev-swift/commit/585e0892ad390c0acb62eb39f7c6f1732ea00dc2))
+- **review:** Keep the band that asks to discard drawn while it asks ([6acb4d0](https://github.com/akira-foundation/unified-dev-swift/commit/6acb4d06862df3b335de2ed7325a7a18b3bbff01))
+- **tools:** Let each compile use every core and admit three at once ([70321bf](https://github.com/akira-foundation/unified-dev-swift/commit/70321bf850b3fa08590029ceb32c002eec46611a))
+- **tools:** Keep a test build directory per checkout so a second run is incremental ([e7eebf0](https://github.com/akira-foundation/unified-dev-swift/commit/e7eebf0416a9b9d7ef4669ce1d99229f7d0f9206))
+- **tools:** Refuse an empty checkout hash and cover the kept test directories ([221531e](https://github.com/akira-foundation/unified-dev-swift/commit/221531ee6cf7b7f0486381b2c4b37d519f337af3))
+- **tools:** Say why a test id could not be derived when shasum is missing ([aae920f](https://github.com/akira-foundation/unified-dev-swift/commit/aae920fbdae4586518bbef42f96fff6bf0fc9983))
+- **app:** Read a shipped licence as headings, paragraphs and links ([42f6871](https://github.com/akira-foundation/unified-dev-swift/commit/42f6871250c14dd643853bcbea33898951d32d43))
+- **app:** Move the acknowledgements out of About into a window of their own ([47f5dd3](https://github.com/akira-foundation/unified-dev-swift/commit/47f5dd3f2626f5c2f824fb4c092a90b3e33ab820))
+- **app:** Keep a plain text licence as written around its heading lines ([3eb2e33](https://github.com/akira-foundation/unified-dev-swift/commit/3eb2e3355f1f2204294ab0075e2488c67b9bf6f5))
+- **app:** Parse each licence once and probe the licences the window reads ([709a0ab](https://github.com/akira-foundation/unified-dev-swift/commit/709a0abec4b2b02ce350bfce892e3dc8e3e86b3f))
+- **app:** Read the Acknowledgements window's text from its views ([733f341](https://github.com/akira-foundation/unified-dev-swift/commit/733f341e53bbf0956026ec417497400dd386e29c))
+- **app:** Check the blocks the Acknowledgements window is given ([bb74383](https://github.com/akira-foundation/unified-dev-swift/commit/bb7438395ee504dd9874d03b81b0d4d3250a43cc))
+- **release:** Check the changelog against the merged pull requests before the tag ([873f046](https://github.com/akira-foundation/unified-dev-swift/commit/873f0469e89912768577e0d13b3634b9e5835a72))
+- **release:** Compare against a fetched main and start where git-cliff starts ([36ab2d0](https://github.com/akira-foundation/unified-dev-swift/commit/36ab2d04f33ace0904e6507ff303890a2f83d533))
+- **release:** Judge a commit by whether its sha is in the notes ([5693692](https://github.com/akira-foundation/unified-dev-swift/commit/5693692fe75badfd2ebf0a48e78d964c0ab38194))
+- **release:** Check the changelog without reaching the GitHub API ([2f8a1ed](https://github.com/akira-foundation/unified-dev-swift/commit/2f8a1ed85f30bc23970d0e73c19a0c1d6e5d5342))
+- **release:** Name a git-cliff that writes no notes in the changelog check ([2da1263](https://github.com/akira-foundation/unified-dev-swift/commit/2da1263a559d293cc892e371ac5e90dbc1ebd26f))
+- **release:** Write only the new version's section into the changelog ([7140bb6](https://github.com/akira-foundation/unified-dev-swift/commit/7140bb61d702af93d272dd3e6793b2d99239e28d))
+- **release:** Refuse a release whose changelog would change a published section ([761be14](https://github.com/akira-foundation/unified-dev-swift/commit/761be1457df5602ec5e962fe88c43ad69cfe8944))
+- **release:** Keep the changelog section to its own tag and line ([577764d](https://github.com/akira-foundation/unified-dev-swift/commit/577764d84a27432389cf241b2fbe7c8032178cc2))
+- **release:** Catch a hotfix line the check skipped ([b72e7dd](https://github.com/akira-foundation/unified-dev-swift/commit/b72e7dd2846359abd6fac17e2d47aea39e641b13))
+- **release:** List the 1.3.2 licence reading as the fix it is ([a9f0526](https://github.com/akira-foundation/unified-dev-swift/commit/a9f05265fec80f8909b2df9ab7c96f3ef7ac1e03))
+- **release:** Tell the owner in the 1.3.2 notes the priority setting came back off ([37ef7da](https://github.com/akira-foundation/unified-dev-swift/commit/37ef7da18e4228bf26f57dbb4c9baadd3b36ce22))
+
+
+### Code Refactoring
+
+- **transcript:** Decide what a streamed answer keeps in Core ([e855144](https://github.com/akira-foundation/unified-dev-swift/commit/e85514495607b36715ab8be21889cc4479e1e271))
+- **spend:** Name the account read apart from the stored task ([c41f19c](https://github.com/akira-foundation/unified-dev-swift/commit/c41f19c5ab54383fac96469d6f6a5e78e30d105d))
+
+
+### Performance Improvements
+
+- **transcript:** Measure only the ideal width apart from the answer ([c121616](https://github.com/akira-foundation/unified-dev-swift/commit/c121616e45e69fa9b8df8c3482f66b2341984ff8))
+
 ## [1.3.1](https://github.com/akira-foundation/unified-dev-swift/compare/v1.3.0...v1.3.1) (2026-12-18)
 
 ### Bug Fixes

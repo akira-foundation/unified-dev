@@ -234,7 +234,16 @@ The same mechanism excuses a feature from the minor. `d8c58634` on `release/1.3.
 `fa9cad05`, a scenario that seeds the preview app for the quick search panel: nobody running the app
 gets anything from it, so 1.3.1 lists it as the `test` it is. The pattern names the cherry-pick's
 trailer, so the original on `develop` stays a feature and reaches 1.4.0.
-`Tools/release/tests/excused-feature.sh` holds both halves.
+`42f68712` on `release/1.3.2` reads a shipped licence as headings, paragraphs and links, and exists
+only so the Acknowledgements window of #754 shows its licences as text rather than markup. It is
+part of that fix and adds nothing anybody asked for, so 1.3.2 lists it as the `fix` it is, on every
+line it reaches. `Tools/release/tests/excused-feature.sh` holds every half.
+
+A preprocessor also carries a note the owner has to read in the release itself. `ae66b779` turns
+"Give my apps priority over agents" off by default, and 1.3.1 stored nothing for on, so everyone who
+had it on comes back with it off. Its entry in 1.3.2 says so and says where to turn it on again,
+because the notes are written by the workflow and published without a pause to edit them.
+`Tools/release/tests/upgrade-notice.sh` holds that the entry carries the note.
 
 An excuse is for a mistake already merged, not a way to keep marking commits breaking and waving
 them through. Removing a symbol nothing outside the repository can import is not a break in the
@@ -260,10 +269,31 @@ fixed commit and force push it, which starts a new run. A run by hand tests the 
 the same way, but its draft and changelog commit already exist. The `release` job builds that same
 pinned commit, and refuses to attach or publish if the tag has moved since.
 
-The `changelog` job regenerates `CHANGELOG.md` from
-`cliff.toml`, commits it back to the line the tag was cut on unless that line already carries a
-newer release, and creates the GitHub Release as a draft with that tag's own notes. The `release` job builds on a macOS 26 runner, signs, notarises, staples,
+The `changelog` job writes the tag's own section, and nothing else, into `CHANGELOG.md` on the line
+the tag was cut on, unless that line already carries a newer release, commits it there, and creates
+the GitHub Release as a draft with that tag's own notes. The `release` job builds on a macOS 26 runner, signs, notarises, staples,
 attaches both the zip and the disk image, and only then publishes the draft.
+
+The section is `git-cliff --use-branch-tags --current --strip header`, run on the tagged commit, and
+`Tools/release/changelog-section.sh` puts it above the newest section of the branch's
+`CHANGELOG.md`. Every other byte of the file stays as it is on the branch: the header, and every
+section of an earlier release, including the corrections made to them by hand. A rerun for a tag
+that was moved before it was published replaces that tag's own section rather than adding a second
+one, and a version with no entries leaves the file untouched. So does a section git-cliff heads with
+another version: the script is told the tag and writes nothing else. Nothing regenerates the whole file,
+because git-cliff rebuilds every past section from history, and history is exactly what those
+corrections work around. A push of the commit that fails leaves the branch without the
+section, and no later tag writes it, so add it by hand.
+
+`Tools/release/changelog-check.sh` refuses a release branch whose generation would change a section
+already published. It writes the next version's section into `HEAD`'s `CHANGELOG.md` the same way
+and compares every section of `CHANGELOG.md` on `origin/main` and on `HEAD` with what comes out,
+byte for byte. A section that differs or is missing is named with the ref it was compared against,
+and is restored from that ref before the tag, never regenerated. Two sections are left out of the
+comparison: one whose tag is not in `HEAD`'s history and is of another major than the last tag
+behind `HEAD`, which is how a
+maintenance line sees the next major, and on `HEAD` the section of the version about to be written, which a first run
+for a tag since moved left there.
 
 The order is forced. Immutable Releases is on for this repository, so a release is sealed the moment
 it is published and an upload to it answers `HTTP 422: Cannot upload assets to an immutable release`.
@@ -277,6 +307,57 @@ touching the changelog. It publishes as not Latest, so set that by hand with
 take new files, so a broken one is followed by a new version. `gh run rerun <id> --failed` on a run whose release is
 already published skips the upload with a warning and carries on to the announcement. A full rerun
 stops at the changelog job, which refuses to replace a published release.
+
+## Landing a release: merge commit, never squash
+
+A release reaches `main` and comes back to `develop` through pull requests, and every one that
+carries history is merged with **Create a merge commit, never squash**. A squash leaves the base
+with the right tree and none of the history, so the tag stops being reachable from it. That is
+what happened to v1.3.1: #735, #736 and #734 were squashed, and `main` and `develop` each ended on
+a single-parent commit that holds neither the release nor `v1.3.1`.
+
+| Pull request | Method |
+| --- | --- |
+| `fix/*` or `feat/*` holding only its own work, into `release/X.Y.Z` or `develop` | squash, as usual |
+| any head that brings in another line's commits, such as `main` synced into `release/X.Y.Z` through a `fix/*` branch | merge commit, never squash |
+| `release/X.Y.Z` into `main` | merge commit, never squash |
+| `merge/X.Y.Z-into-develop` into `develop` | merge commit, never squash |
+| `milestone/*` into `develop` | merge commit, never squash |
+| `main` straight into `develop` | merge commit, never squash |
+
+`branch-policy.yml` lets only a known work prefix such as `fix/*` or `chore/*` into a release
+branch, so `main` is synced into one through a branch of that kind, and that is the pull request
+the table's second row is about.
+
+`Tools/release/merge-method.sh` decides which pull requests carry history: a head named
+`release/*`, `merge/*`, `milestone/*`, `main`, `master` or `develop` in this repository rather
+than a fork, or a head holding a commit that `main`, `master`, a `release/*` or `milestone/*`
+branch or `develop` already holds and the base does not. The check names the first of those
+lines, in that order, so a sync of `main` names `main` even though `develop` holds it too after
+every merge-back. That second rule is what catches #735, a `fix/*` head that merged `main` in,
+and a fix cut from `main` for a release that does not hold `main` yet. A fix brought up to date
+with its own base by the Update branch button, or one that pulled its own remote, holds nothing
+of another line and stays free to squash.
+`Tools/release/tests/merge-method.sh` holds both halves.
+
+The **Merge Method** check names the line a pull request brings in. If that line is not one the
+base should receive, `develop` reaching a release branch above all, the pull request is wrong and
+is not merged by any method.
+
+What it can and cannot do is set by GitHub, not by the script. A pull request check runs before
+anybody picks a merge method, so no check can refuse a squash. A ruleset can, through the allowed
+merge methods of its pull request rule, but a ruleset matches the target branch and never the
+head, so it cannot keep squash for `fix/*` and refuse it for `merge/*` on the same branch.
+
+- **`main` is prevented**, once its ruleset allows the merge commit alone. Only `release/*`
+  merges there, so nothing is lost by it. That ruleset is a repository setting the owner applies.
+- **`develop`, `release/*` and `milestone/*` are only detected.** The **Merge Method** workflow warns on the pull
+  request, and on the push that lands it fails with the pull request, the reason and the commands
+  that repair it. The repair merges the pull request's head into the branch again with
+  `git merge -s ours --no-ff`, through a pull request merged with a merge commit: the tree stays
+  exactly as it is, including anything that landed after the squash, and the history and the tag
+  become reachable again. A commit whose message says `[skip ci]` skips the check, so a squash
+  whose body carries those words is not seen.
 
 ## When it goes wrong
 

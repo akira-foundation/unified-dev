@@ -1,4 +1,5 @@
 import Core
+import Foundation
 
 enum DiffRow: Identifiable {
     case header(hunk: Int, text: String)
@@ -45,6 +46,14 @@ enum DiffRow: Identifiable {
         case let .pairRun(pairs): pairs.count
         case .line, .pair: 1
         default: nil
+        }
+    }
+
+    func deferral(measured: [CGFloat]?) -> DeferredDiffLayout.Row {
+        if let measured { return .code(measured) }
+        switch self {
+        case .header, .runExpander, .gapExpander: return .band
+        default: return .live
         }
     }
 

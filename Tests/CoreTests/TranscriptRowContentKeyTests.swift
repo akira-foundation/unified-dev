@@ -21,7 +21,7 @@ struct TranscriptRowContentKeyTests {
         )
     }
 
-    private func key(_ card: WorkSuggestion?) -> TranscriptContentKey {
+    private func key(_ card: WorkSuggestion?, missingFolder: String? = nil) -> TranscriptContentKey {
         TranscriptRowContentKey(
             id: 42,
             seq: 12,
@@ -40,8 +40,14 @@ struct TranscriptRowContentKeyTests {
             wasRecovered: false,
             closesTranscript: false,
             stillRunning: nil,
-            suggestion: card
+            suggestion: card,
+            missingFolder: missingFolder
         ).contentKey
+    }
+
+    @Test("a folder going missing is a different key, so an error row is drawn again with its actions")
+    func theFolderGoingMissing() {
+        #expect(key(nil) != key(nil, missingFolder: "/tmp/harbour-mouth"))
     }
 
     @Test("a card arriving for a row is a different key, so the row is measured again")

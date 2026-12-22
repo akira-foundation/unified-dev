@@ -2,7 +2,6 @@ import Foundation
 import Synchronization
 
 public final class StreamingProcess: Sendable {
-    private let process = Process()
     private let stdinPipe = Pipe()
     private let stdoutPipe = Pipe()
     private let stderrPipe = Pipe()
@@ -20,6 +19,8 @@ public final class StreamingProcess: Sendable {
         var stderrAtEOF = false
         var lastOutputAt = DispatchTime.now()
         var exitedAt: DispatchTime?
+        var child: WatchedChild?
+        var pendingSignal: Int32?
     }
 
     private let state = Mutex(State())
@@ -77,7 +78,10 @@ public final class StreamingProcess: Sendable {
     }
 
     public var processIdentifier: Int32 {
-        process.isRunning ? process.processIdentifier : -1
+        state.withLock { state in
+            guard let child = state.child, child.isRunning else { return -1 }
+            return child.pid
+        }
     }
 
     public var lines: AsyncThrowingStream<String, Error> {
@@ -100,15 +104,6 @@ public final class StreamingProcess: Sendable {
             finish(status: 127, error: error)
             throw error
         }
-
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        process.environment = environment
-        process.qualityOfService = qualityOfService
-        if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
-        process.standardInput = stdinPipe
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
 
         stdoutPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             guard let self else { return }
@@ -142,12 +137,27 @@ public final class StreamingProcess: Sendable {
             }
         }
 
-        process.terminationHandler = { [weak self] process in
-            self?.settle(status: process.terminationStatus, deadline: nil)
+        defer {
+            try? stdinPipe.fileHandleForReading.close()
+            try? stdoutPipe.fileHandleForWriting.close()
+            try? stderrPipe.fileHandleForWriting.close()
         }
-
         do {
-            try process.run()
+            let child = try WatchedChild.start(
+                executable: path, arguments: arguments, environment: environment, cwd: cwd,
+                qualityOfService: qualityOfService,
+                standardInput: stdinPipe.fileHandleForReading.fileDescriptor,
+                standardOutput: stdoutPipe.fileHandleForWriting.fileDescriptor,
+                standardError: stderrPipe.fileHandleForWriting.fileDescriptor
+            ) { [weak self] status in
+                self?.settle(status: status, deadline: nil)
+            }
+            let pending = state.withLock { state -> Int32? in
+                state.child = child
+                defer { state.pendingSignal = nil }
+                return state.pendingSignal
+            }
+            if let pending { child.signalGroup(pending) }
         } catch {
             finish(status: -1, error: error)
             throw error
@@ -209,14 +219,13 @@ public final class StreamingProcess: Sendable {
     }
 
     private func signalGroup(_ signal: Int32) {
-        guard process.isRunning else { return }
-        let pid = process.processIdentifier
-        guard pid > 0 else { return }
-
-        let group = getpgid(pid)
-        if group > 0, group != getpgrp(), killpg(group, signal) == 0 { return }
-
-        Foundation.kill(pid, signal)
+        let child = state.withLock { state -> WatchedChild? in
+            if state.child == nil, state.started, state.status == nil, state.pendingSignal != SIGKILL {
+                state.pendingSignal = signal
+            }
+            return state.child
+        }
+        child?.signalGroup(signal)
     }
 
     public var exitStatus: Int32 {
