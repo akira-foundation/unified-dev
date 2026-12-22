@@ -174,8 +174,8 @@ final class LinkTextView: NSTextView, HoverQuickLookSource {
     var markdown: MarkdownTextOverlay?
 
     override func layout() {
-        super.layout()
-        markdown?.placeChrome(in: self)
+        MarkdownStreamStages.timed(.textLayout) { super.layout() }
+        MarkdownStreamStages.timed(.chrome) { markdown?.placeChrome(in: self) }
     }
 
     override func accessibilityChildren() -> [Any]? {

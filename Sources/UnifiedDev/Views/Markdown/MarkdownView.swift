@@ -76,12 +76,14 @@ public struct MarkdownView: View {
             scale: fontScale, face: chatFont, lineHeight: chatLineHeight, ambientLeading: ambientLeading
         )
         MarkdownTextView(
-            content: MarkdownTextCache.text(
-                for: MarkdownTextKey(text: text, isStreaming: isStreaming, style: style, expanded: expanded, footers: footers),
-                blocks: parsed.blocks,
-                pieces: parsed.pieces,
-                slot: streamSlot
-            ),
+            content: MarkdownStreamStages.timed(.build) {
+                MarkdownTextCache.text(
+                    for: MarkdownTextKey(text: text, isStreaming: isStreaming, style: style, expanded: expanded, footers: footers),
+                    blocks: parsed.blocks,
+                    pieces: parsed.pieces,
+                    slot: streamSlot
+                )
+            },
             actions: linkActions,
             runsCommands: runsCommands && !isStreaming,
             fontScale: fontScale,

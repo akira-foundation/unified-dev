@@ -40,6 +40,8 @@ enum StreamLayoutProbe {
         var layoutSeconds = 0.0, parseSeconds = 0.0
         MarkdownTextView.probeLayoutTap = { layoutSeconds += $0 }
         MarkdownStreamSlot.probeTap = { _, _, seconds in parseSeconds += seconds }
+        var stageSeconds: [MarkdownStreamStages.Stage: Double] = [:]
+        MarkdownStreamStages.tap = { stageSeconds[$0, default: 0] += $1 }
         var samples: [Sample] = []
         var cursor = text.startIndex
         while cursor < text.endIndex {
@@ -47,16 +49,19 @@ enum StreamLayoutProbe {
             host.rootView = answer(String(text[..<cursor]), streaming: true)
             layoutSeconds = 0
             parseSeconds = 0
+            stageSeconds = [:]
             let started = ProcessInfo.processInfo.systemUptime
             host.layoutSubtreeIfNeeded()
             let pass = ProcessInfo.processInfo.systemUptime - started
             samples.append(Sample(
                 length: text.distance(from: text.startIndex, to: cursor),
-                layout: layoutSeconds * 1000, parse: parseSeconds * 1000, pass: pass * 1000
+                layout: layoutSeconds * 1000, parse: parseSeconds * 1000, pass: pass * 1000,
+                stages: stageSeconds.mapValues { $0 * 1000 }
             ))
         }
         MarkdownTextView.probeLayoutTap = nil
         MarkdownStreamSlot.probeTap = nil
+        MarkdownStreamStages.tap = nil
 
         let views = MarkdownSelectionProbe.textViews(in: host)
         let streamed = views.first?.textStorage?.string ?? ""
@@ -108,6 +113,7 @@ enum StreamLayoutProbe {
         var layout: Double
         var parse: Double
         var pass: Double
+        var stages: [MarkdownStreamStages.Stage: Double]
     }
 
     private struct Bucket {
@@ -116,6 +122,7 @@ enum StreamLayoutProbe {
         var parse: Double
         var pass: Double
         var passMedian: Double
+        var stages: [MarkdownStreamStages.Stage: Double]
 
         var report: JSONValue {
             .object([
@@ -124,6 +131,7 @@ enum StreamLayoutProbe {
                 "parseMsPerFlush": .number(parse),
                 "passMsPerFlush": .number(pass),
                 "passMedianMs": .number(passMedian),
+                "stageMsPerFlush": .object(Dictionary(uniqueKeysWithValues: stages.map { ($0.key.rawValue, JSONValue.number($0.value)) })),
             ])
         }
     }
@@ -138,7 +146,10 @@ enum StreamLayoutProbe {
                 layout: slice.reduce(0) { $0 + $1.layout } / count,
                 parse: slice.reduce(0) { $0 + $1.parse } / count,
                 pass: slice.reduce(0) { $0 + $1.pass } / count,
-                passMedian: slice.map(\.pass).sorted()[slice.count / 2]
+                passMedian: slice.map(\.pass).sorted()[slice.count / 2],
+                stages: Dictionary(uniqueKeysWithValues: MarkdownStreamStages.Stage.allCases.map { stage in
+                    (stage, slice.reduce(0) { $0 + ($1.stages[stage] ?? 0) } / count)
+                })
             )
         }
     }

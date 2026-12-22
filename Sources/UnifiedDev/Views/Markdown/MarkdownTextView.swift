@@ -36,7 +36,7 @@ struct MarkdownTextView: NSViewRepresentable {
             actions: actions, runsCommands: runsCommands, fontScale: fontScale, chatFont: chatFont,
             onToggleFold: onToggleFold, onFooterHeight: onFooterHeight
         )
-        view.markdown?.apply(content, to: view)
+        MarkdownStreamStages.timed(.apply) { view.markdown?.apply(content, to: view) }
         if view.markdown?.hostsAreStale == true { view.needsLayout = true }
     }
 }
