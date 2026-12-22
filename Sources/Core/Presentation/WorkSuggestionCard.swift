@@ -74,7 +74,7 @@ public enum WorkSuggestionCard {
         )
         switch suggestion.target {
         case .sameProject, .project:
-            var offers: [Offer] = context.workspaceWasStartedByAnAgent ? [] : [Offer(
+            var offers = [Offer(
                 action: .newWorkspace, title: "New Workspace",
                 accessibilityLabel: "Start as a new workspace in \(context.projectName)", isProminent: true
             )]
@@ -82,19 +82,18 @@ public enum WorkSuggestionCard {
                 offers.append(Offer(
                     action: .here, title: "Here",
                     accessibilityLabel: "Start here, as a subagent in \(workspace)",
-                    isProminent: context.workspaceWasStartedByAnAgent
+                    isProminent: false
                 ))
             }
             if context.workspaceWasStartedByAnAgent, opensAsDraft(suggestion, in: context) {
                 offers.append(Offer(
                     action: .openAsDraft, title: openAsDraftTitle,
                     accessibilityLabel: "Open in the New Workspace composer for \(context.projectName), as a workspace of your own",
-                    isProminent: offers.isEmpty
+                    isProminent: false
                 ))
             }
             return offers + [dismiss]
         case .folder:
-            guard !context.workspaceWasStartedByAnAgent else { return [dismiss] }
             return [
                 Offer(
                     action: .addProjectAndStart, title: "Add Project and Start",
@@ -140,9 +139,7 @@ public enum WorkSuggestionCard {
                 ? "In \(context.projectName), which is hidden from the sidebar. Starting it brings the project back."
                 : "In \(context.projectName)"
         case .folder(let path):
-            context.workspaceWasStartedByAnAgent
-                ? WorkSuggestionWording.folderFromAgentWorkspace(path)
-                : "In \(path), which is not in Unified Dev yet. Starting it adds the folder as a project first."
+            "In \(path), which is not in Unified Dev yet. Starting it adds the folder as a project first."
         case .remote(let slug):
             WorkSuggestionWording.cloneFirst(slug)
         case .orchestrator:

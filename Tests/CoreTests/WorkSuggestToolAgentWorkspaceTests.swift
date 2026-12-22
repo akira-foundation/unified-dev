@@ -43,35 +43,26 @@ struct WorkSuggestToolAgentWorkspaceTests {
         return try #require(answer["note"]?.stringValue)
     }
 
-    @Test("work in another project tells the agent the card needs Open as Draft and is not one click")
-    func anotherProject() async throws {
-        let note = try await note(project: "almanac", startedByAnAgent: true, "suggest-agent-project")
+    @Test("work in a project tells the agent the owner starts it with one press on New Workspace", arguments: [nil, "almanac"])
+    func oneClickInAProject(project: String?) async throws {
+        let note = try await note(project: project, startedByAnAgent: true, "suggest-agent-\(project ?? "same")")
 
-        #expect(note.contains("cannot start a new workspace with one click"))
-        #expect(note.contains("Open as Draft"))
-        #expect(note.contains("Do not tell the owner the card starts a new workspace with a click"))
+        #expect(note.contains("you cannot start a workspace yourself with workspace_start"))
+        #expect(note.contains("one press of the owner's starts the work"))
+        #expect(note.contains("as a workspace of the owner's own"))
+        #expect(note.contains("New Workspace"))
+        #expect(note.contains("Open as Draft is there too"))
+        #expect(!note.contains("cannot start a new workspace with one click"))
         #expect(note.hasSuffix("withdraw it with work_withdraw and this id if it stops making sense."))
     }
 
-    @Test("work in this project names Here and Open as Draft as the two ways the card starts it")
-    func sameProject() async throws {
-        let note = try await note(project: nil, startedByAnAgent: true, "suggest-agent-same")
-
-        #expect(note.contains("cannot start a new workspace with one click"))
-        #expect(note.contains("Here, a subagent of this chat, unless this chat is itself a subagent"))
-        #expect(note.contains("Open as Draft"))
-        #expect(note.contains("Do not tell the owner the card starts a new workspace with a click"))
-    }
-
-    @Test("a folder tells the agent the owner has to add it with Add Project")
+    @Test("a folder tells the agent the owner starts it with Add Project and Start")
     func folder() async throws {
         let note = try await note(project: "/tmp/tidewater", startedByAnAgent: true, "suggest-agent-folder")
 
-        #expect(note.contains("cannot start a new workspace with one click"))
-        #expect(note.contains("cannot add the folder either"))
-        #expect(note.contains("Add Project"))
+        #expect(note.contains("one press of the owner's starts the work"))
+        #expect(note.contains("Add Project and Start"))
         #expect(!note.contains("Open as Draft"))
-        #expect(note.contains("Do not tell the owner the card starts a new workspace with a click"))
     }
 
     @Test("a repository only on GitHub, or an orchestrator, adds nothing to the note", arguments: [
