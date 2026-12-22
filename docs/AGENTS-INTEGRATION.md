@@ -289,14 +289,22 @@ started. The UI must say so plainly rather than implying a connected CLI is a us
 
 ## Background priority
 
-Every agent CLI starts under a background QoS clamp, and so does everything it starts in turn:
-the builds, test suites, git and servers an agent runs inherit the clamp and cannot lift it. On
-Apple silicon that keeps them on the efficiency cores and behind the owner's own apps. The setting
-is "Run agents in the background" under Settings, Agents, on by default, stored as
-`agent.launch.background` and read through `AgentLaunchPriority`. A change applies to agents
-started after it; a running agent keeps the priority it started with.
+With "Give my apps priority over agents" on, under Settings, Agents, every agent CLI starts under a
+background QoS clamp, and so does everything it starts in turn: the builds, test suites, git and
+servers an agent runs inherit the clamp and cannot lift it. On Apple silicon that keeps them on
+the efficiency cores and behind the owner's own apps. A change applies to agents started after it;
+a running agent keeps the priority it started with.
 
-There are three paths, and all of them read the same `AgentLaunchPriority.chosen`:
+The setting is off by default, because the clamp is expensive. Background priority also throttles
+disk I/O, and the agent's builds and tests pay for it: `claude` ran at priority 4 rather than 31,
+and `Tools/test-core.sh`, measured at that same priority through `taskpolicy -b` for #704, went
+from 145 seconds to more than 1220. It is stored as
+`agent.launch.background` and read through `AgentLaunchPriority`: `1` is on, and anything else,
+including no value at all, is off. Version 1.3.1 shipped it on by default and stored nothing for
+on, so an installation that never touched it comes back off, and so does one that turned it off
+and on again there; only a choice saved since then is told apart.
+
+When it is on there are three paths, and all of them read the same `AgentLaunchPriority.chosen`:
 
 - **Headless** launches (Claude Code's stream-json, Codex's app-server, ACP for Grok and
   Antigravity, and the probes that start one of those for its quota or its models) all go through

@@ -15,6 +15,7 @@ struct UnifiedDevApp: App {
         if ComposerBusyProbe.isRequested { ComposerBusyProbe.runAndExit() }
         if MarkdownTableProbe.isRequested { MarkdownTableProbe.runAndExit() }
         if MarkdownSelectionProbe.isRequested { MarkdownSelectionProbe.runAndExit() }
+        if StreamLayoutProbe.isRequested { StreamLayoutProbe.runAndExit() }
         if MenuBarSpendProbe.isRequested { MenuBarSpendProbe.schedule() }
         if SpendScreenProbe.isRequested { SpendScreenProbe.runAndExit() }
         if AgentAccountProbe.isRequested { AgentAccountProbe.runAndExit() }
@@ -24,8 +25,10 @@ struct UnifiedDevApp: App {
         if RepoOrchestratorProbe.isRequested { RepoOrchestratorProbe.runAndExit() }
         if UpdateAlertProbe.isRequested { UpdateAlertProbe.runAndExit() }
         if DiscardAlertProbe.isRequested { DiscardAlertProbe.runAndExit() }
+        if AboutPanelProbe.isRequested { AboutPanelProbe.runAndExit() }
         if ArchiveRetentionProbe.isRequested { ArchiveRetentionProbe.runAndExit() }
         if ProfileProbe.isRequested { ProfileProbe.runAndExit() }
+        if FormFooterProbe.isRequested { FormFooterProbe.runAndExit() }
         if NotificationBellProbe.isRequested { NotificationBellProbe.runAndExit() }
         if ProfileToolbarProbe.isRequested { ProfileToolbarProbe.runAndExit() }
         if SearchPanelProbe.isRequested { SearchPanelProbe.runAndExit() }

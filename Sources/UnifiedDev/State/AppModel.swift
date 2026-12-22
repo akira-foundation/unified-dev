@@ -6,6 +6,7 @@ struct AppAlert: Identifiable {
     let id = UUID()
     var title: String
     var message: String
+    var retry: (@MainActor () -> Void)?
 }
 
 @MainActor
@@ -70,7 +71,7 @@ final class AppModel {
         activeProfileID = id
         narrowHomeFilterToActiveProfile()
         saveActiveProfile(id)
-        if let span = spendAccountsSpan { loadSpendAccounts(span: span) }
+        reloadSpendAccounts()
         Task { [weak self] in await self?.adoptSelectedAccounts() }
     }
 
@@ -108,9 +109,7 @@ final class AppModel {
 
     var spendDaysState = SpendDaysState()
     var spendCensus = SpendCensus()
-    var spendAccounts = SpendAccountsState.notRead
-    @ObservationIgnored var spendAccountsTask: Task<Void, Never>?
-    @ObservationIgnored var spendAccountsSpan: SpendSpan?
+    let spendAccounts = SpendAccountsModel()
     @ObservationIgnored var spendIndexTask: Task<Void, Never>?
     @ObservationIgnored var archiveRetentionTask: Task<Void, Never>?
     @ObservationIgnored var transcriptReleaseTask: Task<Void, Never>?
@@ -142,6 +141,7 @@ final class AppModel {
 
     private var archivingWorkspaceIDs: Set<WorkspaceID> = []
     @ObservationIgnored var missingWorktrees = MissingWorktreeWatch()
+    var missingWorktreeIDs: Set<WorkspaceID> = []
 
     func isArchiving(_ id: WorkspaceID) -> Bool { archivingWorkspaceIDs.contains(id) }
 
@@ -257,6 +257,7 @@ final class AppModel {
             case nil: break
             }
             Log.launchStep("scenario seeded")
+            await sweepWorkspaceDefaults(in: store)
             await CenterTabStore.shared.adoptTerminalTabs(from: store)
             _ = WorkspaceTabsStore.shared
             TerminalSessionStore.shared.onAgentActivityChanged = { [weak self] in

@@ -10,6 +10,7 @@ public actor Store {
     public static let primaryBundleIdentifier = "io.akira.unifieddev"
     public static let devBundleIdentifier = "io.akira.unifieddev.dev"
     public static let databaseOverride = "UD_DB_PATH"
+    public static let databaseFileName = "unifieddev.sqlite"
 
     public static func databaseDirectoryName(forBundleIdentifier identifier: String?) -> String {
         switch identifier {
@@ -35,7 +36,7 @@ public actor Store {
 
         let directory = defaultDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent("unifieddev.sqlite")
+        let destination = directory.appendingPathComponent(databaseFileName)
 
         return destination.path
     }
@@ -1757,6 +1758,13 @@ public actor Store {
             "SELECT * FROM sessions WHERE workspace_id = ? AND archived_at IS NULL ORDER BY sort_order, created_at",
             [.text(workspaceID)]
         ).map(Self.session(from:))
+    }
+
+    public func everySessionID(workspaceID: WorkspaceID) throws -> [SessionID] {
+        try db.query(
+            "SELECT id FROM sessions WHERE workspace_id = ? ORDER BY sort_order, created_at",
+            [.text(workspaceID)]
+        ).compactMap { $0.string("id").map(SessionID.init) }
     }
 
     public func crew(of parentID: SessionID) throws -> [Session] {
@@ -3542,6 +3550,15 @@ public actor Store {
 
     public func forgetSpend(ofFile path: String) throws {
         try db.run(SpendColumns.forget, [.text(path)])
+    }
+
+    public func forgetPathScopedSpend(under root: String) throws {
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        let bounds: [SQLValue] = [.text(prefix), .text(String(prefix.dropLast()) + "0")]
+        try db.transaction {
+            try db.run(SpendColumns.forgetPathScopedUnder, bounds)
+            try db.run(SpendColumns.forgetCursorsUnder, bounds)
+        }
     }
 
     public func record(

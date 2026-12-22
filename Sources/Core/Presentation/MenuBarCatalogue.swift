@@ -98,6 +98,7 @@ public enum MenuBarCatalogue {
 
         MenuBarItem(.help, in: .help, "Unified Dev Help", key: .command("?")),
         MenuBarItem(.welcome, in: .help, "Welcome to Unified Dev…"),
+        MenuBarItem(.acknowledgements, in: .help, "Acknowledgements"),
         MenuBarItem(.sendFeedback, in: .help, "Send Feedback…", key: .init("f", .command, .option)),
         MenuBarItem(.submitPrompt, in: .help, "Submit a Prompt…"),
     ]
@@ -184,6 +185,7 @@ public enum MenuBarAction: String, CaseIterable, Sendable {
 
     case help
     case welcome
+    case acknowledgements
     case sendFeedback
     case submitPrompt
 }

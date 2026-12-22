@@ -23,6 +23,7 @@ struct TranscriptRowView: View, Equatable {
             && lhs.projectName == rhs.projectName
             && lhs.suggestion == rhs.suggestion
             && lhs.chatIsSubagent == rhs.chatIsSubagent
+            && lhs.missingFolderPath == rhs.missingFolderPath
     }
 
     var row: TranscriptRow
@@ -35,6 +36,8 @@ struct TranscriptRowView: View, Equatable {
     var subagentHasRun = false
     var runActions: SubagentRunActions?
     var projectName: String?
+    var missingFolder: MissingFolderActions?
+    var missingFolderPath: String?
     var onToggle: () -> Void = {}
     var onAnswer: (String, PermissionDecision) -> Void = { _, _ in }
 
@@ -164,9 +167,10 @@ struct TranscriptRowView: View, Equatable {
 
         case .error:
             AgentErrorRowView(
-                exit: AgentExit.read(json),
+                exit: MissingWorktreeLaunch.row(AgentExit.read(json), folderMissingAt: missingFolderPath),
                 isExpanded: isExpanded,
-                onToggle: onToggle
+                onToggle: onToggle,
+                missingFolder: missingFolder
             )
 
         case .notice:

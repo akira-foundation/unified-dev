@@ -25,6 +25,7 @@ struct ChangedFileList: View {
     private var isTree = ChangedFilePresentation.defaultsToTree
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         VStack(spacing: 0) {
@@ -148,12 +149,13 @@ struct ChangedFileList: View {
     @ViewBuilder
     private var settledEmpty: some View {
         if let problem = model.changesError {
+            let folderMissing = app.worktreeIsMissing(model.workspace)
             EmptyStateView(
                 glyph: "exclamationmark.triangle",
                 title: "Could not read the changes",
                 message: problem,
-                actionTitle: "Try again",
-                action: refresh
+                actionTitle: folderMissing ? "Recreate Folder" : "Try again",
+                action: folderMissing ? recreateFolder : refresh
             )
         } else {
             EmptyStateView(
@@ -450,6 +452,13 @@ struct ChangedFileList: View {
 
     private func refresh() {
         Task { await model.refreshChanges() }
+    }
+
+    private func recreateFolder() {
+        Task {
+            guard await app.recreateFolder(of: model.workspace) else { return }
+            await model.refreshChanges()
+        }
     }
 
     private func askToRevert(_ file: ChangedFile) {

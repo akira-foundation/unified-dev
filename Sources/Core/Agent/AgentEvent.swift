@@ -401,6 +401,25 @@ extension AgentError {
             ?? Data(#"{"type":"error","subtype":"notStarted"}"#.utf8)
         return AgentError(message: message, raw: payload)
     }
+
+    static let worktreeMissingSubtype = "worktreeMissing"
+
+    static func worktreeMissingMessage(path: String) -> String {
+        "The worktree folder is not on disk any more: \(path)"
+    }
+
+    public static func worktreeMissing(path: String) -> AgentError {
+        struct MissingFolder: Encodable {
+            let type = "error"
+            let subtype = AgentError.worktreeMissingSubtype
+            let path: String
+            let message: String
+        }
+        let message = worktreeMissingMessage(path: path)
+        let payload = (try? JSONEncoder().encode(MissingFolder(path: path, message: message)))
+            ?? Data(#"{"type":"error","subtype":"notStarted"}"#.utf8)
+        return AgentError(message: message, raw: payload)
+    }
 }
 
 public struct AgentUsage: Sendable, Hashable, Codable {

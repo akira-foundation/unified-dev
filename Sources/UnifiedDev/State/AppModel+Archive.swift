@@ -35,6 +35,7 @@ extension AppModel {
 
     func removeArchivedRecords(_ ids: [WorkspaceID]) async -> ArchiveDeletionOutcome {
         guard let store, !ids.isEmpty else { return .deleted(0) }
+        let sessions = await WorkspaceDefaults.sessions(of: ids, in: store)
         let removed: [WorkspaceID]
         do {
             removed = try await store.deleteArchivedWorkspaces(ids: ids)
@@ -42,6 +43,7 @@ extension AppModel {
             return .refused(complaint: WorkspaceTrouble.complaint(about: error))
         }
         guard !removed.isEmpty else { return .deleted(0) }
+        await forgetDefaults(ofGone: removed, sessions: sessions, in: store)
 
         await flushCanvasDocuments(of: removed)
         if let open = selection.archivedWorkspaceID, removed.contains(open) {
@@ -449,17 +451,20 @@ extension AppModel {
         return await manager.restoreSource(workspace: workspace, repo: repo)
     }
 
-    func restore(_ workspace: Workspace) async {
-        guard let manager else { return }
+    @discardableResult
+    func restore(
+        _ workspace: Workspace, recreating: Bool = false, askedFrom chat: TranscriptModel? = nil
+    ) async -> Bool {
+        guard let manager else { return false }
         guard let repo = repo(for: workspace) else {
             alert = AppAlert(
                 title: "Could not bring \(workspace.name) back",
                 message: "Its project is no longer in Unified Dev, so there is no repository to cut a "
                     + "worktree from. Add the project again and try once more."
             )
-            return
+            return false
         }
-        guard !restoring.contains(workspace.id) else { return }
+        guard !restoring.contains(workspace.id) else { return false }
 
         restoring.insert(workspace.id)
         defer { restoring.remove(workspace.id) }
@@ -471,9 +476,11 @@ extension AppModel {
                     title: "Could not bring \(workspace.name) back",
                     message: "Its archived record has been deleted, so there is nothing left to restore."
                 )
-                return
+                return false
             }
-            let outcome = try await manager.restore(workspace: workspace, repo: repo)
+            let outcome = recreating
+                ? try await manager.recreateWorktree(workspace: workspace, repo: repo)
+                : try await manager.restore(workspace: workspace, repo: repo)
             invalidateArchived()
             await reload()
             selection = .workspace(outcome.workspace.id)
@@ -487,6 +494,7 @@ extension AppModel {
                     dismissal: .untilDismissed
                 )
             }
+            return true
         } catch {
             Log.archive.error(
                 "could not restore \(workspace.name, privacy: .public): \(error.readableMessage, privacy: .public)"
@@ -500,8 +508,25 @@ extension AppModel {
             )
             alert = AppAlert(
                 title: "Could not bring \(workspace.name) back",
-                message: trouble.sentence
+                message: trouble.sentence,
+                retry: trouble.offersRetry ? retryRestoring(workspace, recreating: recreating, for: chat) : nil
             )
+            return false
+        }
+    }
+
+    private func retryRestoring(
+        _ workspace: Workspace, recreating: Bool, for chat: TranscriptModel?
+    ) -> @MainActor () -> Void {
+        { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if recreating {
+                    await self.recreateFolder(of: workspace, askedFrom: chat)
+                } else {
+                    await self.restore(workspace)
+                }
+            }
         }
     }
 }

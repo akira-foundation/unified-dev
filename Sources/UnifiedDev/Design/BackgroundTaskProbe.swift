@@ -20,7 +20,7 @@ enum BackgroundTaskProbe {
     private static let title = "Create milestone, issue and branch, then the plan workspace"
 
     private static let script = """
-    gh api repos/akira-foundation/unified-dev-swift/milestones -f title="Tasks"
+    gh api repos/akira-foundation/unified-dev/milestones -f title="Tasks"
     gh issue create --title "Clear finished tasks" --assignee @me
     git checkout -b feat/400-clear-finished-tasks --no-track origin/develop
     """

@@ -8,7 +8,7 @@ struct AgentLaunchPrioritySettingsSection: View {
     @State private var saving: Task<Void, Never>?
 
     private var choice: Binding<Bool> {
-        Binding(get: { isOn ?? true }, set: { value in
+        Binding(get: { isOn ?? false }, set: { value in
             isOn = value
             let previous = saving
             saving = Task {
@@ -20,18 +20,19 @@ struct AgentLaunchPrioritySettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Run agents in the background", isOn: choice)
+            Toggle(AgentLaunchPriority.settingTitle, isOn: choice)
                 .disabled(isOn == nil)
             if let failure { Text(failure).foregroundStyle(.red) }
         } footer: {
-            Text("Agents and everything they start, builds and tests included, yield the processor to your other apps. Applies to agents started after the change.")
+            Text(AgentLaunchPriority.settingFooter)
                 .settingsFootnote()
         }
-        .task { await load() }
+        .task(id: app.store != nil) { await load() }
     }
 
     private func load() async {
-        isOn = await AgentLaunchPriority.current(in: app.store) == .background
+        guard let store = app.store else { return }
+        isOn = await AgentLaunchPriority.current(in: store) == .background
     }
 
     private func store(_ priority: AgentLaunchPriority) async {

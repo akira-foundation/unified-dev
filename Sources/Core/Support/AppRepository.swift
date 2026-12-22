@@ -2,12 +2,17 @@ import Foundation
 
 public enum AppRepository {
     public static let owner = "akira-foundation"
-    public static let name = "unified-dev-swift"
+    public static let name = "unified-dev"
     public static let slug = "\(owner)/\(name)"
 
     public static let page = URL(string: "https://github.com/\(owner)/\(name)")!
     public static let issuesURL = URL(string: "https://github.com/\(owner)/\(name)/issues")!
     public static let readmeURL = URL(string: "https://github.com/\(owner)/\(name)/blob/main/README.md")!
+    public static let releasesURL = URL(string: "https://github.com/\(owner)/\(name)/releases")!
+
+    public static func releaseURL(tag: String) -> URL {
+        releasesURL.appending(path: "tag").appending(path: tag)
+    }
 
     public static let urlLimit = 6_000
 

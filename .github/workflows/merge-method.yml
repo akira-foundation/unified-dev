@@ -1,0 +1,123 @@
+name: Merge Method
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main, develop, 'release/**', 'milestone/**']
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  announce:
+    name: Say which merge method this pull request needs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify the pull request
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_OWNER: ${{ github.event.pull_request.head.repo.owner.login }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          command -v zsh >/dev/null || sudo apt-get install -y -qq zsh
+          head_name="$HEAD_REF"
+          [ "$HEAD_REPO" = "$REPO" ] || head_name="${HEAD_OWNER:-fork}:$HEAD_REF"
+          verdict="$(zsh Tools/release/merge-method.sh classify "$head_name" "origin/$BASE_REF" "$HEAD_SHA")"
+          echo "$HEAD_REF into $BASE_REF: $verdict"
+          case "$verdict" in
+            "merge commit:"*)
+              echo "::warning title=Merge with a merge commit, never squash::$HEAD_REF carries history (${verdict#merge commit: }). Squashing it into $BASE_REF drops that history and every tag on it. Use Create a merge commit."
+              {
+                echo "### Merge with a merge commit, never squash"
+                echo
+                echo "\`$HEAD_REF\` carries history: ${verdict#merge commit: }."
+                echo "Squashing it into \`$BASE_REF\` drops that history and leaves every tag on it unreachable."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
+  detect:
+    name: Refuse a squash that dropped history
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check every pull request merged by this push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          command -v zsh >/dev/null || sudo apt-get install -y -qq zsh
+
+          if [[ "$BEFORE" =~ ^0+$ || "$AFTER" =~ ^0+$ ]]; then
+            echo "A branch created or deleted: this push merged no pull request."
+            exit 0
+          fi
+
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            commits="$AFTER"
+          else
+            commits="$(git rev-list --first-parent "$BEFORE..$AFTER")"
+          fi
+
+          failed=0
+          for sha in $commits; do
+            pulls="$(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null) | [.number, (if .head.repo.full_name == env.REPO then .head.ref else "fork:" + .head.ref end), .merge_commit_sha] | @tsv')"
+            while IFS=$'\t' read -r number head_ref merged; do
+              [ -n "$number" ] && [ "$merged" = "$sha" ] || continue
+              git fetch -q origin "refs/pull/$number/head"
+              head="$(git rev-parse FETCH_HEAD)"
+              code=0
+              verdict="$(zsh Tools/release/merge-method.sh verify "$head_ref" "$sha" "$head")" || code=$?
+              if [ "$code" -eq 0 ]; then
+                echo "#$number ($head_ref): $verdict"
+                continue
+              fi
+              [ "$code" -eq 1 ] || { echo "::error::Could not judge #$number ($head_ref) merged as $sha"; exit "$code"; }
+              failed=1
+              case "$BRANCH" in
+                develop) repair="merge/repair-$number" ;;
+                main) repair="release/repair-$number" ;;
+                *) repair="fix/repair-$number" ;;
+              esac
+              echo "::error title=#$number was squashed into $BRANCH::$verdict. $BRANCH no longer holds the history of $head_ref, and no tag on it is reachable from $BRANCH. Repair it with a merge commit, never a squash: git fetch origin refs/pull/$number/head && git checkout -b $repair --no-track origin/$BRANCH && git merge -s ours --no-ff $head, push it, open a pull request into $BRANCH and merge it with Create a merge commit. The tree does not change: -s ours records the history and keeps every line as it is now."
+              {
+                echo "### #$number was squashed into \`$BRANCH\`"
+                echo
+                echo "$verdict."
+                echo
+                echo "\`$BRANCH\` no longer holds the history of \`$head_ref\`, and no tag on it is reachable from \`$BRANCH\`. Repair it with a merge commit, never a squash:"
+                echo
+                echo '```bash'
+                echo "git fetch origin refs/pull/$number/head"
+                echo "git checkout -b $repair --no-track origin/$BRANCH"
+                echo "git merge -s ours --no-ff $head"
+                echo "git push -u origin $repair"
+                echo '```'
+                echo
+                echo "Open a pull request into \`$BRANCH\` and merge it with **Create a merge commit**. \`-s ours\` records the history and keeps every line of \`$BRANCH\` as it is now."
+              } >> "$GITHUB_STEP_SUMMARY"
+            done <<< "$pulls"
+          done
+
+          exit "$failed"

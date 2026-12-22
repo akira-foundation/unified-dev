@@ -8,7 +8,7 @@ struct IssueFilingRouteTests {
         .filed(
             FiledIssue(
                 number: 412,
-                url: URL(string: "https://github.com/akira-foundation/unified-dev-swift/issues/412")!,
+                url: URL(string: "https://github.com/akira-foundation/unified-dev/issues/412")!,
                 attachments: attachments
             )
         )
@@ -30,7 +30,7 @@ struct IssueFilingRouteTests {
     func aFiledIssueIsNamed() {
         let sentence = IssueFilingRoute.sentence(for: filed(.none))
 
-        #expect(sentence == "Issue #412 is open on akira-foundation/unified-dev-swift.")
+        #expect(sentence == "Issue #412 is open on akira-foundation/unified-dev.")
     }
 
     @Test("pictures that went with the issue are not asked for again")
@@ -73,7 +73,7 @@ struct IssueFilingRouteTests {
 
     @Test("a refusal is handed back word for word, so nothing is lost in a summary")
     func aRefusalIsPassedThrough() {
-        let said = "gh did not answer in time. Check akira-foundation/unified-dev-swift."
+        let said = "gh did not answer in time. Check akira-foundation/unified-dev."
 
         #expect(IssueFilingRoute.sentence(for: .refused(said)) == said)
         #expect(IssueFilingRoute.link(for: .refused(said)) == nil)

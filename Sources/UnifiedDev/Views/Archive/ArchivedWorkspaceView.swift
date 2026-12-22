@@ -102,7 +102,7 @@ struct ArchivedWorkspaceView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.controlAccent)
-                .disabled(isRestoring || isLocating || source?.canRebuild != true)
+                .disabled(isRestoring || isLocating || source?.offersRestore != true)
                 .help(restoreHelp)
             }
 
@@ -161,13 +161,13 @@ struct ArchivedWorkspaceView: View {
 
     private var symbol: String {
         guard let source else { return "clock" }
-        if source.canRebuild { return "arrow.uturn.backward.circle" }
+        if source.offersRestore { return "arrow.uturn.backward.circle" }
         return carryOn?.isOffered == true ? "arrow.forward.circle" : "text.book.closed"
     }
 
     private var tone: Color {
         guard let source else { return Palette.textTertiary }
-        if source.canRebuild { return Palette.accent(beside: [.warning]) }
+        if source.offersRestore { return Palette.accent(beside: [.warning]) }
         return carryOn?.isOffered == true ? Palette.accent(beside: [.warning]) : Palette.warning
     }
 
@@ -204,14 +204,14 @@ struct ArchivedWorkspaceView: View {
         CarryOnKey(
             workspace: workspace.id,
             session: model.activeSessionID,
-            canRebuild: source?.canRebuild
+            source: source
         )
     }
 
     private struct CarryOnKey: Equatable {
         var workspace: WorkspaceID
         var session: SessionID?
-        var canRebuild: Bool?
+        var source: RestoreSource?
     }
 
     private func decideCarryOn() async {

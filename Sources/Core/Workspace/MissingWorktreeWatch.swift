@@ -4,6 +4,8 @@ public struct MissingWorktreeWatch: Sendable {
     private var seenOnDisk: Set<WorkspaceID> = []
     private var absentOnce: Set<WorkspaceID> = []
     private var undelivered: [Workspace] = []
+    private var absentLastReading: Set<WorkspaceID> = []
+    public private(set) var absent: Set<WorkspaceID> = []
 
     public init() {}
 
@@ -17,6 +19,10 @@ public struct MissingWorktreeWatch: Sendable {
         absentOnce.formIntersection(watchedIDs)
         seenOnDisk.formIntersection(watchedIDs.union(exempt))
         undelivered.removeAll { !watchedIDs.contains($0.id) }
+
+        let absentNow = Set(watched.filter { !exists($0.path) }.map(\.id))
+        absent = absentNow.intersection(absentLastReading)
+        absentLastReading = absentNow
 
         var missing: [Workspace] = []
         for workspace in watched {
@@ -44,10 +50,10 @@ public struct MissingWorktreeWatch: Sendable {
         guard let first = missing.first else { return nil }
         let message = missing.count == 1
             ? "The folder of `\(first.name)` is not on disk any more, so git and the agents cannot work there. "
-                + "Restore it, or archive the workspace and start a new one from its branch."
+                + "Choose Recreate Folder in its changes list to build it again, or archive the workspace."
             : "The folders of \(missing.count) workspaces are not on disk any more: "
                 + missing.map { "`\($0.name)`" }.joined(separator: ", ")
-                + ". Restore them, or archive them and start new ones from their branches."
+                + ". Choose Recreate Folder in the changes list of each to build them again, or archive them."
         return Notice(message: message, tone: .warning, dismissal: .untilDismissed)
     }
 }

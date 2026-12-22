@@ -35,6 +35,24 @@ struct WorkspaceTroubleTests {
         #expect(!complaint.contains("for-each-ref"))
     }
 
+    @Test("says the remote could not be reached, and offers to try again, when the branch may still be there")
+    func restoringWithTheRemoteUnreachable() async throws {
+        let repo = try await TempRepo(defaultBranch: "main")
+        defer { repo.cleanUp() }
+
+        let trouble = await WorkspaceTrouble.restoring(
+            WorkspaceRestoreRefusal.remoteUnreachable(branch: "sidebar-blue", remote: "origin"),
+            workspace: "Sidebar blue", branch: "sidebar-blue",
+            project: "unifieddev", projectPath: repo.path
+        )
+        #expect(trouble == .restoreRemoteUnreachable(branch: "sidebar-blue", remote: "origin", workspace: "Sidebar blue"))
+        #expect(trouble.offersRetry)
+        #expect(trouble.sentence.contains("could not fetch it from origin"))
+        #expect(trouble.sentence.contains("try again"))
+        #expect(trouble.sentence.contains("'Sidebar blue' stays as it was until origin can be asked."))
+        #expect(!WorkspaceTrouble.restoreBranchGone(branch: "sidebar-blue", workspace: "Sidebar blue").offersRetry)
+    }
+
     @Test("names the project and its folder when the project has gone")
     func creatingInAProjectThatHasGone() async throws {
         let path = TestScratch.unique("harbour")
@@ -106,12 +124,77 @@ struct WorkspaceTroubleTests {
         }
         let trouble = await WorkspaceTrouble.readingChanges(
             error ?? ShellError(command: "git", status: 128, stderr: ""),
-            workspace: "Sidebar blue", path: worktree, baseBranch: "main"
+            workspace: "Sidebar blue", path: worktree, baseBranch: "main",
+            branch: "sidebar-blue", projectPath: repo.path
         )
-        #expect(trouble == .worktreeGone(workspace: "Sidebar blue"))
+        #expect(trouble == .worktreeGone(workspace: "Sidebar blue", branch: "sidebar-blue", base: "main", branchKept: true))
         #expect(trouble.sentence.contains("The worktree for 'Sidebar blue' is not on disk any more."))
-        #expect(trouble.sentence.contains("archive this workspace"))
+        #expect(trouble.sentence.contains("'sidebar-blue' is still in the project"))
+        #expect(trouble.sentence.contains("Recreate Folder"))
+        #expect(!trouble.sentence.contains("start a new one from that branch"))
         #expect(!trouble.sentence.contains(worktree))
+    }
+
+    @Test("says Recreate Folder cuts a new branch from the base when the branch went with the folder")
+    func readingChangesWithNoWorktreeAndNoBranch() async throws {
+        let repo = try await TempRepo(defaultBranch: "main")
+        defer { repo.cleanUp() }
+        let worktree = TestScratch.unique("wt")
+        try await Git.addWorktree(repo: repo.path, path: worktree, branch: "inventory", base: "main")
+        try FileManager.default.removeItem(atPath: worktree)
+        try await Shell.check("git", ["worktree", "prune"], cwd: repo.path)
+        try await Shell.check("git", ["branch", "-D", "inventory"], cwd: repo.path)
+
+        let trouble = await WorkspaceTrouble.readingChanges(
+            ShellError(command: "git", status: 128, stderr: ""),
+            workspace: "Inventory", path: worktree, baseBranch: "main",
+            branch: "inventory", projectPath: repo.path
+        )
+        #expect(trouble == .worktreeGone(workspace: "Inventory", branch: "inventory", base: "main", branchKept: false))
+        #expect(trouble.sentence.contains("'inventory' is not on this Mac either"))
+        #expect(trouble.sentence.contains("looks for it on the project's remote first"))
+        #expect(trouble.sentence.contains("cuts nothing while it cannot tell whether the remote still has it"))
+        #expect(trouble.sentence.contains("Only when there is no remote, or the remote answers"))
+        #expect(trouble.sentence.contains("cut a new branch of that name from 'main'"))
+        #expect(!trouble.sentence.contains("still in the project"))
+    }
+
+    @Test("counts a branch kept on the publish remote as kept, because Recreate Folder cuts from it")
+    func readingChangesWithTheBranchOnlyOnTheRemote() async throws {
+        let repo = try await TempRepo(defaultBranch: "main")
+        defer { repo.cleanUp() }
+        let worktree = TestScratch.unique("wt")
+        try await Git.addWorktree(repo: repo.path, path: worktree, branch: "inventory", base: "main")
+        let sha = try await Git.headSHA(of: worktree)
+        try FileManager.default.removeItem(atPath: worktree)
+        try await Shell.check("git", ["worktree", "prune"], cwd: repo.path)
+        try await Shell.check("git", ["branch", "-D", "inventory"], cwd: repo.path)
+        try await Shell.check("git", ["remote", "add", "origin", TestScratch.unique("remote")], cwd: repo.path)
+        try await Shell.check("git", ["update-ref", "refs/remotes/origin/inventory", sha], cwd: repo.path)
+
+        let trouble = await WorkspaceTrouble.readingChanges(
+            ShellError(command: "git", status: 128, stderr: ""),
+            workspace: "Inventory", path: worktree, baseBranch: "main",
+            branch: "inventory", projectPath: repo.path
+        )
+        #expect(trouble == .worktreeGone(workspace: "Inventory", branch: "inventory", base: "main", branchKept: true))
+        #expect(!trouble.sentence.contains("not on this Mac either"))
+    }
+
+    @Test("does not count a branch on a remote Recreate Folder would not cut from")
+    func readingChangesWithTheBranchOnAnotherRemote() async throws {
+        let repo = try await TempRepo(defaultBranch: "main")
+        defer { repo.cleanUp() }
+        let sha = try await Git.headSHA(of: repo.path)
+        try await Shell.check("git", ["remote", "add", "origin", TestScratch.unique("remote")], cwd: repo.path)
+        try await Shell.check("git", ["update-ref", "refs/remotes/fork/inventory", sha], cwd: repo.path)
+
+        let trouble = await WorkspaceTrouble.readingChanges(
+            ShellError(command: "git", status: 128, stderr: ""),
+            workspace: "Inventory", path: TestScratch.unique("wt"), baseBranch: "main",
+            branch: "inventory", projectPath: repo.path
+        )
+        #expect(trouble == .worktreeGone(workspace: "Inventory", branch: "inventory", base: "main", branchKept: false))
     }
 
     @Test("says a worktree folder is no longer a worktree")
@@ -129,7 +212,8 @@ struct WorkspaceTroubleTests {
         #expect("\(error!)".contains("rev-parse"))
 
         let trouble = await WorkspaceTrouble.readingChanges(
-            error!, workspace: "Limits panel", path: worktree, baseBranch: "main"
+            error!, workspace: "Limits panel", path: worktree, baseBranch: "main",
+            branch: "limits-panel", projectPath: repo.path
         )
         #expect(trouble == .worktreeNotACheckout(workspace: "Limits panel"))
         #expect(trouble.sentence.contains("git does not know it as a worktree any more"))
@@ -147,7 +231,8 @@ struct WorkspaceTroubleTests {
 
         let trouble = await WorkspaceTrouble.readingChanges(
             ShellError(command: "git merge-base", status: 128, stderr: "fatal: bad revision"),
-            workspace: "Retry surfaces", path: worktree, baseBranch: "release"
+            workspace: "Retry surfaces", path: worktree, baseBranch: "release",
+            branch: "retry-surfaces", projectPath: repo.path
         )
         #expect(trouble == .worktreeBaseBranchGone(branch: "release", workspace: "Retry surfaces"))
         #expect(trouble.sentence.contains("'release', the branch 'Retry surfaces' is measured against"))
@@ -327,7 +412,8 @@ struct WorkspaceTroubleTests {
                 status: 128,
                 stderr: "fatal: a branch named 'file-pill-2' already exists"
             ),
-            workspace: "File pill", path: worktree, baseBranch: "main"
+            workspace: "File pill", path: worktree, baseBranch: "main",
+            branch: "file-pill", projectPath: repo.path
         )
         #expect(trouble == .continueUnexplained(
             workspace: "File pill",
@@ -349,9 +435,10 @@ struct WorkspaceTroubleTests {
 
         let trouble = await WorkspaceTrouble.continuing(
             ShellError(command: "git rev-parse", status: 128, stderr: "fatal: not a git repository"),
-            workspace: "Merge scroll", path: worktree, baseBranch: "main"
+            workspace: "Merge scroll", path: worktree, baseBranch: "main",
+            branch: "merge-scroll", projectPath: repo.path
         )
-        #expect(trouble == .worktreeGone(workspace: "Merge scroll"))
+        #expect(trouble == .worktreeGone(workspace: "Merge scroll", branch: "merge-scroll", base: "main", branchKept: true))
         #expect(!trouble.sentence.contains("The worktree is where it was"))
     }
 
@@ -362,7 +449,8 @@ struct WorkspaceTroubleTests {
                 message: "database disk image is malformed",
                 sql: "UPDATE workspaces SET branch = ? WHERE id = ?"
             ),
-            workspace: "Merge scroll", path: "/nowhere", baseBranch: "main"
+            workspace: "Merge scroll", path: "/nowhere", baseBranch: "main",
+            branch: "merge-scroll", projectPath: "/nowhere"
         )
         #expect(trouble == .recordUnwritable(
             workspace: "Merge scroll", complaint: "database disk image is malformed."
@@ -388,9 +476,12 @@ struct WorkspaceTroubleTests {
             try await Git.changedFiles(worktree: first.path, base: first.baseBranch)
         }
         let trouble = await WorkspaceTrouble.readingChanges(
-            error!, workspace: first.name, path: first.path, baseBranch: first.baseBranch
+            error!, workspace: first.name, path: first.path, baseBranch: first.baseBranch,
+            branch: first.branch, projectPath: repo.path
         )
-        #expect(trouble == .worktreeGone(workspace: first.name))
+        #expect(trouble == .worktreeGone(
+            workspace: first.name, branch: first.branch, base: first.baseBranch, branchKept: true
+        ))
     }
 }
 
@@ -461,7 +552,8 @@ struct WorkspaceTroubleShapeTests {
         .createBranchInUse(branch: "main", holder: .workspace("Sidebar blue")),
         .createBranchInUse(branch: "main", holder: .projectCheckout(path: "/tmp/unifieddev")),
         .createBranchInUse(branch: "main", holder: .otherWorktree(path: "/tmp/conductor/wt")),
-        .worktreeGone(workspace: "Sidebar blue"),
+        .worktreeGone(workspace: "Sidebar blue", branch: "sidebar-blue", base: "main", branchKept: true),
+        .worktreeGone(workspace: "Sidebar blue", branch: "sidebar-blue", base: "main", branchKept: false),
         .worktreeNotACheckout(workspace: "Sidebar blue"),
         .worktreeBaseBranchGone(branch: "main", workspace: "Sidebar blue"),
         .archiveWorktreeGone(workspace: "Sidebar blue"),
@@ -470,6 +562,7 @@ struct WorkspaceTroubleShapeTests {
         .archiveUnexplained(workspace: "Sidebar blue", complaint: "it stopped."),
         .restoreBranchInUse(branch: "main", workspace: "Sidebar blue", worktree: "/tmp/wt"),
         .restoreBranchGone(branch: "main", workspace: "Sidebar blue"),
+        .restoreRemoteUnreachable(branch: "main", remote: "origin", workspace: "Sidebar blue"),
         .restoreUnexplained(workspace: "Sidebar blue", complaint: "it stopped."),
         .continueUnexplained(workspace: "Sidebar blue", complaint: "it stopped."),
         .recordUnwritable(workspace: "Sidebar blue", complaint: "disk image is malformed."),

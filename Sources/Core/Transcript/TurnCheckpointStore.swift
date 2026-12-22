@@ -8,7 +8,8 @@ public actor TurnCheckpointStore {
     public init(store: Store) { self.store = store }
 
     public func begin(sessionID: SessionID, cwd: String, startSeq: Int) async throws -> TurnCheckpoint {
-        let snapshot = try await Git.captureSnapshot(in: cwd, sessionID: sessionID)
+        let previous = try await list(sessionID: sessionID).compactMap(\.after).max { $0.createdAt < $1.createdAt }
+        let snapshot = try await Git.captureSnapshot(in: cwd, sessionID: sessionID, unlessUnchangedSince: previous)
         let checkpoint = TurnCheckpoint(sessionID: sessionID, startSeq: startSeq, before: snapshot)
         do { try await store.saveTurnCheckpoint(checkpoint) } catch {
             try? await Git.deleteSnapshot(snapshot, in: cwd)
@@ -37,7 +38,7 @@ public actor TurnCheckpointStore {
             throw SnapshotFailure("The turn's starting snapshot is unavailable.")
         }
         if checkpoint.endSeq != nil { return checkpoint }
-        let after = try await Git.captureSnapshot(in: cwd, sessionID: sessionID)
+        let after = try await Git.captureSnapshot(in: cwd, sessionID: sessionID, unlessUnchangedSince: checkpoint.before)
         checkpoint.after = after
         checkpoint.endSeq = endSeq
         checkpoint.providerTurnID = providerTurnID

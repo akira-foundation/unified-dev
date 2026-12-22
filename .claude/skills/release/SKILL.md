@@ -87,7 +87,7 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    a `release/*` branch into `main`. It is merged with a merge commit, never squashed, so the tag
    stays reachable from `main`.
 
-7. Merge `main` back into `develop` through a branch `chore/merge-back-v<version>`, with a pull
+7. Merge `main` back into `develop` through a branch `merge/<version>-into-develop`, with a pull
    request titled `chore(release): merge v<version> back into develop`, merged with a merge commit,
    so `develop` carries the tag and the changelog. Both merges are the owner's to make.
 
@@ -95,6 +95,21 @@ branch, the Release workflow commits `CHANGELOG.md` back to it, a pull request t
    stable release and only accept `unified_dev_<version>_aarch64.zip` signed by the same team, so
    check that asset is there, and that `CHANGELOG.md` on `release/<version>` carries the new
    version. Report the release URL, the workflow result and the two pull requests.
+
+9. Land the release with a **merge commit, never a squash**, at every pull request that carries
+   history. A squash leaves the base with the right tree and none of the history, and the tag
+   stops being reachable from it.
+
+   - `fix/*` holding only its own work, into `release/<version>`: squash, as usual.
+   - `main` synced into `release/<version>` through a `fix/*` or `chore/*` branch: merge commit,
+     never squash.
+   - `release/<version>` into `main`: merge commit, never squash.
+   - `merge/<version>-into-develop` into `develop`: merge commit, never squash.
+   - `milestone/*` into `develop`: merge commit, never squash.
+
+   The **Merge Method** workflow warns on each of these pull requests, and fails on the push when
+   one was squashed anyway, with the commands that repair it. `RELEASING.md` says what is prevented
+   and what is only detected.
 
 ## Package locally
 
