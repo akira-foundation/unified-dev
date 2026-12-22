@@ -80,22 +80,23 @@ public enum AgentAccountEnvironment {
 
     public static let shellUnsets = "\"$@\""
 
-    public static let listableNameCharacters = "A-Za-z0-9_.-"
-
     static let shellListing: String = {
         let kept = directoryVariables.union(exemptVariables).sorted().joined(separator: " ")
         let matched = strippedPrefixes.sorted().joined(separator: "|")
         let program = "BEGIN{n=split(\"\(kept)\",k,\" \");for(i=1;i<=n;i++)keep[k[i]]=1;"
-            + "for(v in ENVIRON)if(!(v in keep)&&v ~ /^(\(matched))/"
-            + "&&v ~ /^[\(listableNameCharacters)]+$/)"
-            + "printf \"-u %s \", v}"
+            + "for(v in ENVIRON)if(!(v in keep)&&v ~ /^(\(matched))/)"
+            + "{if(v !~ /^[ -~]+$/)exit 1;s=v;gsub(/\\047/,\"\\047\\\\\\047\\047\",s);printf \"-u \\047%s\\047 \", s}}"
         return "ud_unsets=$(LC_ALL=C /usr/bin/awk '\(program)')"
             + " || { echo '\(listingFailure)' >&2; exit 1; };"
             + " eval \"set -- $ud_unsets\";"
     }()
 
+    public static func reachesTheAgent(_ name: String, in environment: [String: String]) -> Bool {
+        !(environment[name] ?? "").isEmpty && !isStripped(name)
+    }
+
     public static func filesDescribeTheSession(_ environment: [String: String]) -> Bool {
-        (environment["ANTHROPIC_API_KEY"] ?? "").isEmpty
+        !reachesTheAgent("ANTHROPIC_API_KEY", in: environment)
     }
 
     public static func shellArguments(

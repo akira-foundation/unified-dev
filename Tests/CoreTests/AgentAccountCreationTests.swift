@@ -232,8 +232,8 @@ struct AgentAccountCreationTests {
 
     @Test(
         """
-        a shell name that holds a command is never listed, so the eval cannot run it, \
-        and widening what the listing emits is what breaks this
+        a shell name that holds a command is listed quoted, so the eval cannot run it, \
+        and unquoting what the listing emits is what breaks this
         """,
         .tags(.subprocess, .security),
         arguments: SignInShell.all
@@ -246,7 +246,14 @@ struct AgentAccountCreationTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
         let marker = root.appending(path: "ran")
         var dirty = SignInShell.dirty
-        dirty["CLAUDE_EVIL;/usr/bin/touch \(marker.path)"] = "x"
+        for name in [
+            "CLAUDE_EVIL;/usr/bin/touch \(marker.path)",
+            "CLAUDE_EVIL$(/usr/bin/touch \(marker.path))",
+            "CLAUDE_EVIL`/usr/bin/touch \(marker.path)`",
+            "CLAUDE_EVIL'; /usr/bin/touch \(marker.path); '",
+        ] {
+            dirty[name] = "x"
+        }
         let command = AgentAccountCreation.signInCommand(
             executable: fake.path, provider: .claudeCode, account: nil, directory: root.path
         )
