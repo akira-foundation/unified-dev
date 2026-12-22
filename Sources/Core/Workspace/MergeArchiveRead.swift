@@ -4,6 +4,7 @@ public enum MergeArchiveRead {
     public static func note(
         _ pullRequest: PullRequest,
         workspaceID: WorkspaceID,
+        workspaceBranch: String,
         isEnabled: Bool,
         isAgentMidTurn: Bool,
         isCommandRunning: Bool = false,
@@ -18,6 +19,7 @@ public enum MergeArchiveRead {
             isEnabled: isEnabled,
             seenOpen: seenOpen,
             pullRequest: pullRequest,
+            workspaceBranch: workspaceBranch,
             isAgentMidTurn: isAgentMidTurn,
             isCommandRunning: isCommandRunning
         )

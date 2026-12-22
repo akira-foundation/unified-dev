@@ -4,13 +4,15 @@ import Foundation
 
 @Suite("When a merged pull request archives its workspace")
 struct MergeArchivePolicyTests {
-    private func pullRequest(_ number: Int, _ state: String) -> PullRequest {
+    private static let branch = "feat/337-archive-on-merge"
+
+    private func pullRequest(_ number: Int, _ state: String, branch: String = Self.branch) -> PullRequest {
         PullRequest(
             number: number,
             title: "Archive on merge",
             url: "https://github.com/akira-foundation/unified-dev-swift/pull/\(number)",
             state: state,
-            branch: "feat/337-archive-on-merge",
+            branch: branch,
             closedAt: state == "OPEN" ? nil : Date()
         )
     }
@@ -19,20 +21,20 @@ struct MergeArchivePolicyTests {
     func archivesTheMergeItSaw() {
         let merged = pullRequest(11, "MERGED")
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: merged, isAgentMidTurn: false
+            isEnabled: true, seenOpen: 11, pullRequest: merged, workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .archiveNow)
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: merged, isAgentMidTurn: true
+            isEnabled: true, seenOpen: 11, pullRequest: merged, workspaceBranch: Self.branch, isAgentMidTurn: true
         ) == .archiveAfterTurn)
     }
 
     @Test("with the setting off a merge is forgotten, so turning it on later archives nothing old")
     func forgetsWhenOff() {
         #expect(MergeArchivePolicy.decide(
-            isEnabled: false, seenOpen: 11, pullRequest: pullRequest(11, "MERGED"), isAgentMidTurn: false
+            isEnabled: false, seenOpen: 11, pullRequest: pullRequest(11, "MERGED"), workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .forget)
         #expect(MergeArchivePolicy.decide(
-            isEnabled: false, seenOpen: 11, pullRequest: pullRequest(11, "OPEN"), isAgentMidTurn: false
+            isEnabled: false, seenOpen: 11, pullRequest: pullRequest(11, "OPEN"), workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .leave)
     }
 
@@ -40,33 +42,74 @@ struct MergeArchivePolicyTests {
     func waitsForACommand() {
         let merged = pullRequest(11, "MERGED")
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: merged, isAgentMidTurn: false, isCommandRunning: true
+            isEnabled: true, seenOpen: 11, pullRequest: merged, workspaceBranch: Self.branch, isAgentMidTurn: false, isCommandRunning: true
         ) == .waitForCommand)
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: merged, isAgentMidTurn: true, isCommandRunning: true
+            isEnabled: true, seenOpen: 11, pullRequest: merged, workspaceBranch: Self.branch, isAgentMidTurn: true, isCommandRunning: true
         ) == .archiveAfterTurn)
         #expect(MergeArchivePolicy.decide(
-            isEnabled: false, seenOpen: 11, pullRequest: merged, isAgentMidTurn: false, isCommandRunning: true
+            isEnabled: false, seenOpen: 11, pullRequest: merged, workspaceBranch: Self.branch, isAgentMidTurn: false, isCommandRunning: true
         ) == .forget)
+    }
+
+    @Test("a release workspace whose side branch merged is not archived")
+    func keepsAReleaseWorkspaceWhoseSideBranchMerged() {
+        let sideBranch = pullRequest(765, "MERGED", branch: "fix/728-changelog-new-section-on-1.3.2")
+        #expect(MergeArchivePolicy.decide(
+            isEnabled: true, seenOpen: 765, pullRequest: sideBranch,
+            workspaceBranch: "release/1.3.2", isAgentMidTurn: false
+        ) == .forget)
+    }
+
+    @Test("a merge of a branch the workspace was not started on is not archived")
+    func keepsAWorkspaceWhoseOtherBranchMerged() {
+        let other = pullRequest(11, "MERGED", branch: "fix/12-checked-out-by-hand")
+        #expect(MergeArchivePolicy.decide(
+            isEnabled: true, seenOpen: 11, pullRequest: other, workspaceBranch: Self.branch, isAgentMidTurn: false
+        ) == .forget)
+    }
+
+    @Test("a workspace on a long lived branch is never archived by its own merge", arguments: [
+        "release/1.3.2", "main", "develop"
+    ])
+    func keepsALongLivedBranch(branch: String) {
+        let merged = pullRequest(11, "MERGED", branch: branch)
+        #expect(MergeArchivePolicy.decide(
+            isEnabled: true, seenOpen: 11, pullRequest: merged, workspaceBranch: branch, isAgentMidTurn: false
+        ) == .forget)
+    }
+
+    @Test("only release, main and develop count as long lived", arguments: [
+        ("release/1.3.3", true), ("main", true), ("develop", true),
+        ("fix/766-archive-on-merge", false), ("feature/release", false), ("maintenance", false), ("developer", false)
+    ])
+    func namesLongLivedBranches(branch: String, isLongLived: Bool) {
+        #expect(MergeArchivePolicy.isLongLived(branch) == isLongLived)
+    }
+
+    @Test("a workspace with no branch of its own recorded is not archived")
+    func keepsAWorkspaceWithNoBranch() {
+        #expect(MergeArchivePolicy.mergesOwnBranch(pullRequest(11, "MERGED", branch: ""), workspaceBranch: "") == false)
+        #expect(MergeArchivePolicy.mergesOwnBranch(pullRequest(11, "MERGED"), workspaceBranch: " ") == false)
     }
 
     @Test("a merge never seen open is left alone")
     func leavesAMergeNeverSeenOpen() {
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: nil, pullRequest: pullRequest(11, "MERGED"), isAgentMidTurn: false
+            isEnabled: true, seenOpen: nil, pullRequest: pullRequest(11, "MERGED"), workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .leave)
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: pullRequest(10, "MERGED"), isAgentMidTurn: false
+            isEnabled: true, seenOpen: 11, pullRequest: pullRequest(10, "MERGED"), workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .leave)
     }
 
     @Test("an open or a closed pull request is left alone")
     func leavesWhatDidNotMerge() {
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: pullRequest(11, "OPEN"), isAgentMidTurn: false
+            isEnabled: true, seenOpen: 11, pullRequest: pullRequest(11, "OPEN"), workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .leave)
         #expect(MergeArchivePolicy.decide(
-            isEnabled: true, seenOpen: 11, pullRequest: pullRequest(11, "CLOSED"), isAgentMidTurn: false
+            isEnabled: true, seenOpen: 11, pullRequest: pullRequest(11, "CLOSED"), workspaceBranch: Self.branch, isAgentMidTurn: false
         ) == .leave)
     }
 

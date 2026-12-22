@@ -18,12 +18,23 @@ public enum MergeArchivePolicy {
         isEnabled: Bool,
         seenOpen: Int?,
         pullRequest: PullRequest,
+        workspaceBranch: String,
         isAgentMidTurn: Bool,
         isCommandRunning: Bool = false
     ) -> MergeArchiveDecision {
         guard pullRequest.isMerged, pullRequest.number == seenOpen else { return .leave }
-        guard isEnabled else { return .forget }
+        guard isEnabled, mergesOwnBranch(pullRequest, workspaceBranch: workspaceBranch) else { return .forget }
         guard !isAgentMidTurn else { return .archiveAfterTurn }
         return isCommandRunning ? .waitForCommand : .archiveNow
+    }
+
+    public static func mergesOwnBranch(_ pullRequest: PullRequest, workspaceBranch: String) -> Bool {
+        let own = workspaceBranch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !own.isEmpty, !isLongLived(own) else { return false }
+        return pullRequest.branch.trimmingCharacters(in: .whitespacesAndNewlines) == own
+    }
+
+    public static func isLongLived(_ branch: String) -> Bool {
+        branch == "main" || branch == "develop" || branch.hasPrefix("release/")
     }
 }
