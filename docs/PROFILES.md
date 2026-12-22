@@ -55,7 +55,11 @@ Which account an agent runs under is decided in this order:
 A profile with accounts of its own never takes the third step, for a CLI that has a default account
 to fall back to. When neither the project nor the profile names an account for the CLI that is still
 there, the turn does not start: the chat says why and asks for an account, and the composer and
-Settings show the account as unavailable before anything is sent. A CLI that has no default account
+Settings show the account as unavailable before anything is sent. A chat in the interactive CLI has
+no transcript to say it in, so its pane shows the refusal in place of the terminal, with "Choose an
+account" opening the project's Agents settings, and the CLI starts in that pane by itself once an
+account is chosen for the project or the profile. `TerminalChatPane` decides what the pane shows and
+`TerminalChatRelaunch` which refused chats start again. A CLI that has no default account
 at all is the exception, and Grok is the one today: there is nothing to refuse the fall back to, so
 the turn runs under this Mac's own login in every profile, and Settings says so rather than
 promising a refusal that would not happen. The work of one organisation therefore

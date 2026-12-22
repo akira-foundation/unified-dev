@@ -3,6 +3,7 @@ import Core
 
 struct CenterPaneView: View {
     @Bindable var model: WorkspaceModel
+    @Environment(\.openWindow) private var openWindow
     var tab: PaneContent?
     var pane: String
     var isSplit: Bool
@@ -84,6 +85,8 @@ struct CenterPaneView: View {
             switch chatContent(for: sessionID) {
             case let .cliSetup(terminal):
                 cliSetup(terminal, sessionID: sessionID)
+            case let .cliRefused(refusal):
+                cliRefused(refusal)
             case let .terminal(terminal):
                 ToolPaneView(
                     model: model, tab: terminal, siblings: paneContents,
@@ -186,6 +189,7 @@ struct CenterPaneView: View {
 
     private enum ChatContent {
         case cliSetup(CenterTab)
+        case cliRefused(TerminalChatRefusal)
         case terminal(CenterTab)
         case chat(TranscriptModel)
         case waiting
@@ -194,9 +198,14 @@ struct CenterPaneView: View {
 
     private func chatContent(for sessionID: SessionID) -> ChatContent {
         if let terminal = CenterTabStore.shared.terminal(for: sessionID, in: model.workspace.id) {
-            return model.pendingCLILaunches.contains(sessionID)
-                ? .cliSetup(terminal)
-                : .terminal(terminal)
+            switch TerminalChatPane.decide(
+                isPending: model.pendingCLILaunches.contains(sessionID),
+                refusal: model.refusedCLILaunches[sessionID]
+            ) {
+            case .setup: return .cliSetup(terminal)
+            case .refused(let refusal): return .cliRefused(refusal)
+            case .terminal: return .terminal(terminal)
+            }
         }
         if let transcript = model.existingTranscript(for: sessionID) { return .chat(transcript) }
         if model.sessions.contains(where: { $0.id == sessionID }) { return .waiting }
@@ -218,6 +227,22 @@ struct CenterPaneView: View {
             onOpenLink: { BrowserTab.follow($0, in: model, asksForExternal: $1) }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func cliRefused(_ refusal: TerminalChatRefusal) -> some View {
+        EmptyStateView(
+            glyph: TerminalChatRefusal.glyph,
+            title: refusal.title,
+            message: refusal.message,
+            actionTitle: TerminalChatRefusal.action,
+            action: chooseAccount
+        )
+    }
+
+    private func chooseAccount() {
+        let repoID = model.workspace.repoID
+        RepoSettingsPaneRequest.post(.agents, for: repoID)
+        openWindow(id: RepoSettingsWindow.id, value: repoID)
     }
 
     private var setupState: some View {

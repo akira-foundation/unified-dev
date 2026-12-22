@@ -213,6 +213,8 @@ final class WorkspaceModel {
     private var setupTask: Task<Void, Never>?
     var pendingCLILaunches: Set<SessionID> = []
     private(set) var pendingCLIPrompts: [SessionID: String] = [:]
+    private(set) var refusedCLILaunches: [SessionID: AgentAccountRefusal] = [:]
+    @ObservationIgnored private var refusedCLIDeliveries: [SessionID: DeliveryID] = [:]
     @ObservationIgnored private var setupRunTask: Task<Bool, Never>?
     @ObservationIgnored private var setupWasStopped = false
 
@@ -464,6 +466,8 @@ final class WorkspaceModel {
             pendingCLILaunches.remove(session.id)
             pendingCLIPrompts[session.id] = nil
         }
+        refusedCLILaunches[session.id] = nil
+        refusedCLIDeliveries[session.id] = nil
         transcripts[session.id]?.teardown()
         transcripts[session.id] = nil
         forgetSideConversation(of: session.id)
@@ -871,7 +875,7 @@ final class WorkspaceModel {
         if let cliSession, let prompt, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             cliDelivery = try? await store?.enqueueDelivery(Delivery(targetSessionID: cliSession.id, body: prompt))
             if let terminal = CenterTabStore.shared.terminal(for: cliSession.id, in: workspace.id),
-               let command = await prepareCLICommand(for: cliSession, prompt: prompt) {
+               let command = try? await cliCommand(for: cliSession, prompt: prompt) {
                 try? await store?.setSetting(TerminalCommandMemory.key(paneID: terminal.id), command)
             }
         } else {
@@ -889,6 +893,9 @@ final class WorkspaceModel {
                 self.releaseStartHold(afterCLILaunch: cliSession != nil)
             } else {
                 app?.endStart(workspaceID)
+            }
+            if let cliDelivery, let self, self.refusedCLILaunches[cliDelivery.targetSessionID] != nil {
+                self.refusedCLIDeliveries[cliDelivery.targetSessionID] = cliDelivery.id
             }
             if let cliDelivery, let self, !Task.isCancelled,
                !self.pendingCLILaunches.contains(cliDelivery.targetSessionID),
@@ -982,24 +989,44 @@ final class WorkspaceModel {
         pendingCLIPrompts[cliSession.id] = nil
     }
 
+    func relaunchRefusedCLIs(under resolution: AgentAccountResolution) async {
+        guard let repo = app.repo(for: workspace) else { return }
+        for id in TerminalChatRelaunch.due(refusedCLILaunches, under: resolution) {
+            guard refusedCLILaunches.removeValue(forKey: id) != nil,
+                  let session = sessions.first(where: { $0.id == id }) else { continue }
+            await launchCLI(session, prompt: pendingCLIPrompts[id] ?? "", repo: repo)
+            guard !pendingCLILaunches.contains(id), let delivery = refusedCLIDeliveries.removeValue(forKey: id) else { continue }
+            _ = try? await store?.markDelivered(id: delivery)
+        }
+    }
+
     private func prepareCLICommand(for session: Session, prompt: String) async -> String? {
         do {
-            let account = try await app.account(
-                for: session.agentKind, in: AccountScope(workspaceID: workspace.id, repoID: workspace.repoID)
-            )
-            let orchestrates = await app.store?.orchestratesAtLaunch(workspaceID: workspace.id) ?? workspace.isOrchestrator
-            let chrome = await ClaudeChrome.launches(in: app.store, orchestrates: orchestrates)
-            return try session.agentKind.prepareInteractiveCommand(
-                directory: workspace.path, prompt: prompt, sessionID: session.id,
-                model: session.model, effort: session.effort, permissionMode: session.permissionMode,
-                account: account,
-                orchestrates: orchestrates,
-                chrome: chrome
-            )
+            let command = try await cliCommand(for: session, prompt: prompt)
+            refusedCLILaunches[session.id] = nil
+            return command
+        } catch let refusal as AgentAccountRefusal {
+            refusedCLILaunches[session.id] = refusal
+            return nil
         } catch {
             app.alert = AppAlert(title: "Could not launch the agent", message: error.readableMessage)
             return nil
         }
+    }
+
+    private func cliCommand(for session: Session, prompt: String) async throws -> String? {
+        let account = try await app.account(
+            for: session.agentKind, in: AccountScope(workspaceID: workspace.id, repoID: workspace.repoID)
+        )
+        let orchestrates = await app.store?.orchestratesAtLaunch(workspaceID: workspace.id) ?? workspace.isOrchestrator
+        let chrome = await ClaudeChrome.launches(in: app.store, orchestrates: orchestrates)
+        return try session.agentKind.prepareInteractiveCommand(
+            directory: workspace.path, prompt: prompt, sessionID: session.id,
+            model: session.model, effort: session.effort, permissionMode: session.permissionMode,
+            account: account,
+            orchestrates: orchestrates,
+            chrome: chrome
+        )
     }
 
     func browserAddress(readingWhatTheScriptsWrote: Bool = true) async -> String {

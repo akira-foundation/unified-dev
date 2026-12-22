@@ -80,6 +80,7 @@ extension AppModel {
         do {
             try await AgentAccountAssignment.choose(chosen, forProfile: profile, in: store)
             accountMarks.noteChosen()
+            Task { await relaunchRefusedCLIs() }
             return nil
         } catch {
             return AgentAccountAssignment.saveFailure(error.readableMessage)
@@ -96,9 +97,18 @@ extension AppModel {
                 try await AgentAccountAssignment.choose(chosen, forRepo: repoID, in: store)
             }
             accountMarks.noteChosen()
+            Task { await relaunchRefusedCLIs() }
             return nil
         } catch {
             return AgentAccountAssignment.saveFailure(error.readableMessage)
+        }
+    }
+
+    func relaunchRefusedCLIs() async {
+        for model in workspaceModels.values where !model.refusedCLILaunches.isEmpty {
+            let scope = AccountScope(workspaceID: model.workspace.id, repoID: model.workspace.repoID)
+            guard let resolution = await accountResolution(for: scope) else { continue }
+            await model.relaunchRefusedCLIs(under: resolution)
         }
     }
 
