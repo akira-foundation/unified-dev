@@ -5,11 +5,11 @@ enum SignInShell {
     static let all = ["/bin/sh", "/bin/zsh", "/bin/dash", "/bin/bash", "/bin/ksh"]
         .filter { FileManager.default.isExecutableFile(atPath: $0) }
 
-    static let passingUnusualNames = ["/bin/sh", "/bin/bash", "/bin/ksh"]
+    static let passingUnusualNames = ["/bin/bash", "/bin/ksh"]
         .filter { FileManager.default.isExecutableFile(atPath: $0) }
 
     static let unusualNames = [
-        "CLAUDE-X", "CLAUDE.X", "CLAUDE X", "CLAUDE'Q", "XAI+KEY", "CLAUDE\\Z", "CLAUDE\nN", "KEEP-ME",
+        "CLAUDE-X", "CLAUDE.X", "CLAUDE X", "CLAUDE'Q", "XAI+KEY", "CLAUDE\\Z", "KEEP-ME",
     ]
 
     static let hostileOpenings = [

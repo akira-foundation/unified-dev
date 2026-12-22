@@ -85,7 +85,7 @@ public enum AgentAccountEnvironment {
         let matched = strippedPrefixes.sorted().joined(separator: "|")
         let program = "BEGIN{n=split(\"\(kept)\",k,\" \");for(i=1;i<=n;i++)keep[k[i]]=1;"
             + "for(v in ENVIRON)if(!(v in keep)&&v ~ /^(\(matched))/)"
-            + "{s=v;gsub(/\\047/,\"\\047\\\\\\047\\047\",s);printf \"-u \\047%s\\047 \", s}}"
+            + "{if(v !~ /^[ -~]+$/)exit 1;s=v;gsub(/\\047/,\"\\047\\\\\\047\\047\",s);printf \"-u \\047%s\\047 \", s}}"
         return "ud_unsets=$(LC_ALL=C /usr/bin/awk '\(program)')"
             + " || { echo '\(listingFailure)' >&2; exit 1; };"
             + " eval \"set -- $ud_unsets\";"
