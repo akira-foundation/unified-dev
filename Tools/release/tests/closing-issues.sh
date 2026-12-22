@@ -52,6 +52,18 @@ expect_issues "a backtick fence inside a tilde fence" "" $'~~~\n```\ncloses #63\
 expect_issues "an HTML comment from the template" "" $'<!-- Closes #70 -->\nCloses #71\n<!--\nfixes #72\n-->' "71"
 expect_issues "an unclosed HTML comment" "" $'Closes #73 <!-- fixes #74' "73"
 
+expect_issues "an http issue URL" "" "Fixes http://github.com/akira-foundation/unified-dev/issues/43" "43"
+expect_issues "a longer fence holding a shorter one" "" $'````\n```\nfixes #9\n```\n````\nfixes #10' "10"
+expect_issues "a fence line with an info string does not close a fence" "" $'```\n```js\n```\nfixes #3' "3"
+expect_issues "a fence inside a blockquote" "" $'> ~~~\n> fixes #8\n> ~~~\n> closes #11' "11"
+expect_issues "an indented code block" "" $'Example:\n\n    fixes #7\n\tcloses #12\n\nCloses #13' "13"
+expect_issues "an indented line inside a paragraph" "" $'Text\n    closes #14' "14"
+expect_issues "a code span across a line break" "" $'Run `foo\nfixes #6` then fixes #15' "15"
+expect_issues "a double backtick span holding a backtick" "" 'See ``fixes #5 ` x`` and fixes #16' "16"
+expect_issues "an unmatched backtick" "" 'A stray ` and fixes #17' "17"
+expect_issues "a comment marker inside code" "" $'use `<!--` markers\n\nFixes #4' "4"
+expect_issues "a comment marker inside a fence" "" $'```\n<!--\n```\nFixes #18' "18"
+
 expect_issues "references win over the body" $'akira-foundation/unified-dev#5\n' "Closes #6" "5"
 expect_issues "references to another repository close nothing here" $'someone/else#5\n' "Closes #6" ""
 expect_issues "references in another case" $'Akira-Foundation/Unified-Dev#8\nakira-foundation/unified-dev#3\n' "" "3 8"
@@ -86,11 +98,67 @@ permissions="$(awk '/^permissions:/ { on = 1; next } on && /^[^ ]/ { exit } on &
 (( $(grep -c 'permissions:' "$workflow") == 1 )) || no "a job widens the workflow's permissions"
 grep -q "types: \[closed\]" "$workflow" || no "the workflow does not run on a closed pull request"
 grep -q "branches: \['release/\*\*', 'milestone/\*\*'\]" "$workflow" || no "the workflow is not limited to release and milestone bases"
-grep -q "github.event.pull_request.merged == true" "$workflow" || no "the workflow does not wait for a merge"
-grep -q "Tools/release/closing-issues.sh issues" "$workflow" || no "the workflow does not ask the script which issues to close"
-grep -q -- "--reason completed" "$workflow" || no "the workflow does not close as completed"
-grep -q '"$state" != "open"' "$workflow" || no "the workflow does not leave an issue that is not open"
-! grep -q "gh issue reopen" "$workflow" || no "the workflow reopens an issue"
+
+condition="$(awk '/^    if: >-/ { on = 1; next } on && /^    [a-z]/ { exit } on' "$workflow" | sed 's/^ *//' | paste -sd ' ' -)"
+[[ "$condition" == "github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.event.pull_request.base.ref, 'release/') || startsWith(github.event.pull_request.base.ref, 'milestone/'))" ]] \
+  || no "the job condition is not merged, same repository and a release or milestone base: '$condition'"
+
+step="$work/step.sh"
+awk '/^        run: \|/ { on = 1; next } on && /^ {0,9}[^ ]/ { exit } on { sub(/^          /, ""); print }' "$workflow" > "$step"
+[[ -s "$step" ]] || no "the step's script could not be read out of the workflow"
+! grep -q '\${{' "$step" || no "the step interpolates an expression into its script rather than reading the environment"
+
+fake="$work/bin"
+mkdir -p "$fake"
+cat > "$fake/gh" <<'FAKE'
+#!/bin/sh
+case "$1 $2" in
+  "pr view") cat "$FAKE_DIR/references" ;;
+  "api repos/"*)
+    number="${2##*/}"
+    line="$(grep "^$number " "$FAKE_DIR/issues")" || exit 1
+    printf '%s\t%s\n' "$(echo "$line" | cut -d' ' -f2)" "$(echo "$line" | cut -d' ' -f3)"
+    ;;
+  "issue close")
+    grep -qx "$3" "$FAKE_DIR/locked" && exit 1
+    printf '%s\n' "$*" >> "$FAKE_DIR/closed"
+    ;;
+  *) exit 3 ;;
+esac
+FAKE
+chmod +x "$fake/gh"
+
+run_step() {
+  local refs=$1 text=$2 table=$3 locked=$4
+  print -rn -- "$refs" > "$work/references"
+  print -r -- "$table" > "$work/issues"
+  print -r -- "$locked" > "$work/locked"
+  : > "$work/closed"
+  mkdir -p "$work/runner"
+  step_code=0
+  step_output="$(cd "$root" && PATH="$fake:$PATH" FAKE_DIR="$work" RUNNER_TEMP="$work/runner" \
+    REPO="$repository" NUMBER=776 BASE=release/1.3.3 BODY="$text" GH_TOKEN=unused \
+    bash -e "$step" 2>&1)" || step_code=$?
+  step_closed="$(<"$work/closed")"
+}
+
+agreed="Fixed by #776 in release/1.3.3; ships in the next release/1.3.3 release."
+run_step "" $'Closes #1, fixes #2, fixes #3, fixes #4, fixes #5\nFixes someone/else#6' \
+  $'1 open false\n2 closed false\n3 open true\n5 open false\n6 open false' ""
+(( step_code == 0 )) || no "the step failed on issues it should only skip: $step_output"
+[[ "$step_closed" == "issue close 1 --repo $repository --reason completed --comment $agreed"$'\n'"issue close 5 --repo $repository --reason completed --comment $agreed" ]] \
+  || no "the step closed '$step_closed' rather than #1 and #5 as completed with the agreed comment"
+[[ "$step_output" == *"#4 named by #776 could not be read"* ]] || no "an unreadable number is not reported"
+
+run_step "akira-foundation/unified-dev#7"$'\n' "Closes #8" $'7 open false\n8 open false' ""
+[[ "$step_closed" == "issue close 7 "* && "$step_closed" != *"close 8 "* ]] || no "the step did not prefer the references over the body: '$step_closed'"
+
+run_step "" "Closes #1 and closes #2" $'1 open false\n2 open false' "1"
+(( step_code != 0 )) || no "a close that failed did not fail the step"
+[[ "$step_closed" == "issue close 2 "* ]] || no "a close that failed stopped the issues after it: '$step_closed'"
+
+run_step "" "Tidies the panel." "" ""
+(( step_code == 0 )) && [[ -z "$step_closed" ]] || no "a pull request naming no issue closed something or failed"
 
 (( failed == 0 )) || exit 1
 print -- "closing-issues: ok"

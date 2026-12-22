@@ -31,36 +31,66 @@ issue_of() {
   return 0
 }
 
-without_code_spans() {
-  setopt local_options extended_glob
-  print -r -- "${1//\`[^\`]#\`/ }"
+without_blocks() {
+  local line fence="" fence_end="" previous_blank=1 indented=0
+  local -a kept
+  for line in "${(@f)1}"; do
+    [[ "$line" =~ '^( {0,3}> ?)+' ]] && line="${line[MEND+1,-1]}"
+    if [[ -n "$fence" ]]; then
+      [[ "$line" =~ $fence_end ]] && fence=""
+      continue
+    fi
+    if [[ "$line" =~ '^ {0,3}(`{3,})[^`]*$' || "$line" =~ '^ {0,3}(~{3,})' ]]; then
+      fence="${match[1]}"
+      fence_end="^ {0,3}${fence[1]}{${#fence},}[[:blank:]]*\$"
+      continue
+    fi
+    if [[ "$line" =~ $'^(    |\t)' ]] && (( previous_blank || indented )); then
+      indented=1
+      continue
+    fi
+    indented=0
+    [[ -z "${line//[[:blank:]]/}" ]] && previous_blank=1 || previous_blank=0
+    kept+=("$line")
+  done
+  print -r -- "${(F)kept}"
 }
 
-prose_of() {
-  local text line fence=""
-  local -a kept
-  text="${(L)$(<"$1")}"
-  text="${text//$'\r'/}"
+without_code_spans() {
+  local text=$1 out="" run rest closing_run
+  while [[ "$text" =~ '`+' ]]; do
+    out+="${text[1,MBEGIN-1]}"
+    run=$MATCH
+    rest="${text[MEND+1,-1]}"
+    closing_run="(^|[^\`])${run}([^\`]|\$)"
+    if [[ "$rest" =~ $closing_run ]]; then
+      out+=" "
+      text="${match[2]}${rest[MEND+1,-1]}"
+      continue
+    fi
+    out+="$run"
+    text="$rest"
+  done
+  print -r -- "$out$text"
+}
+
+without_comments() {
+  local text=$1
   while [[ "$text" == *'<!--'* ]]; do
     if [[ "${text#*<!--}" == *'-->'* ]]; then
       text="${text%%<!--*}${${text#*<!--}#*-->}"
-    else
-      text="${text%%<!--*}"
-    fi
-  done
-  for line in "${(@f)text}"; do
-    if [[ -z "$fence" && "$line" =~ '^ {0,3}(```|~~~)' ]]; then
-      fence="${match[1]}"
       continue
     fi
-    if [[ -n "$fence" && "$line" =~ "^ {0,3}$fence" ]]; then
-      fence=""
-      continue
-    fi
-    [[ -n "$fence" ]] && continue
-    kept+=("$(without_code_spans "$line")")
+    text="${text%%<!--*}"
   done
-  print -r -- "${(F)kept}"
+  print -r -- "$text"
+}
+
+prose_of() {
+  local text
+  text="${(L)$(<"$1")}"
+  text="${text//$'\r'/}"
+  without_comments "$(without_code_spans "$(without_blocks "$text")")"
 }
 
 from_body() {

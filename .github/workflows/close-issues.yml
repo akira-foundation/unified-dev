@@ -14,6 +14,7 @@ jobs:
     name: Close the issues a merged pull request fixes
     if: >-
       github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       (startsWith(github.event.pull_request.base.ref, 'release/') ||
        startsWith(github.event.pull_request.base.ref, 'milestone/'))
     runs-on: ubuntu-latest
@@ -47,6 +48,7 @@ jobs:
             echo "#$NUMBER closes no issue of $REPO."
             exit 0
           fi
+          failed=0
           for issue in $issues; do
             if ! found="$(gh api "repos/$REPO/issues/$issue" --jq '[.state, (.pull_request != null)] | @tsv')"; then
               echo "::warning::#$issue named by #$NUMBER could not be read, so it was left as it is."
@@ -61,6 +63,11 @@ jobs:
               echo "#$issue is already $state, left as it is."
               continue
             fi
-            gh issue close "$issue" --repo "$REPO" --reason completed --comment "$comment"
+            if ! gh issue close "$issue" --repo "$REPO" --reason completed --comment "$comment"; then
+              echo "::error::#$issue named by #$NUMBER could not be closed."
+              failed=1
+              continue
+            fi
             echo "#$issue closed: $comment"
           done
+          exit "$failed"
