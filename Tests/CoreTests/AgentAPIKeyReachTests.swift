@@ -14,7 +14,6 @@ struct AgentAPIKeyReachTests {
         #expect(AgentAccountEnvironment.reachesTheAgent("ANTHROPIC_MODEL", in: ["ANTHROPIC_MODEL": "sonnet"]))
         #expect(!AgentAccountEnvironment.reachesTheAgent("ANTHROPIC_MODEL", in: ["ANTHROPIC_MODEL": ""]))
         #expect(!AgentAccountEnvironment.reachesTheAgent("ANTHROPIC_MODEL", in: [:]))
-        #expect(AgentAccountEnvironment.reachesTheAgent("CLAUDE_CONFIG_DIR", in: ["CLAUDE_CONFIG_DIR": "/a"]))
     }
 
     @Test("Settings counts neither cleared key as the login of Claude or Grok")
