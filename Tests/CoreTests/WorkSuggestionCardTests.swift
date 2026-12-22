@@ -90,17 +90,17 @@ struct WorkSuggestionCardTests {
         projectName: "lantern", workspaceName: "Importer", workspaceWasStartedByAnAgent: true
     )
 
-    @Test("a card in a workspace another agent started offers Here first and Open as Draft, never New Workspace")
-    func noNewWorkspaceFromAStartedWorkspace() {
+    @Test("a card in a workspace another agent started offers New Workspace first, then Here, then Open as Draft")
+    func newWorkspaceFromAStartedWorkspace() {
         let offers = WorkSuggestionCard.offers(for: suggestion(), in: started)
 
-        #expect(offers.map(\.action) == [.here, .openAsDraft, .dismiss])
-        #expect(offers.map(\.isProminent) == [true, false, false])
-        #expect(!offers.map(\.action.press).contains(.start(.newWorkspace)))
+        #expect(offers.map(\.action) == [.newWorkspace, .here, .openAsDraft, .dismiss])
+        #expect(offers.map(\.isProminent) == [true, false, false, false])
+        #expect(offers[0].action.press == .start(.newWorkspace))
     }
 
-    @Test("work in another project, from a workspace an agent started, offers Open as Draft as the prominent button")
-    func openAsDraftForAnotherProject() {
+    @Test("work in another project, from a workspace an agent started, starts with New Workspace and keeps Open as Draft second")
+    func newWorkspaceForAnotherProject() {
         let elsewhere = suggestion(.project(RepoID("r-almanac")))
         let named = WorkSuggestionCard.Context(
             projectName: "almanac", workspaceName: "Importer", workspaceWasStartedByAnAgent: true
@@ -108,11 +108,11 @@ struct WorkSuggestionCardTests {
 
         let offers = WorkSuggestionCard.offers(for: elsewhere, in: named)
 
-        #expect(offers.map(\.action) == [.openAsDraft, .dismiss])
-        #expect(offers.map(\.isProminent) == [true, false])
-        #expect(offers[0].title == "Open as Draft")
-        #expect(offers[0].accessibilityLabel == "Open in the New Workspace composer for almanac, as a workspace of your own")
-        #expect(WorkSuggestionCard.opensAsDraft(elsewhere))
+        #expect(offers.map(\.action) == [.newWorkspace, .openAsDraft, .dismiss])
+        #expect(offers.map(\.isProminent) == [true, false, false])
+        #expect(offers[0].accessibilityLabel == "Start as a new workspace in almanac")
+        #expect(offers[1].title == "Open as Draft")
+        #expect(offers[1].accessibilityLabel == "Open in the New Workspace composer for almanac, as a workspace of your own")
     }
 
     @Test("a project removed from Unified Dev offers no Open as Draft, because there is nothing to open it in")
@@ -124,43 +124,31 @@ struct WorkSuggestionCardTests {
 
         let offers = WorkSuggestionCard.offers(for: suggestion(.project(RepoID("r-gone"))), in: removed)
 
-        #expect(offers.map(\.action) == [.dismiss])
+        #expect(offers.map(\.action) == [.newWorkspace, .dismiss])
         #expect(!WorkSuggestionCard.opensAsDraft(suggestion(.project(RepoID("r-gone"))), in: removed))
         #expect(WorkSuggestionCard.opensAsDraft(suggestion(.project(RepoID("r-almanac"))), in: started))
     }
 
-    @Test("work in this chat's own project, once that project is removed, keeps Here and loses Open as Draft")
-    func sameProjectRemoved() {
-        var removed = started
-        removed.projectIsInUnifiedDev = false
-
-        #expect(WorkSuggestionCard.offers(for: suggestion(), in: removed).map(\.action) == [.here, .dismiss])
-        #expect(!WorkSuggestionCard.opensAsDraft(suggestion(), in: removed))
-    }
-
-    @Test("a subagent's chat in a workspace an agent started still has Open as Draft, prominent once Here is gone")
-    func openAsDraftFromASubagent() {
+    @Test("a subagent's chat in a workspace an agent started offers New Workspace and Open as Draft, and no Here")
+    func newWorkspaceFromASubagent() {
         var subagent = started
         subagent.chatIsSubagent = true
 
         let offers = WorkSuggestionCard.offers(for: suggestion(), in: subagent)
 
-        #expect(offers.map(\.action) == [.openAsDraft, .dismiss])
-        #expect(offers.map(\.isProminent) == [true, false])
+        #expect(offers.map(\.action) == [.newWorkspace, .openAsDraft, .dismiss])
+        #expect(offers.map(\.isProminent) == [true, false, false])
     }
 
-    @Test("a folder card in a workspace an agent started offers no start, and its line says why and what to do")
+    @Test("a folder card in a workspace an agent started offers Add Project and Start, with the usual line")
     func folderFromAStartedWorkspace() {
         let folder = suggestion(.folder("/work/tidewater"))
 
         let offers = WorkSuggestionCard.offers(for: folder, in: started)
-        let line = WorkSuggestionCard.targetLine(for: folder, in: started)
 
-        #expect(offers.map(\.action) == [.dismiss])
-        #expect(line == WorkSuggestionWording.folderFromAgentWorkspace("/work/tidewater"))
-        #expect(line?.contains("An agent started this workspace") == true)
-        #expect(line?.contains("Add Project") == true)
-        #expect(WorkSuggestionCard.targetLine(for: folder, in: context)?.contains("An agent") == false)
+        #expect(offers.map(\.action) == [.addProjectAndStart, .dismiss])
+        #expect(offers[0].action.press == .start(.newWorkspace))
+        #expect(WorkSuggestionCard.targetLine(for: folder, in: started) == WorkSuggestionCard.targetLine(for: folder, in: context))
     }
 
     @Test("a workspace the owner started never shows Open as Draft as a button", arguments: [

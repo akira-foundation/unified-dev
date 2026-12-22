@@ -107,15 +107,12 @@ public struct WorkSuggestionLaunch: Sendable {
             prompt: WorkSuggestionBrief.task(from: suggestion.prompt),
             name: WorkspaceName.given(suggestion.title)
         )
-        let spawnID = order.spawnID(suggestion: suggestion.id)
         let origin: WorkspaceOrigin
         let identity: BridgeIdentity
-        if let parent = suggestion.workspaceID {
-            origin = .agent(parentWorkspaceID: parent, spawnToolUseID: spawnID)
-            identity = BridgeIdentity(sessionID: suggestion.sessionID, workspaceID: parent, role: .workspace)
-        } else {
-            origin = .ownerClient(spawnToolUseID: spawnID)
-            identity = BridgeIdentity(ownerSession: suggestion.sessionID)
+        do {
+            (origin, identity) = try await Self.owner(of: suggestion, spawnID: order.spawnID(suggestion: suggestion.id), store: store)
+        } catch {
+            return .failure(WorkSuggestionRefusal("Unified Dev could not read the workspace this suggestion came from: \(error.readableMessage)"))
         }
 
         switch await workspaces.launch(order, in: project, as: identity, origin: origin, store: store, now: now) {
@@ -127,6 +124,19 @@ public struct WorkSuggestionLaunch: Sendable {
         case .alreadyStarted(let existing): return .success(.startedWorkspace(existing.id, name: existing.name))
         case .refused(let refusal): return .failure(WorkSuggestionRefusal(WorkSuggestionWording.sentence(for: refusal)))
         }
+    }
+
+    static func owner(
+        of suggestion: WorkSuggestion, spawnID: String, store: Store
+    ) async throws -> (WorkspaceOrigin, BridgeIdentity) {
+        guard let parent = suggestion.workspaceID else {
+            return (.ownerClient(spawnToolUseID: spawnID), BridgeIdentity(ownerSession: suggestion.sessionID))
+        }
+        let identity = BridgeIdentity(sessionID: suggestion.sessionID, workspaceID: parent, role: .workspace)
+        guard try await store.workspace(id: parent)?.origin.isAgentSpawned != true else {
+            return (.ownerClient(spawnToolUseID: spawnID), identity)
+        }
+        return (.agent(parentWorkspaceID: parent, spawnToolUseID: spawnID), identity)
     }
 
     private func here(
