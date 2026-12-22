@@ -51,8 +51,9 @@ session, which names no plan whatever account is on disk. With `ANTHROPIC_API_KE
 environment the default files do not describe that session, so the panel reads the answer alone. A
 `CLAUDE_CONFIG_DIR` the app itself was started with does not count: a launch with no account unsets
 it, so that session runs under `~/.claude` and its files are the default ones.
-An `ANTHROPIC_API_KEY` in the environment means API key auth instead, and takes precedence in
-what is displayed. Config file to offer for opening: `~/.claude/settings.json` (a symlink into
+An `ANTHROPIC_API_KEY` in the app's environment is cleared from every launch, the default account's
+included, so Settings does not show it as the login: `AgentAccountEnvironment.reachesTheAgent` reads
+it through the same rule that clears it. Config file to offer for opening: `~/.claude/settings.json` (a symlink into
 the user's dotfiles here, so resolve symlinks before revealing it).
 
 Login command: `claude auth login`. Agent sign-in runs in an embedded terminal sheet, using the
@@ -136,8 +137,8 @@ warning here can still be wrong in the one way the Codex line was: a refresh tok
 reads as a session that stands. Wiring `grok models` into `AgentAccountLiveness` closes that and
 makes Grok offerable in the same move, since its isolation doubt is gone.
 
-An `XAI_API_KEY` in the environment means API key auth instead, and takes precedence in what is
-displayed when no auth file is present. Config file to offer for opening: `~/.grok/config.toml`.
+An `XAI_API_KEY` in the app's environment is cleared from every launch in the same way, so with no
+auth file Grok shows as installed rather than signed in with that key. Config file to offer for opening: `~/.grok/config.toml`.
 
 Login command: `grok login`.
 

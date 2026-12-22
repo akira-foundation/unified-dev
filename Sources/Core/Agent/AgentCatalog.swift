@@ -185,21 +185,23 @@ public actor AgentCatalog {
         let details: [AgentDetail]
         switch kind {
         case .claudeCode:
-            let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"]
             details = claudeDetails(
                 accountJSON: readFile(claudeAccountPath),
                 credentialJSON: readFile(claudeCredentialPath),
                 version: version,
-                apiKeyIsSet: !(key ?? "").isEmpty
+                apiKeyIsSet: AgentAccountEnvironment.reachesTheAgent(
+                    "ANTHROPIC_API_KEY", in: ProcessInfo.processInfo.environment
+                )
             )
         case .codex:
             details = codexDetails(authJSON: readFile(codexAuthPath))
         case .grok:
-            let key = ProcessInfo.processInfo.environment["XAI_API_KEY"]
             details = grokDetails(
                 authJSON: readFile(grokAuthPath),
                 version: version,
-                apiKeyIsSet: !(key ?? "").isEmpty
+                apiKeyIsSet: AgentAccountEnvironment.reachesTheAgent(
+                    "XAI_API_KEY", in: ProcessInfo.processInfo.environment
+                )
             )
         case .antigravity:
             let result = try? await AntigravityModelList.run(executablePath)

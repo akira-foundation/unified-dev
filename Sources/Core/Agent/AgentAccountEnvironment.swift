@@ -91,6 +91,10 @@ public enum AgentAccountEnvironment {
             + " eval \"set -- $ud_unsets\";"
     }()
 
+    public static func reachesTheAgent(_ name: String, in environment: [String: String]) -> Bool {
+        !(environment[name] ?? "").isEmpty && !isStripped(name)
+    }
+
     public static func filesDescribeTheSession(_ environment: [String: String]) -> Bool {
         (environment["ANTHROPIC_API_KEY"] ?? "").isEmpty
     }
