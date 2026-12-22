@@ -7,7 +7,7 @@ struct CheckFailureRequestTests {
     private let lint = CheckFailureHandoff.Mention(
         name: "lint",
         workflow: "test",
-        detailsURL: "https://github.com/akira-foundation/unified-dev-swift/actions/runs/42",
+        detailsURL: "https://github.com/akira-foundation/unified-dev/actions/runs/42",
         logPath: ".unifieddev/attachments/aB3xZ9/lint.log",
         excerpt: CheckFailureHandoff.Excerpt(text: "error", totalLines: 1, droppedLines: 0)
     )

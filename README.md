@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akira-foundation/unified-dev-swift/releases/latest"><img src="https://img.shields.io/github/v/release/akira-foundation/unified-dev-swift" alt="Latest release"></a>
-  <a href="https://github.com/akira-foundation/unified-dev-swift/releases"><img src="https://img.shields.io/github/downloads/akira-foundation/unified-dev-swift/total" alt="Downloads"></a>
-  <a href="https://github.com/akira-foundation/unified-dev-swift/actions/workflows/test.yml"><img src="https://github.com/akira-foundation/unified-dev-swift/actions/workflows/test.yml/badge.svg" alt="tests"></a>
+  <a href="https://github.com/akira-foundation/unified-dev/releases/latest"><img src="https://img.shields.io/github/v/release/akira-foundation/unified-dev" alt="Latest release"></a>
+  <a href="https://github.com/akira-foundation/unified-dev/releases"><img src="https://img.shields.io/github/downloads/akira-foundation/unified-dev/total" alt="Downloads"></a>
+  <a href="https://github.com/akira-foundation/unified-dev/actions/workflows/test.yml"><img src="https://github.com/akira-foundation/unified-dev/actions/workflows/test.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/badge/macOS-26-blue" alt="macOS 26">
   <img src="https://img.shields.io/badge/Swift-6.2-orange" alt="Swift 6.2">
-  <img src="https://img.shields.io/github/license/akira-foundation/unified-dev-swift.svg" alt="license">
+  <img src="https://img.shields.io/github/license/akira-foundation/unified-dev.svg" alt="license">
 </p>
 
 A native macOS app for running coding agents in git worktrees.
@@ -29,7 +29,7 @@ inside, through an MCP bridge, to open a pane, read another workspace or ask for
 
 macOS 26 and an Apple silicon Mac. There is no Intel build.
 
-Take the disk image from the [releases page](https://github.com/akira-foundation/unified-dev-swift/releases),
+Take the disk image from the [releases page](https://github.com/akira-foundation/unified-dev/releases),
 open it and drag Unified Dev into Applications. It is signed with a Developer ID and notarised by
 Apple, so it opens without going into System Settings.
 
@@ -47,8 +47,8 @@ project and that is deliberate, for reasons written out in [CLAUDE.md](CLAUDE.md
 `Package.swift` in Xcode and it builds, runs, debugs and previews.
 
 ```sh
-git clone https://github.com/akira-foundation/unified-dev-swift.git
-cd unified-dev-swift
+git clone https://github.com/akira-foundation/unified-dev.git
+cd unified-dev
 make build
 make app
 ```
@@ -107,7 +107,7 @@ Please review [our security policy](SECURITY.md) on how to report security vulne
 ## Credits
 
 - [Kidiatoliny](https://github.com/kidiatoliny)
-- [All Contributors](https://github.com/akira-foundation/unified-dev-swift/graphs/contributors)
+- [All Contributors](https://github.com/akira-foundation/unified-dev/graphs/contributors)
 
 ## Licence
 

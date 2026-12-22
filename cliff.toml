@@ -59,4 +59,4 @@ sort_commits = "oldest"
 
 [remote.github]
 owner = "akira-foundation"
-repo = "unified-dev-swift"
+repo = "unified-dev"

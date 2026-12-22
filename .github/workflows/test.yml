@@ -171,6 +171,9 @@ jobs:
       - name: Check a release or merge-back squash is told apart from a squashed fix
         run: zsh Tools/release/tests/merge-method.sh
 
+      - name: Check the changelog and the docs name the repository the app names
+        run: zsh Tools/release/tests/cliff-remote.sh
+
       - name: Check the compile queue, the job limit and the background priority
         run: zsh Tools/tests/build-queue.sh
 
