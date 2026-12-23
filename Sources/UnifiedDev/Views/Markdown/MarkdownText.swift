@@ -70,10 +70,11 @@ struct MarkdownTableSpec {
     var first: MarkdownCellSpec
     var firstRowLast: MarkdownCellSpec
     var last: MarkdownCellSpec
+    var end: Int
 }
 
 final class MarkdownText {
-    let attributed: NSAttributedString
+    private(set) var attributed: NSAttributedString
     let pieces: [MarkdownPiece]
     let rootStarts: [Int: Int]
     let code: [MarkdownCodeSpec]
@@ -82,6 +83,8 @@ final class MarkdownText {
     let rules: [NSRange]
     weak var source: MarkdownText?
     var keptLength = 0
+    var ownsBuffer = false
+    private(set) var isSpent = false
 
     init(
         attributed: NSAttributedString,
@@ -101,8 +104,17 @@ final class MarkdownText {
         self.rules = rules
     }
 
-    func keptPrefix(for new: [MarkdownPiece]) -> MarkdownSettledPrefix? {
-        MarkdownSettledPrefix.between(pieces, new, rootStarts: rootStarts, length: attributed.length)
+    func keptPrefix(for new: [MarkdownPiece], shared: Int) -> MarkdownSettledPrefix? {
+        guard !isSpent else { return nil }
+        return MarkdownSettledPrefix.between(pieces, new, shared: shared, rootStarts: rootStarts, length: attributed.length)
+    }
+
+    func takeBuffer() -> NSMutableAttributedString? {
+        guard ownsBuffer, let buffer = attributed as? NSMutableAttributedString else { return nil }
+        ownsBuffer = false
+        isSpent = true
+        attributed = NSAttributedString()
+        return buffer
     }
 
     @MainActor

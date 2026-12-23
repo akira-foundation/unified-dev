@@ -128,6 +128,53 @@ struct MarkdownStreamParseTests {
         #expect(stream.settledCharacters > text.utf8.count - section.utf8.count)
     }
 
+    @Test("every prefix flattens to the pieces the whole reply flattens to", arguments: documents.indices)
+    func piecesMatchFlatten(_ document: Int) {
+        var stream = MarkdownStreamParse()
+        for prefix in pieces(of: Self.documents[document], sizes: [1, 5, 2]) {
+            let read = stream.read(prefix)
+            #expect(read.pieces == MarkdownPieces.flatten(MarkdownParser.parse(prefix)), "differs at \(prefix.count) characters")
+        }
+    }
+
+    @Test("a long reply keeps the pieces of its settled blocks, so a flush flattens only the tail")
+    func longReplyKeepsSettledPieces() {
+        let section = Self.documents[0] + "\n\n"
+        let text = String(repeating: section, count: 40)
+        var stream = MarkdownStreamParse()
+        for prefix in pieces(of: text, sizes: [50]) { _ = stream.read(prefix) }
+        let whole = MarkdownPieces.flatten(MarkdownParser.parse(text))
+        let sectionPieces = MarkdownPieces.flatten(MarkdownParser.parse(section)).count
+        #expect(stream.read(text).pieces == whole)
+        #expect(stream.settledPieceCount > whole.count - sectionPieces)
+    }
+
+    @Test("the pieces a flush calls shared are the ones the flush before it had", arguments: documents.indices)
+    func sharedPiecesMatchTheFlushBefore(_ document: Int) {
+        var stream = MarkdownStreamParse()
+        var before: [MarkdownPiece] = []
+        var mostShared = 0
+        for prefix in pieces(of: Self.documents[document], sizes: [1, 5, 2]) {
+            let read = stream.read(prefix)
+            #expect(read.pieces.prefix(read.shared) == before.prefix(read.shared))
+            #expect(read.shared <= before.count)
+            mostShared = max(mostShared, read.shared)
+            before = read.pieces
+        }
+        #expect(mostShared > 0)
+        #expect(stream.read("Another reply").shared == 0)
+    }
+
+    @Test("a reply written with carriage returns settles on the raw bytes it was sent")
+    func carriageReturnsSettle() {
+        let text = String(repeating: "One line.\r\n\r\nAnother\rline.\r\n\r\n", count: 20)
+        var stream = MarkdownStreamParse()
+        for prefix in pieces(of: text, sizes: [3, 1, 11]) {
+            #expect(stream.blocks(for: prefix) == MarkdownParser.parse(prefix))
+        }
+        #expect(stream.settledCharacters > 0)
+    }
+
     @Test("a reply replaced by another one is parsed from its start")
     func replacedReplyStartsOver() {
         var stream = MarkdownStreamParse()

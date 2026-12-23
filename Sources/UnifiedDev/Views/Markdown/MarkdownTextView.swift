@@ -18,6 +18,7 @@ struct MarkdownTextView: NSViewRepresentable {
     func makeNSView(context: Context) -> LinkTextView {
         let view = TranscriptTextView.makeLinkView(delegate: context.coordinator)
         view.markdown = MarkdownTextOverlay()
+        view.autoresizesSubviews = false
         update(view, context: context)
         return view
     }
@@ -36,7 +37,7 @@ struct MarkdownTextView: NSViewRepresentable {
             actions: actions, runsCommands: runsCommands, fontScale: fontScale, chatFont: chatFont,
             onToggleFold: onToggleFold, onFooterHeight: onFooterHeight
         )
-        view.markdown?.apply(content, to: view)
+        MarkdownStreamStages.timed(.apply) { view.markdown?.apply(content, to: view) }
         if view.markdown?.hostsAreStale == true { view.needsLayout = true }
     }
 }
@@ -74,6 +75,7 @@ final class MarkdownTextOverlay {
     private struct Frames {
         var content: MarkdownText
         var width: CGFloat
+        var origin: NSPoint
         var code: [NSRect]
         var quotes: [NSRect]
         var tables: [(whole: NSRect, head: NSRect)]
@@ -103,7 +105,7 @@ final class MarkdownTextOverlay {
         defer { content = new }
         guard let storage = view.textStorage else { return }
         let selected = view.selectedRanges.map(\.rangeValue)
-        let held = selected.map { (storage.string as NSString).substring(with: $0) }
+        let held = selected.map { storage.mutableString.substring(with: $0) }
         if let old = content, new.source === old,
            let splice = MarkdownSettledPrefix.splice(kept: new.keptLength, shown: storage.length, built: new.attributed.length) {
             storage.replaceCharacters(in: splice.replaced, with: new.attributed.attributedSubstring(from: splice.added))
@@ -116,7 +118,7 @@ final class MarkdownTextOverlay {
     }
 
     private static func restore(_ selected: [NSRange], holding held: [String], in view: LinkTextView, storage: NSTextStorage) {
-        let string = storage.string as NSString
+        let string = storage.mutableString
         guard selected.contains(where: { $0.length > 0 }),
               zip(selected, held).allSatisfy({ NSMaxRange($0) <= string.length && string.substring(with: $0) == $1 })
         else { return }
@@ -136,10 +138,14 @@ final class MarkdownTextOverlay {
         let measured = measuredFrames(of: content, in: view, layout: layout)
         for (spec, frame) in zip(content.code, measured.code) {
             guard let host = hosts[spec.index] else { continue }
-            host.header.frame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: MarkdownTextBlocks.codeHeader)
             let footer = max(spec.footer, 1)
-            host.footer.frame = NSRect(x: frame.minX, y: frame.maxY - footer, width: frame.width, height: footer)
+            Self.place(host.header, at: NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: MarkdownTextBlocks.codeHeader))
+            Self.place(host.footer, at: NSRect(x: frame.minX, y: frame.maxY - footer, width: frame.width, height: footer))
         }
+    }
+
+    private static func place(_ host: MarkdownChromeHost, at frame: NSRect) {
+        if host.frame != frame { host.frame = frame }
     }
 
     private func refreshHosts(_ content: MarkdownText, chrome: Chrome, in view: LinkTextView) {
@@ -175,7 +181,8 @@ final class MarkdownTextOverlay {
                 MarkdownCodeHeader(
                     code: spec.code, language: spec.language, command: command,
                     canRun: chrome.runsCommands && isExpanded, actions: chrome.actions,
-                    onControls: { [weak header = host.header] in header?.controls = $0 }
+                    onRow: { [weak header = host.header] in header?.headerRow = $0 },
+                    onControls: { [weak header = host.header] in header?.headerControls = $0 }
                 )
                 .environment(\.fontScale, chrome.fontScale)
                 .environment(\.chatFont, chrome.chatFont)
@@ -187,7 +194,7 @@ final class MarkdownTextOverlay {
                     actions: chrome.actions,
                     onToggle: { chrome.onToggleFold(index) },
                     onHeight: { chrome.onFooterHeight(index, $0) },
-                    onControls: { [weak footer = host.footer] in footer?.controls = $0 },
+                    onControls: { [weak footer = host.footer] in footer?.controls = CGRect(origin: .zero, size: $0) },
                     onOutput: { [weak footer = host.footer] in footer?.selectableText = $0 }
                 )
                 .environment(\.fontScale, chrome.fontScale)
@@ -205,18 +212,30 @@ final class MarkdownTextOverlay {
 
     private func measuredFrames(of content: MarkdownText, in view: LinkTextView, layout: NSLayoutManager) -> Frames {
         let width = view.textContainer?.containerSize.width ?? 0
-        if let frames, frames.content === content, frames.width == width { return frames }
         let origin = view.textContainerOrigin
+        if let frames, frames.content === content, frames.width == width, frames.origin == origin { return frames }
         func frame(_ block: NSTextBlock, _ location: Int, _ length: Int = 0) -> NSRect {
             bounds(of: block, range: NSRange(location: location, length: length), layout: layout)
                 .offsetBy(dx: origin.x, dy: origin.y)
         }
+        let kept = frames.flatMap { $0.content === content.source && $0.width == width && $0.origin == origin ? $0 : nil }
+        func reused<Spec, Frame>(_ specs: [Spec], _ held: [Frame]?, end: (Spec) -> Int, measure: (Spec) -> Frame) -> [Frame] {
+            let count = MarkdownKeptFrames.count(
+                ends: specs.map(end), keptLength: content.keptLength, measured: held?.count ?? 0
+            )
+            return Array((held ?? []).prefix(count)) + specs.dropFirst(count).map(measure)
+        }
         let measured = Frames(
             content: content,
             width: width,
-            code: content.code.map { frame($0.block, $0.range.location, $0.range.length) },
-            quotes: content.quotes.map { frame($0.block, $0.range.location, $0.range.length) },
-            tables: content.tables.map { table in
+            origin: origin,
+            code: reused(content.code, kept?.code, end: { NSMaxRange($0.range) }) {
+                frame($0.block, $0.range.location, $0.range.length)
+            },
+            quotes: reused(content.quotes, kept?.quotes, end: { NSMaxRange($0.range) }) {
+                frame($0.block, $0.range.location, $0.range.length)
+            },
+            tables: reused(content.tables, kept?.tables, end: \.end) { table in
                 let first = frame(table.first.block, table.first.location)
                 return (
                     whole: first.union(frame(table.last.block, table.last.location)),
@@ -265,7 +284,7 @@ final class MarkdownTextOverlay {
     }
 
     private func bounds(of block: NSTextBlock, range: NSRange, layout: NSLayoutManager) -> NSRect {
-        guard let text = layout.textStorage?.string as NSString?, range.location <= text.length else { return .zero }
+        guard let text = layout.textStorage?.mutableString, range.location <= text.length else { return .zero }
         let whole = text.paragraphRange(for: range)
         let glyphs = layout.glyphRange(forCharacterRange: whole, actualCharacterRange: nil)
         return layout.boundsRect(for: block, glyphRange: glyphs)
