@@ -7,91 +7,114 @@ public enum TOMLLiteral: Sendable, Hashable {
 }
 
 public struct SettingsDocument: Sendable, Equatable {
-    private var lines: [String]
-    private var hadTrailingNewline: Bool
+    var lines: SettingsLines
     public private(set) var exists: Bool
+    public private(set) var refusal: SettingsWriteRefusal?
 
     public init(text: String, exists: Bool = true) {
-        hadTrailingNewline = text.isEmpty || text.hasSuffix("\n")
-        var body = text
-        if hadTrailingNewline, !body.isEmpty { body.removeLast() }
-        lines = body.isEmpty ? [] : body.components(separatedBy: "\n")
+        lines = SettingsLines(text)
         self.exists = exists
     }
 
     public init(contentsOf path: String) {
-        if let text = try? String(contentsOfFile: path, encoding: .utf8) {
+        if let bytes = FileManager.default.contents(atPath: path), let text = String(validating: bytes, as: UTF8.self) {
             self.init(text: text, exists: true)
-        } else {
-            self.init(text: "", exists: false)
+            return
         }
+        self.init(text: "", exists: FileManager.default.fileExists(atPath: path))
+        if exists { refusal = .unreadable }
     }
 
-    public var text: String {
-        let body = lines.joined(separator: "\n")
-        if body.isEmpty { return "" }
-        return hadTrailingNewline ? body + "\n" : body
-    }
+    public var text: String { lines.text }
 
     public var isEmpty: Bool {
-        lines.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+        lines.texts.allSatisfy(Self.isBlank)
     }
 
     public mutating func set(_ value: TOMLLiteral, at path: [String]) {
         guard !path.isEmpty else { return }
-        let rendered = Self.render(value)
-
-        if locate(path) == nil { openInlineTables(along: path) }
-        if let found = locate(path) {
-            let replacement = "\(found.indent)\(found.writtenKey) = \(rendered)"
-            lines.replaceSubrange(found.range, with: replacement.components(separatedBy: "\n"))
-            return
-        }
-        if let dotted = addingDottedKey(rendered, at: path) {
-            self = dotted
-            return
-        }
-
-        insert(key: path.last!, rendered: rendered, inTable: Array(path.dropLast()))
+        let rendered = Self.render(value, onOneLine: lines.newline != "\n")
+        apply(at: path, writing: rendered) { $0.write(rendered, at: path) }
     }
 
     public mutating func remove(at path: [String]) {
-        var opened = self
-        if opened.locate(path) == nil { opened.openInlineTables(along: path) }
-        guard let found = opened.locate(path) else { return }
-        opened.lines.removeSubrange(found.range)
-        self = opened
-    }
-
-    public mutating func removeTable(at path: [String]) {
-        guard let range = tableRange(path), let header = headerIndex(path) else { return }
-        lines.removeSubrange(header..<range.upperBound)
-    }
-
-    public func tables(under path: [String]) -> [[String]] {
-        TOMLScan.outline(lines).headers.compactMap { found in
-            let header = found.path
-            guard header.count == path.count + 1, Array(header.dropLast()) == path else { return nil }
-            return header
+        guard !path.isEmpty else { return }
+        apply(at: path, leaving: { $0 == nil || $0?.tableValue != nil }) { document in
+            if document.locate(path) == nil { document.openInlineTables(along: path) }
+            guard let found = document.locate(path) else { return false }
+            document.lines.replace(found.lines, with: [])
+            return true
         }
     }
 
+    public mutating func removeTable(at path: [String]) {
+        guard !path.isEmpty else { return }
+        apply(at: path, leaving: { $0 == nil }) { $0.removeEverything(under: path) }
+    }
+
+    public func value(at path: [String]) -> TOMLValue? {
+        (try? TOML.parse(lines.content))?.value(at: path)
+    }
+
+    private mutating func apply(
+        at path: [String], writing rendered: String? = nil,
+        leaving isExpected: (TOMLValue?) -> Bool = { _ in true }, _ change: (inout SettingsDocument) -> Bool
+    ) {
+        guard refusal == nil else { return }
+        refusal = SettingsEditCheck.refusal(reading: lines)
+        guard refusal == nil else { return }
+        if let array = arrayOfTables(holding: path) {
+            if rendered != nil || value(at: path) != nil { refusal = .arrayOfTables(array) }
+            return
+        }
+        var edited = self
+        let isChanged = change(&edited) && edited.lines != lines
+        guard isExpected((isChanged ? edited : self).value(at: path)) else {
+            refusal = .unsafe(path)
+            return
+        }
+        guard isChanged else { return }
+        if let objection = SettingsEditCheck.refusal(
+            before: lines, after: edited.lines, path: path, writing: rendered
+        ) {
+            refusal = objection
+            return
+        }
+        self = edited
+    }
+
+    private mutating func write(_ rendered: String, at path: [String]) -> Bool {
+        if locate(path) == nil { openInlineTables(along: path) }
+        if let found = locate(path) {
+            let replacement = found.source.head + rendered + found.source.tail
+            lines.replace(found.lines, with: replacement.components(separatedBy: "\n"))
+            return true
+        }
+        if !addDottedKey(rendered, at: path) {
+            insert(key: path.last!, rendered: rendered, inTable: Array(path.dropLast()))
+        }
+        return true
+    }
+
     public func write(to path: String) throws {
+        if let refusal { throw refusal.naming(path) }
         try FileManager.default.createDirectory(
             atPath: (path as NSString).deletingLastPathComponent,
             withIntermediateDirectories: true
         )
-        try text.write(toFile: path, atomically: true, encoding: .utf8)
+        let target = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        try text.write(to: target, atomically: true, encoding: .utf8)
     }
 
-    static func render(_ value: TOMLLiteral) -> String {
+    static func render(_ value: TOMLLiteral, onOneLine: Bool = false) -> String {
         switch value {
         case .boolean(let flag):
             return flag ? "true" : "false"
         case .strings(let items):
             return "[" + items.map { quoted($0) }.joined(separator: ", ") + "]"
         case .string(let text):
-            guard text.contains("\n") else { return quoted(text) }
+            let scalars = text.unicodeScalars
+            guard !onOneLine, scalars.contains("\n"), !scalars.contains(where: needsEscape) else { return quoted(text) }
             if !text.contains("'''") {
                 return "'''\n\(text)\n'''"
             }
@@ -100,144 +123,100 @@ public struct SettingsDocument: Sendable, Equatable {
     }
 
     private static func quoted(_ text: String) -> String {
-        if text.contains("\\"), !text.contains("'"), !text.contains("\n") {
+        let scalars = text.unicodeScalars
+        if text.contains("\\"), !text.contains("'"), !scalars.contains("\n"), !scalars.contains(where: needsEscape) {
             return "'\(text)'"
         }
-        return "\"\(escaped(text))\""
+        return "\"\(escaped(text, newline: "\\n"))\""
     }
 
-    private static func escaped(_ text: String) -> String {
-        var result = ""
-        for character in text.unicodeScalars {
-            switch character {
+    private static func needsEscape(_ scalar: Unicode.Scalar) -> Bool {
+        (scalar.value < 0x20 && scalar != "\t" && scalar != "\n") || scalar.value == 0x7F
+    }
+
+    private static func escaped(_ text: String, newline: String = "\n") -> String {
+        text.unicodeScalars.reduce(into: "") { result, scalar in
+            switch scalar {
             case "\\": result += "\\\\"
             case "\"": result += "\\\""
-            case "\n": result += "\n"
+            case "\n": result += newline
             case "\t": result += "\\t"
             case "\r": result += "\\r"
-            default: result.unicodeScalars.append(character)
+            case _ where needsEscape(scalar): result += String(format: "\\u%04X", scalar.value)
+            default: result.unicodeScalars.append(scalar)
             }
         }
-        return result
     }
 
-    private struct Located {
-        var range: Range<Int>
-        var indent: String
-        var writtenKey: String
+    private func arrayOfTables(holding path: [String]) -> [String]? {
+        TOMLScan.outline(lines.texts).headers.first { $0.isArray && path.starts(with: $0.path) }?.path
     }
 
-    private func locate(_ path: [String]) -> Located? {
+    private func locate(_ path: [String]) -> TOMLScan.Assignment? {
         for split in stride(from: path.count - 1, through: 0, by: -1) {
             let table = Array(path.prefix(split))
             let key = Array(path.dropFirst(split))
             guard let range = tableRange(table) else { continue }
-            if let found = findKey(key, in: range) { return found }
+            let assignments = TOMLScan.outline(lines.texts).assignments
+            if let found = assignments.first(where: { range.contains($0.lines.lowerBound) && $0.path == key }) {
+                return found
+            }
         }
         return nil
     }
 
     private func headerIndex(_ table: [String]) -> Int? {
         guard !table.isEmpty else { return nil }
-        return TOMLScan.outline(lines).headers.first { $0.path == table }?.index
+        return TOMLScan.outline(lines.texts).headers.first { !$0.isArray && $0.path == table }?.index
     }
 
     private func tableRange(_ table: [String]) -> Range<Int>? {
-        var start: Int
-        if table.isEmpty {
-            start = 0
-        } else {
+        var start = 0
+        if !table.isEmpty {
             guard let header = headerIndex(table) else { return nil }
             start = header + 1
         }
-        let end = TOMLScan.outline(lines).headers.first { $0.index >= start }?.index ?? lines.count
+        let texts = lines.texts
+        let end = TOMLScan.outline(texts).headers.first { $0.index >= start }?.index ?? texts.count
         return start..<end
     }
 
-    private func findKey(_ key: [String], in range: Range<Int>) -> Located? {
-        for found in TOMLScan.outline(lines).assignments where range.contains(found.index) {
-            guard let (written, indent) = Self.keyAssignment(in: lines[found.index]), written == key else {
-                continue
-            }
-            let index = found.index
-            let end = found.end
-            return Located(
-                range: index..<end,
-                indent: indent,
-                writtenKey: Self.written(key)
-            )
-        }
-        return nil
-    }
-
     private mutating func insert(key: String, rendered: String, inTable table: [String]) {
-        let line = "\(Self.written([key])) = \(rendered)"
+        let line = "\(Self.written([key])) = \(rendered)".components(separatedBy: "\n")
+        let texts = lines.texts
 
         if let range = tableRange(table) {
+            let written = TOMLScan.outline(texts).assignments.last { range.contains($0.lines.lowerBound) }
+            let start = written?.lines.upperBound ?? range.lowerBound
             var insertion = range.upperBound
-            while insertion > range.lowerBound,
-                  lines[insertion - 1].trimmingCharacters(in: .whitespaces).isEmpty {
-                insertion -= 1
+            if insertion < texts.count {
+                while insertion > start, Self.isComment(texts[insertion - 1]) { insertion -= 1 }
             }
-            lines.insert(contentsOf: line.components(separatedBy: "\n"), at: insertion)
+            while insertion > start, Self.isBlank(texts[insertion - 1]) { insertion -= 1 }
+            lines.replace(insertion..<insertion, with: line)
             return
         }
 
-        if !lines.isEmpty, !(lines.last?.trimmingCharacters(in: .whitespaces).isEmpty ?? true) {
-            lines.append("")
-        }
-        let header = "[" + Self.written(table) + "]"
-        lines.append(header)
-        lines.append(contentsOf: line.components(separatedBy: "\n"))
+        let gap = texts.last.map(Self.isBlank) ?? true ? [] : [""]
+        lines.replace(texts.count..<texts.count, with: gap + ["[" + Self.written(table) + "]"] + line)
+    }
+
+    static func isBlank(_ line: String) -> Bool {
+        line.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    static func isComment(_ line: String) -> Bool {
+        line.unicodeScalars.first { $0 != " " && $0 != "\t" } == "#"
     }
 
     static func written(_ key: some Sequence<String>) -> String {
-        key.map { needsQuoting($0) ? "\"\($0)\"" : $0 }.joined(separator: ".")
+        key.map { needsQuoting($0) ? "\"\(escaped($0, newline: "\\n"))\"" : $0 }.joined(separator: ".")
     }
 
     private static func needsQuoting(_ key: String) -> Bool {
-        key.isEmpty || key.contains { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
-    }
-
-    static func tableHeader(in line: String) -> [String]? {
-        let trimmed = TOMLScan.withoutTrailingComment(line.trimmingCharacters(in: .whitespaces))
-        guard trimmed.hasPrefix("["), trimmed.hasSuffix("]") else { return nil }
-        var inner = trimmed.dropFirst().dropLast()
-        if inner.hasPrefix("["), inner.hasSuffix("]") {
-            inner = inner.dropFirst().dropLast()
+        key.isEmpty || key.unicodeScalars.contains { scalar in
+            !scalar.isASCII || !(scalar.properties.isAlphabetic || scalar.properties.numericType != nil
+                || scalar == "_" || scalar == "-")
         }
-        let path = splitKey(String(inner))
-        return path.isEmpty ? nil : path
-    }
-
-    static func keyAssignment(in line: String) -> ([String], String)? {
-        guard let equals = line.firstIndex(of: "=") else { return nil }
-        let head = String(line[line.startIndex..<equals])
-        let trimmed = head.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, !trimmed.hasPrefix("#"), !trimmed.hasPrefix("[") else { return nil }
-        let indent = String(head.prefix { $0 == " " || $0 == "\t" })
-        let path = splitKey(trimmed)
-        return path.isEmpty ? nil : (path, indent)
-    }
-
-    static func splitKey(_ text: String) -> [String] {
-        var components: [String] = []
-        var current = ""
-        var quote: Character?
-        for character in text {
-            if let active = quote {
-                if character == active { quote = nil } else { current.append(character) }
-                continue
-            }
-            switch character {
-            case "\"", "'": quote = character
-            case ".":
-                components.append(current.trimmingCharacters(in: .whitespaces))
-                current = ""
-            default: current.append(character)
-            }
-        }
-        components.append(current.trimmingCharacters(in: .whitespaces))
-        return components.filter { !$0.isEmpty }
     }
 }

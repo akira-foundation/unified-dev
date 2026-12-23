@@ -168,7 +168,7 @@ struct SettingsDocumentTablesTests {
         command = "bun web"
         """)
 
-        #expect(document.tables(under: ["scripts", "run"]) == [["scripts", "run", "dev"], ["scripts", "run", "web"]])
+        #expect(document.value(at: ["scripts", "run"])?.tableValue?.keys.sorted() == ["dev", "web"])
 
         document.removeTable(at: ["scripts", "run", "dev"])
 

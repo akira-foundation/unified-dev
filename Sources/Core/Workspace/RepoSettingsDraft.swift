@@ -34,6 +34,7 @@ public struct RepoSettingsDraft: Sendable, Hashable {
     public var conflictInstructions = ""
     public var browserURL = ""
     public var reservedRunScriptKeys: Set<String> = []
+    public var emptyRunScriptKeys: Set<String> = []
 
     public init() {}
 
@@ -50,6 +51,7 @@ public struct RepoSettingsDraft: Sendable, Hashable {
             guard case .runScript(let key) = $0.entry else { return nil }
             return key
         })
+        emptyRunScriptKeys = Set(settings.runScripts.filter { $0.trimmed.command.isEmpty }.map(\.id))
         runMode = settings.runMode
         branchPrefix = settings.branchPrefix ?? ""
         deleteBranchOnArchive = settings.deleteBranchOnArchive
@@ -83,7 +85,7 @@ public struct RepoSettingsDraft: Sendable, Hashable {
         var used = Set(runScripts.map(\.key).filter { !$0.isEmpty }).union(reservedRunScriptKeys)
         return runScripts.compactMap { script in
             let command = script.command.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !command.isEmpty else { return nil }
+            guard !command.isEmpty || emptyRunScriptKeys.contains(script.key) else { return nil }
             var key = script.key
             if key.isEmpty {
                 key = Self.uniqueKey(from: script.name, avoiding: used)
@@ -128,7 +130,7 @@ public struct RepoSettingsDraft: Sendable, Hashable {
         if globs != settings.filesToCopy {
             edits.append(.filesToCopy(globs))
         }
-        if resolvedRunScripts != settings.runScripts {
+        if resolvedRunScripts != settings.runScripts.map(\.trimmed) {
             edits.append(.runScripts(resolvedRunScripts))
         }
         if runMode != settings.runMode {
