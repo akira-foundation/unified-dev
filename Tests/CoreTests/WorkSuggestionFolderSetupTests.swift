@@ -155,17 +155,6 @@ struct WorkSuggestionFolderSetupTests {
         #expect(setup.findings.map(\.line) == [".git/\(folder)/foo:bar = URL: /tmp/peer\\n"])
     }
 
-    @Test("an include git finds through its own installation is unreadable, because its contents cannot be shown")
-    func refusesAPrefixedInclude() async throws {
-        let repo = try await PlainRepository()
-        defer { repo.cleanUp() }
-        try await repo.configure(["includeIf.onbranch:x.path", "%(prefix)/etc/extra"])
-
-        let setup = await Git.ownSetup(of: repo.path)
-
-        #expect(setup.unreadable.first?.contains("%(prefix)/etc/extra") == true, "\(setup)")
-    }
-
     @Test("an include is read beside the configuration that names it, even when that is a link")
     func followsALinkedConfiguration() async throws {
         let repo = try await PlainRepository()

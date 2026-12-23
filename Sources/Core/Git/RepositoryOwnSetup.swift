@@ -51,13 +51,12 @@ extension Git {
             )
             let active = try RepositoryConfigEntry.entries(in: listing.stdout).filter(\.isTheRepositorysOwn)
             let dormant = try await dormantIncludes(of: active, in: root)
-            let common = try await check(["rev-parse", "--git-common-dir"], in: root).trimmed
-            let gitDirectory = RepositoryConfigEntry.absolute(common, from: root)
+            let gitDirectory = try await gitDirectory(of: root)
             let configured = (active + dormant).filter { $0.name.lowercased() == "core.hookspath" }.compactMap(\.value)
-            return RepositoryOwnSetup(
-                root: root, active: active, dormant: dormant + (try RepositoryLegacyRemotes.entries(in: gitDirectory)),
+            return try RepositoryOwnSetup(
+                root: root, active: active, dormant: dormant + RepositoryLegacyRemotes.entries(in: gitDirectory),
                 hooks: [RepositoryHooks(gitHooks: (gitDirectory as NSString).appendingPathComponent("hooks"))]
-                    + configured.map { RepositoryHooks(configured: RepositoryConfigEntry.absolute($0, from: root)) },
+                    + configured.map { RepositoryHooks(configured: try RepositoryConfigEntry.openable($0, from: root)) },
                 unreadable: []
             )
         } catch {
@@ -65,14 +64,23 @@ extension Git {
         }
     }
 
+    private static func gitDirectory(of root: String) async throws -> String {
+        let answer = try await checkRaw(["rev-parse", "--git-common-dir"], in: root).stdout
+        let directory = RepositoryConfigEntry.absolute(String(decoding: answer.dropLast(), as: UTF8.self), from: root)
+        guard FileManager.default.fileExists(atPath: directory) else {
+            throw RepositorySetupTrouble.pathOnlyGitKnows(directory)
+        }
+        return directory
+    }
+
     private static func dormantIncludes(
         of active: [RepositoryConfigEntry], in root: String
     ) async throws -> [RepositoryConfigEntry] {
         var dormant: [RepositoryConfigEntry] = []
-        var visited = Set(active.compactMap { $0.file(from: root).flatMap(realPath) })
+        var visited = Set(active.compactMap { $0.file(from: root) })
         var waiting = try active.compactMap { try $0.includedFile(from: root) }
         while let file = waiting.popLast() {
-            guard let real = realPath(file), visited.insert(real).inserted else { continue }
+            guard visited.insert(file).inserted, let real = realPath(file) else { continue }
             guard isRegularFile(real) else { throw RepositorySetupTrouble.oddIncludedFile(file) }
             guard visited.count <= mostIncludedFiles else { throw RepositorySetupTrouble.tooManyIncludedFiles }
             let listing = try await checkRaw(

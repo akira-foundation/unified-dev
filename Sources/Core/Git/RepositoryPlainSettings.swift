@@ -41,10 +41,10 @@ struct RepositoryPlainSettings: Sendable {
         ],
     ]
 
-    let remotes: Set<String>
+    let remotes: Set<Data>
 
     init(among entries: [RepositoryConfigEntry]) {
-        remotes = Set(entries.compactMap { $0.section == "remote" && $0.variable == "url" ? $0.subsection : nil })
+        remotes = Set(entries.compactMap { $0.section == "remote" && $0.variable == "url" ? $0.subsection.map { Data($0.utf8) } : nil })
     }
 
     func covers(_ entry: RepositoryConfigEntry) -> Bool {
@@ -60,7 +60,7 @@ struct RepositoryPlainSettings: Sendable {
 
     static func rule(for entry: RepositoryConfigEntry) -> Rule? {
         guard let subsection = entry.subsection else { return settings[entry.name.lowercased()] }
-        guard !subsection.hasPrefix("-") else { return nil }
+        guard subsection.utf8.first != UInt8(ascii: "-") else { return nil }
         return namedSettings[entry.section]?[entry.variable]
     }
 
@@ -78,6 +78,6 @@ struct RepositoryPlainSettings: Sendable {
     }
 
     private func isRemote(_ name: String) -> Bool {
-        name == "." || remotes.contains(name) || Self.isNetworkAddress(name)
+        name == "." || remotes.contains(Data(name.utf8)) || Self.isNetworkAddress(name)
     }
 }

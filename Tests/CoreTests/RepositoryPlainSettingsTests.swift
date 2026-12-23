@@ -64,6 +64,15 @@ struct RepositoryPlainSettingsTests {
         #expect(!settings.covers(RepositoryConfigEntry(name: "branch.x.unifieddev-base-remote", value: "--upload-pack=evil")))
     }
 
+    @Test("a remote's name is compared byte by byte, the way git compares it")
+    func remotesByBytes() {
+        let composed = RepositoryConfigEntry(name: "remote.caf\u{E9}.url", value: "https://github.com/octo/parsekit.git")
+        let settings = RepositoryPlainSettings(among: [composed])
+
+        #expect(settings.covers(RepositoryConfigEntry(name: "branch.x.remote", value: "caf\u{E9}")))
+        #expect(!settings.covers(RepositoryConfigEntry(name: "branch.x.remote", value: "cafe\u{301}")))
+    }
+
     @Test("a value or a name that can reach a program is not covered", arguments: [
         ("core.fsmonitor", "/tmp/watch.sh"), ("core.fsmonitor", "true "), ("core.fsmonitor", "2"),
         ("remote.origin.url", "ext::sh -c evil"), ("remote.origin.url", "evil::address"),

@@ -67,12 +67,18 @@ struct RepositoryConfigEntry: Sendable, Equatable {
 
     func includedFile(from root: String) throws -> String? {
         guard isInclude, let value, let holder = file(from: root) else { return nil }
-        guard !value.hasPrefix("%(") else { throw RepositorySetupTrouble.oddIncludedFile(value) }
-        return Self.absolute(value, from: (holder as NSString).deletingLastPathComponent)
+        return try Self.openable(value, from: (holder as NSString).deletingLastPathComponent)
+    }
+
+    static func openable(_ path: String, from directory: String) throws -> String {
+        guard !["%(", ":("].contains(where: { path.utf8.starts(with: $0.utf8) }) else {
+            throw RepositorySetupTrouble.pathOnlyGitKnows(path)
+        }
+        return absolute(path, from: directory)
     }
 
     static func absolute(_ path: String, from directory: String) -> String {
         let expanded = (path as NSString).expandingTildeInPath
-        return expanded.hasPrefix("/") ? expanded : "\(directory)/\(expanded)"
+        return expanded.utf8.starts(with: "/".utf8) ? expanded : "\(directory)/\(expanded)"
     }
 }
