@@ -405,6 +405,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Check the window's floor and when the sidebar folds
+        timeout-minutes: 5
+        run: ./Tools/window-fold-probe.sh "$RUNNER_TEMP/window-fold-probe"
+
+      - name: Keep the folded window photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: window-fold-probe
+          path: ${{ runner.temp }}/window-fold-probe
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Check diff scrolling and comment focus
         run: ./Tools/review-run-probe.sh
 
