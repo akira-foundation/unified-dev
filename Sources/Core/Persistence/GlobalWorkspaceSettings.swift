@@ -20,11 +20,8 @@ public enum GlobalWorkspaceSettings {
     }
 
     private static func set(_ flag: Bool, at key: SettingsKey, in file: String) throws {
-        let target = URL(fileURLWithPath: file).resolvingSymlinksInPath().path
-        let exists = FileManager.default.fileExists(atPath: target)
-        let text = exists ? try String(contentsOfFile: target, encoding: .utf8) : ""
-        var document = SettingsDocument(text: text, exists: exists)
+        var document = SettingsDocument(contentsOf: file)
         document.set(.boolean(flag), at: key.path)
-        try document.write(to: target)
+        try document.write(to: file)
     }
 }

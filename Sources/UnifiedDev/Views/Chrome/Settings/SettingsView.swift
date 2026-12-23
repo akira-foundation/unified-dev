@@ -73,7 +73,7 @@ struct SettingsView: View {
     private var pane: some View {
         switch navigation.current {
         case .general: GeneralSettingsView()
-        case .workspaces: WorkspacesSettingsView()
+        case .workspaces: WorkspacesSettingsView(saveError: $saveError)
         case .appearance: AppearanceSettingsView()
         case .menuBar: MenuBarSettingsView(app: app)
         case .notifications: NotificationSettingsView()

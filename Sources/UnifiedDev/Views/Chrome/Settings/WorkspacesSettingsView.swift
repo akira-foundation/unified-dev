@@ -2,6 +2,7 @@ import SwiftUI
 import Core
 
 struct WorkspacesSettingsView: View {
+    @Binding var saveError: String?
     @AppStorage("confirmBeforeArchiving") private var confirmBeforeArchiving = true
     @State private var namesWorkspaces = WorkspaceNamingPreferences().isEnabled
     @State private var deletesBranchOnArchive = GlobalWorkspaceSettings.deleteBranchOnArchive()
@@ -49,9 +50,12 @@ struct WorkspacesSettingsView: View {
                     Text("The default for every project. A project's own settings override it.")
                 }
                 .onChange(of: deletesBranchOnArchive) { _, value in
+                    guard value != GlobalWorkspaceSettings.deleteBranchOnArchive() else { return }
                     do {
                         try GlobalWorkspaceSettings.setDeleteBranchOnArchive(value)
+                        saveError = nil
                     } catch {
+                        saveError = error.readableMessage
                         deletesBranchOnArchive = GlobalWorkspaceSettings.deleteBranchOnArchive()
                     }
                 }
@@ -61,9 +65,12 @@ struct WorkspacesSettingsView: View {
                     Text("The default for every project. A project's own settings override it.")
                 }
                 .onChange(of: archivesOnMerge) { _, value in
+                    guard value != GlobalWorkspaceSettings.archiveOnMerge() else { return }
                     do {
                         try GlobalWorkspaceSettings.setArchiveOnMerge(value)
+                        saveError = nil
                     } catch {
+                        saveError = error.readableMessage
                         archivesOnMerge = GlobalWorkspaceSettings.archiveOnMerge()
                     }
                 }

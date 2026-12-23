@@ -17,6 +17,12 @@ public struct RunScript: Identifiable, Sendable, Hashable {
         self.icon = icon
         self.autostart = autostart
     }
+
+    var trimmed: RunScript {
+        var script = self
+        script.command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        return script
+    }
 }
 
 public enum SettingsKey: String, Sendable, Hashable, CaseIterable {
