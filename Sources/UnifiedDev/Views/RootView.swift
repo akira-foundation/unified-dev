@@ -13,6 +13,8 @@ struct RootView: View {
     @Bindable private var feedback = FeedbackPresenter.shared
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var askedReach = WindowColumns.Reach.all
+    @State private var windowWidth: CGFloat?
     @State private var centreWidth: CGFloat = 0
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var sidebarFooterWidth: CGFloat = 0
@@ -86,12 +88,15 @@ struct RootView: View {
             }
 
             .onChange(of: columns.reach, initial: true) { _, reach in
+                askedReach = reach
                 columnVisibility = reach == .all ? .all : .doubleColumn
             }
 
-            .onChange(of: columnVisibility) { _, visibility in
-                guard columns.fitsSidebar else { return }
-                app.isSidebarHidden = visibility != .all
+            .onChange(of: columnVisibility) {
+                guard let isHidden = WindowColumns.sidebarHidden(
+                    whenShowing: columnVisibility == .all, asked: askedReach
+                ) else { return }
+                app.isSidebarHidden = isHidden
             }
 
             .task { await app.bootstrap() }
@@ -200,6 +205,7 @@ struct RootView: View {
             app.notificationInbox.noteOnScreen()
         }
         .background(FullScreenBarReader { fullScreenBarIsHidden = $0 })
+        .background(WindowWidthReader { windowWidth = $0 })
         .onReceive(NotificationCenter.default.publisher(for: .unifieddevToggleSidebar)) { _ in
             toggleSidebar()
         }
@@ -243,12 +249,8 @@ struct RootView: View {
         }
     }
 
-    private var availableWidth: CGFloat {
-        ProbeHarness.points(
-            "--window-available-width",
-            or: NSScreen.main?.visibleFrame.width ?? .greatestFiniteMagnitude
-        )
-    }
+    private static let probedWidth = ProbeHarness.value(for: "--window-available-width")
+        .flatMap(Double.init).map { CGFloat($0) }
 
     private var columns: WindowColumns {
         WindowColumns.resolve(
@@ -258,7 +260,7 @@ struct RootView: View {
             hidesSidebar: app.isSidebarHidden,
             hidesInspector: app.inspectorVisibility.hidesInspector,
             widths: widths,
-            availableWidth: availableWidth
+            windowWidth: Self.probedWidth ?? windowWidth
         )
     }
 

@@ -116,7 +116,9 @@ struct UnifiedDevApp: App {
             RootView()
                 .environment(model)
                 .frame(
-                    minWidth: Self.widths.minimum(withInspector: model.isInspectorPresented),
+                    minWidth: Self.widths.minimum(
+                        withInspector: model.isInspectorPresented, hidesSidebar: model.isSidebarHidden
+                    ),
                     minHeight: 620
                 )
                 .handlesAppURLs(using: model)

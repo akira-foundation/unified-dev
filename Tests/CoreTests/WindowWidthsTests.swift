@@ -11,6 +11,13 @@ import Testing
         #expect(widths.minimum(withInspector: false) == 841)
     }
 
+    @Test func aHiddenSidebarReservesNoWidth() {
+        #expect(widths.minimum(withInspector: true, hidesSidebar: true) == 701)
+        #expect(widths.minimum(withInspector: false, hidesSidebar: true) == 420)
+        #expect(widths.minimum(withInspector: true, hidesSidebar: false) == 1122)
+        #expect(widths.minimum(withInspector: false, hidesSidebar: false) == 841)
+    }
+
     @Test func openingTheInspectorCannotClip() {
         let step = widths.inspector + widths.divider
         let windowLandsExactly = widths.minimum(withInspector: false) + step == widths.minimum(withInspector: true)
