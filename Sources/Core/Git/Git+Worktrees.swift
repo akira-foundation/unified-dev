@@ -10,7 +10,6 @@ extension Git {
         path: String,
         branch: String,
         base: String,
-        branchIsNew: Bool? = nil,
         replacingPrunableWorktreeAt previousPath: String? = nil
     ) async throws {
         guard FileManager.default.fileExists(atPath: repo) else { throw WorkspaceError.projectFolderMissing }
@@ -21,8 +20,7 @@ extension Git {
         let parent = (path as NSString).deletingLastPathComponent
         try FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
 
-        let exists = if let branchIsNew { !branchIsNew } else { await branchExists(branch, in: repo) }
-        if exists {
+        if await branchExists(branch, in: repo) {
             if let previousPath {
                 let holders = try await worktrees(of: repo).filter { $0.branch == branch }
                 if holders.count == 1, let holder = holders.first,
@@ -57,5 +55,17 @@ extension Git {
     public static func deleteBranch(_ branch: String, in repo: String, force: Bool = false) async throws {
         try validate(branch: branch)
         try await check(["branch", force ? "-D" : "-d", "--", branch], in: repo)
+    }
+
+    static func deleteBranch(
+        _ branch: String, in repo: String, unlessItHoldsMoreThan published: [String]
+    ) async {
+        guard let remote = try? await allRefs(in: repo).filter({ $0.hasPrefix("refs/remotes/") }),
+              let unpublished = try? await commitCount(
+                  of: "refs/heads/\(branch)", excluding: remote + published, in: repo
+              ),
+              unpublished == 0
+        else { return }
+        try? await deleteBranch(branch, in: repo, force: true)
     }
 }
