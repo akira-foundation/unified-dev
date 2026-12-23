@@ -1,91 +1,86 @@
+import CryptoKit
 import Foundation
 
-public enum RepositoryOwnSetup: Sendable, Equatable {
-    case hook(String)
-    case setting(String)
-    case unreadable(String)
+public struct RepositoryOwnSetup: Sendable, Equatable {
+    let root: String
+    let findings: [RepositorySetupFinding]
+    let unreadable: [String]
+    let fingerprint: String
 
-    static let plainSettings: Set<String> = [
-        "core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates",
-        "core.ignorecase", "core.precomposeunicode", "core.symlinks",
-        "init.defaultbranch", "user.name", "user.email",
-        "extensions.objectformat", "extensions.worktreeconfig",
-    ]
-
-    static let plainNamedSettings: [String: Set<String>] = [
-        "remote": ["url", "fetch"],
-        "branch": ["remote", "merge"],
-    ]
-
-    static func unfamiliarSetting(in listing: String) -> String? {
-        for line in listing.split(whereSeparator: \.isNewline) {
-            let parts = line.split(separator: "\t", maxSplits: 1)
-            guard parts.count == 2, ["local", "worktree"].contains(parts[0]) else { continue }
-            let key = String(parts[1])
-            guard !isPlain(key) else { continue }
-            return key
-        }
-        return nil
+    init(root: String, entries: [RepositoryConfigEntry], hooks: [RepositoryHooks], unreadable: [String]) {
+        let plain = RepositoryPlainSettings(among: entries)
+        let found = hooks.flatMap(\.hooks)
+        self.root = root
+        self.unreadable = unreadable + hooks.flatMap(\.unreadable)
+        findings = entries.filter { !plain.covers($0) }.map(RepositorySetupFinding.init(setting:))
+            + found.map(RepositorySetupFinding.init(hook:))
+        fingerprint = Self.fingerprint(
+            entries.flatMap { [Data($0.origin.utf8), $0.record] }
+                + found.flatMap { [Data($0.path.utf8), $0.contents] }
+        )
     }
 
-    static func isPlain(_ key: String) -> Bool {
-        if plainSettings.contains(key.lowercased()) { return true }
-        guard let firstDot = key.firstIndex(of: "."), let lastDot = key.lastIndex(of: "."), firstDot < lastDot else {
-            return false
-        }
-        let section = key[..<firstDot].lowercased()
-        let variable = key[key.index(after: lastDot)...].lowercased()
-        return plainNamedSettings[section]?.contains(variable) ?? false
+    init(root: String, unreadable: String) {
+        self.init(root: root, entries: [], hooks: [], unreadable: [unreadable])
     }
 
-    static let hookNames = [
-        "applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit", "pre-merge-commit",
-        "prepare-commit-msg", "commit-msg", "post-commit", "pre-rebase", "post-checkout", "post-merge",
-        "pre-push", "pre-receive", "update", "proc-receive", "post-receive", "post-update",
-        "reference-transaction", "push-to-checkout", "pre-auto-gc", "post-rewrite", "sendemail-validate",
-        "fsmonitor-watchman", "p4-changelist", "p4-prepare-changelist", "p4-post-changelist",
-        "p4-pre-submit", "post-index-change",
-    ]
-
-    static func hookSetup(in directory: String) -> RepositoryOwnSetup? {
-        let manager = FileManager.default
-        if let named = hookNames.first(where: { isExecutableHook((directory as NSString).appendingPathComponent($0)) }) {
-            return .hook(named)
+    private static func fingerprint(_ parts: [Data]) -> String {
+        var hash = SHA256()
+        for part in parts {
+            hash.update(data: Data("\(part.count):".utf8))
+            hash.update(data: part)
         }
-        var isDirectory: ObjCBool = false
-        guard manager.fileExists(atPath: directory, isDirectory: &isDirectory) else { return nil }
-        guard isDirectory.boolValue, let names = try? manager.contentsOfDirectory(atPath: directory) else {
-            return .unreadable("its hooks folder, \(directory), cannot be listed")
-        }
-        let listed = names.sorted().first { name in
-            !name.hasSuffix(".sample") && isExecutableHook((directory as NSString).appendingPathComponent(name))
-        }
-        return listed.map(RepositoryOwnSetup.hook)
-    }
-
-    private static func isExecutableHook(_ path: String) -> Bool {
-        let manager = FileManager.default
-        var isDirectory: ObjCBool = false
-        guard manager.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue else { return false }
-        return manager.isExecutableFile(atPath: path)
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }
 
 extension Git {
-    static func ownSetup(of root: String) async -> RepositoryOwnSetup? {
-        do {
-            let settings = try await run(["config", "--list", "--show-scope", "--includes", "--name-only"], in: root)
-            guard settings.ok else {
-                return .unreadable(settings.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
-            }
-            if let key = RepositoryOwnSetup.unfamiliarSetting(in: settings.stdout) { return .setting(key) }
+    private static let mostIncludedFiles = 32
 
+    static func ownSetup(of root: String) async -> RepositoryOwnSetup {
+        do {
+            let listing = try await checkRaw(
+                ["config", "--null", "--list", "--show-scope", "--show-origin", "--includes"], in: root
+            )
+            let entries = try await withIncludedFiles(
+                try RepositoryConfigEntry.entries(in: listing.stdout).filter(\.isTheRepositorysOwn), of: root
+            )
             let common = try await check(["rev-parse", "--git-common-dir"], in: root).trimmed
-            let gitDirectory = (common as NSString).isAbsolutePath
-                ? common : (root as NSString).appendingPathComponent(common)
-            return RepositoryOwnSetup.hookSetup(in: (gitDirectory as NSString).appendingPathComponent("hooks"))
+            let gitDirectory = RepositoryConfigEntry.absolute(common, from: root)
+            let configured = entries.filter { $0.name.lowercased() == "core.hookspath" }.compactMap(\.value)
+            return RepositoryOwnSetup(
+                root: root, entries: entries,
+                hooks: [RepositoryHooks(gitHooks: (gitDirectory as NSString).appendingPathComponent("hooks"))]
+                    + configured.map { RepositoryHooks(configured: RepositoryConfigEntry.absolute($0, from: root)) },
+                unreadable: []
+            )
         } catch {
-            return .unreadable(error.readableMessage)
+            return RepositoryOwnSetup(root: root, unreadable: error.readableMessage)
         }
+    }
+
+    private static func withIncludedFiles(
+        _ listed: [RepositoryConfigEntry], of root: String
+    ) async throws -> [RepositoryConfigEntry] {
+        var entries = listed
+        var visited = Set(listed.compactMap { $0.file(from: root) })
+        var waiting = listed.compactMap { $0.includedFile(from: root) }
+        while let file = waiting.popLast() {
+            guard visited.insert(file).inserted, FileManager.default.fileExists(atPath: file) else { continue }
+            guard isRegularFile(file) else { throw RepositorySetupTrouble.oddIncludedFile(file) }
+            guard visited.count <= mostIncludedFiles else { throw RepositorySetupTrouble.tooManyIncludedFiles }
+            let listing = try await checkRaw(
+                ["config", "--file", file, "--null", "--list", "--show-scope", "--show-origin", "--no-includes"], in: root
+            )
+            let included = try RepositoryConfigEntry.entries(in: listing.stdout)
+            entries += included
+            waiting += included.compactMap { $0.includedFile(from: root) }
+        }
+        return entries
+    }
+
+    private static func isRegularFile(_ path: String) -> Bool {
+        let type = try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType
+        return type == .typeRegular
     }
 }

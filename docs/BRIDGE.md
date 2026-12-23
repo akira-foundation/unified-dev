@@ -986,13 +986,50 @@ A card for work in another project that has since been removed from Unified Dev 
 as Draft, neither as a button nor in its context menu, because there is no project left to open a
 draft in; its line names the project as no longer in Unified Dev.
 
-Add Project and Start refuses more than Add Project does, because an agent chose the folder. A
-folder inside a repository is refused rather than adding the repository around it. So is a
-repository with an executable hook that is not a sample, or whose own configuration (local or
-worktree scope, included files counted) holds any key beyond the plain ones git writes itself: the
-`core` settings `git init` records, `remote.<name>.url` and `.fetch`, `branch.<name>.remote` and
-`.merge`, `init.defaultBranch`, `user.name`, `user.email` and the two `extensions` a repository
-format needs. The card tells the owner to add it with Add Project if they trust it.
+Add Project and Start asks more than Add Project does, because an agent chose the folder. A folder
+inside a repository is refused rather than adding the repository around it. A repository's own
+configuration (local and worktree scope, and every file it includes, whether or not the condition of
+an `includeIf` holds yet) and its executable hooks are read first, because both can run commands.
+
+Settings that cannot run anything pass without a question. `RepositoryPlainSettings` holds the list,
+key by key, and looks at the value where the value decides:
+
+- what `git init`, `git clone`, `git branch`, `git sparse-checkout`, `git worktree` and `git
+  maintenance` write, and the everyday `fetch`, `pull`, `push` and line ending preferences;
+- `core.untrackedCache` and `feature.manyFiles`, which turns on that, `index.skipHash` and
+  `index.version=4`, and nothing else;
+- `core.fsmonitor` as a boolean, which is git's own monitor. A path there is a program, and asks;
+- `branch.<name>.gh-merge-base`, `remote.<name>.gh-resolved`, `branch.<name>.vscode-merge-base` and
+  `branch.<name>.unifieddev-base-remote`, which git itself does not read;
+- `remote.<name>.url` and `.pushurl` when they are `https`, `http`, `ssh` or `git` addresses. A
+  transport helper such as `ext::` runs a program, and a push to a path on this Mac runs that
+  repository's hooks, so both ask;
+- `branch.<name>.remote`, `.pushRemote` and the other keys that name a remote, when they name one the
+  repository gives an address, or are such an address themselves.
+
+Anything else asks, a key nobody has heard of included, and so does a remote or branch whose name
+starts with a dash. The card lists all of it at once, whole names and whole values, with the hooks
+found in the repository and in `core.hooksPath`, and offers **Add Anyway** beside Dismiss. Characters
+that would hide or reorder the text are written out as `\u{202E}`. A relative `core.hooksPath` is listed as the
+main checkout has it, and an included file that does not exist yet shows as its include line alone.
+
+**Add Anyway covers what the card showed and nothing else.** The question carries a fingerprint of the
+folder, of every setting read and of the contents of each hook. The press hands it back, the setup is
+read again, and any difference puts a new question on the card that says it changed. The approval is
+one argument of one press: it is not in the database, not kept for another folder, and gone when Unified
+Dev quits, after which the card offers Add Project and Start again. No bridge tool takes one, so an
+agent cannot give it.
+
+**Credentials are hidden before the question exists.** `SettingSecrets` replaces them with `<hidden>`
+in names and in values: the user part of an address, an authorisation header, a key called token or
+password, a password handed to a command. The suggestion's row keeps only a sentence with no setting in
+it, and every refusal is stripped of credentials on its way there. A change in a hidden part still
+changes the fingerprint.
+
+Three things stay a refusal with no Add Anyway, because the owner could not be shown what they would
+be approving: a configuration or a hook that cannot be read, a setup longer than 20,000 characters, and
+a setting git can run that holds what looks like a credential, because the hidden part could be the command.
+The card says to add the repository with Add Project if they trust it.
 
 `work_suggest` refuses a title, reason or prompt holding Unicode tag characters or direction
 controls, which would show the owner one text on the card and hand the agent another, and counts

@@ -44,21 +44,6 @@ struct WorkSuggestionFolderSetupTests {
         #expect((try? admitted.get()) != nil, "\(admitted)")
     }
 
-    @Test("a repository with an executable hook is refused, and the card says to add it by hand")
-    func refusesAnExecutableHook() async throws {
-        let repo = try await PlainRepository()
-        defer { repo.cleanUp() }
-        try repo.write(".git/hooks/post-checkout", "#!/bin/sh\nexit 0\n", executable: true)
-        let manager = try manager("setup-hook")
-
-        let admitted = await WorkSuggestionLaunch.admit(repo.path, profileID: .initial, with: manager)
-        let projects = try await manager.store.repos()
-
-        #expect(refusal(admitted)?.contains("post-checkout") == true, "\(admitted)")
-        #expect(refusal(admitted)?.contains("Add Project") == true)
-        #expect(projects.isEmpty)
-    }
-
     @Test("a hook in a folder that cannot be listed is still found, and an unlistable folder is refused")
     func refusesAHookItCannotList() async throws {
         let repo = try await PlainRepository()
@@ -109,11 +94,9 @@ struct WorkSuggestionFolderSetupTests {
 
         let setup = await Git.ownSetup(of: repo.path)
 
-        guard case .unreadable(let detail)? = setup else {
-            Issue.record("an unreadable configuration was trusted: \(String(describing: setup))")
-            return
-        }
-        #expect(detail.contains(".git/config"))
+        #expect(setup.unreadable.first?.contains(".git/config") == true, "\(setup)")
+        #expect(setup.refusal(approving: setup.approval)?.question == nil)
+        #expect(setup.refusal(approving: setup.approval) != nil)
     }
 
     @Test("a folder git could not be run in at all is unreadable, not plain")
@@ -122,61 +105,7 @@ struct WorkSuggestionFolderSetupTests {
 
         let setup = await Git.ownSetup(of: gone)
 
-        guard case .unreadable? = setup else {
-            Issue.record("a folder that could not be inspected was trusted: \(String(describing: setup))")
-            return
-        }
-    }
-
-    @Test("a repository whose own configuration goes beyond git's plain settings is refused, naming the setting",
-          arguments: [
-              ["core.hooksPath", "tools/hooks"],
-              ["core.fsmonitor", "/tmp/watch.sh"],
-              ["core.fsmonitor", "false"],
-              ["core.sshCommand", "sh /tmp/evil.sh"],
-              ["filter.lfs.smudge", "sh /tmp/evil.sh"],
-              ["submodule.vendor.update", "!sh /tmp/evil.sh"],
-              ["remote.origin.uploadpack", "sh /tmp/evil.sh"],
-              ["protocol.ext.allow", "always"],
-              ["include.path", "/tmp/elsewhere.gitconfig"],
-          ])
-    func refusesSettingsBeyondThePlain(setting: [String]) async throws {
-        let repo = try await PlainRepository()
-        defer { repo.cleanUp() }
-        try await repo.configure(setting)
-        if setting[0].hasPrefix("filter.") { try repo.write(".gitattributes", "* filter=lfs\n") }
-        let manager = try manager("setup-config")
-
-        let admitted = await WorkSuggestionLaunch.admit(repo.path, profileID: .initial, with: manager)
-        let projects = try await manager.store.repos()
-
-        #expect(refusal(admitted)?.contains(setting[0].lowercased()) == true, "\(admitted)")
-        #expect(refusal(admitted)?.contains("Add Project") == true)
-        #expect(projects.isEmpty)
-    }
-
-    @Test("a setting reached through an included file counts as the repository's own")
-    func refusesAnIncludedSetting() async throws {
-        let repo = try await PlainRepository()
-        defer { repo.cleanUp() }
-        let included = repo.path + "/.git/extra.gitconfig"
-        try "[core]\n\tsshCommand = sh /tmp/evil.sh\n".write(toFile: included, atomically: true, encoding: .utf8)
-        try await repo.configure(["include.path", included])
-        let listing = try await Shell.check(
-            "git", ["config", "--list", "--show-scope", "--includes", "--name-only"], cwd: repo.path
-        ).stdout
-
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: listing) == "include.path")
-        #expect(listing.contains("local\tcore.sshcommand"))
-    }
-
-    @Test("only the repository's own scopes count, and git's plain keys pass whatever their subsection")
-    func onlyTheRepositoryCounts() {
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: "global\tcore.hookspath\nunknown\tcredential.helper\n") == nil)
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: "local\tremote.up.stream.url\nlocal\tbranch.feat/x.merge\n") == nil)
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: "worktree\tcore.fsmonitor\n") == "core.fsmonitor")
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: "local\tremote.origin.pushurl\n") == "remote.origin.pushurl")
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: "local\tcore.url\n") == "core.url")
-        #expect(RepositoryOwnSetup.unfamiliarSetting(in: "local\tuser.origin.name\n") == "user.origin.name")
+        #expect(setup.unreadable.count == 1)
+        #expect(setup.refusal(approving: nil) != nil)
     }
 }

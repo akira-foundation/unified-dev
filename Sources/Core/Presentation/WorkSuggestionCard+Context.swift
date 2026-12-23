@@ -5,7 +5,8 @@ extension WorkSuggestionCard.Context {
         _ suggestion: WorkSuggestion,
         workspaces: [Workspace],
         repos: [Repo],
-        chatIsSubagent: Bool
+        chatIsSubagent: Bool,
+        question: RepositorySetupQuestion? = nil
     ) -> Self {
         let workspace = suggestion.workspaceID.flatMap { id in workspaces.first { $0.id == id } }
         let project = WorkSuggestionCard.project(of: suggestion, workspaces: workspaces, repos: repos)
@@ -22,7 +23,8 @@ extension WorkSuggestionCard.Context {
             projectIsHidden: project?.hidden ?? false,
             chatIsSubagent: chatIsSubagent,
             workspaceWasStartedByAnAgent: workspace?.origin.isAgentSpawned ?? false,
-            projectIsInUnifiedDev: project != nil
+            projectIsInUnifiedDev: project != nil,
+            question: question
         )
     }
 }

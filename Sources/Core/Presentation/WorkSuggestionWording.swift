@@ -72,19 +72,6 @@ public enum WorkSuggestionWording {
         """
     }
 
-    public static func ownSetup(_ root: String, _ setup: RepositoryOwnSetup) -> String {
-        let reason = switch setup {
-        case .hook(let name): "it has an executable git hook, \(name)"
-        case .setting(let key): "its own git configuration sets \(key), which is beyond the plain settings git writes itself"
-        case .unreadable(let message): "Unified Dev could not read its git configuration or hooks (\(message))"
-        }
-        return """
-            Unified Dev does not add \(root) as a project from a suggestion, because \(reason). An agent \
-            can set that up, so the choice is yours: if you trust this repository, add it yourself with \
-            Add Project and start the work from there.
-            """
-    }
-
     public static func sentence(for refusal: LaunchRefusal) -> String {
         switch refusal {
         case .overAllowance(_, retry: .whenAWorkspaceIsArchived(let limit)):
