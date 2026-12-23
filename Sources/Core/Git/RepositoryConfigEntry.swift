@@ -14,12 +14,16 @@ struct RepositoryConfigEntry: Sendable, Equatable {
         guard fields.count.isMultiple(of: recordFields) else {
             throw RepositorySetupTrouble.unknownListing
         }
-        return stride(from: 0, to: fields.count, by: recordFields).map { start in
-            RepositoryConfigEntry(
+        return try stride(from: 0, to: fields.count, by: recordFields).map { start in
+            let entry = RepositoryConfigEntry(
                 scope: String(decoding: fields[start], as: UTF8.self),
                 origin: String(decoding: fields[start + 1], as: UTF8.self),
                 record: Data(fields[start + 2])
             )
+            guard entry.isTheOwners || String(data: entry.record, encoding: .utf8) != nil else {
+                throw RepositorySetupTrouble.unknownListing
+            }
+            return entry
         }
     }
 
@@ -38,6 +42,8 @@ struct RepositoryConfigEntry: Sendable, Equatable {
             record: Data((value.map { "\(name)\n\($0)" } ?? name).utf8)
         )
     }
+
+    private var isTheOwners: Bool { ["system", "global"].contains(scope) }
 
     var isTheRepositorysOwn: Bool { ["local", "worktree"].contains(scope) }
 

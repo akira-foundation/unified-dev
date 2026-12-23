@@ -73,6 +73,16 @@ struct RepositoryPlainSettingsTests {
         #expect(!settings.covers(RepositoryConfigEntry(name: "branch.x.remote", value: "cafe\u{301}")))
     }
 
+    @Test("bytes that are not text are refused in the repository's settings and ignored in the owner's")
+    func bytesThatAreNotText() throws {
+        let record = Data("remote.a".utf8) + [0xFF] + Data(".url\nhttps://github.com/octo/parsekit.git\0".utf8)
+
+        #expect(throws: RepositorySetupTrouble.unknownListing) {
+            try RepositoryConfigEntry.entries(in: Data("local\0file:.git/config\0".utf8) + record)
+        }
+        #expect(try RepositoryConfigEntry.entries(in: Data("global\0file:config\0".utf8) + record).count == 1)
+    }
+
     @Test("a value or a name that can reach a program is not covered", arguments: [
         ("core.fsmonitor", "/tmp/watch.sh"), ("core.fsmonitor", "true "), ("core.fsmonitor", "2"),
         ("remote.origin.url", "ext::sh -c evil"), ("remote.origin.url", "evil::address"),
