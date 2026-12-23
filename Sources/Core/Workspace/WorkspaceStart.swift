@@ -51,7 +51,20 @@ public struct WorkspaceStartRequest: Sendable {
         self.announcesToOrchestrator = announcesToOrchestrator
     }
 
-    public var cutsItsOwnBranch: Bool { checkout == nil }
+    var firstChat: Session? {
+        guard opensSession else { return nil }
+        let backend = controls?.agentKind ?? .claudeCode
+        return Session(
+            workspaceID: id,
+            title: PaneNaming.chat,
+            agentSessionID: resuming,
+            model: controls?.model ?? AppDefaults.fallbackModel,
+            effort: controls?.effort ?? AppDefaults.fallbackEffort,
+            agentKind: backend,
+            permissionMode: (controls?.permissionMode ?? AppDefaults.fallbackPermissionMode).nearest(on: backend),
+            interactionMode: controls?.interactionMode ?? .build
+        )
+    }
 }
 
 public struct StartedWorkspace: Sendable {
@@ -96,7 +109,9 @@ extension WorkspaceManager {
 
         let placeholder = request.name == nil && request.checkout == nil ? await namer() : nil
 
-        var workspace = try await createWorkspace(
+        let session = request.firstChat
+
+        let workspace = try await createWorkspace(
             id: request.id,
             repo: request.repo,
             prompt: request.prompt,
@@ -107,40 +122,16 @@ extension WorkspaceManager {
             checkout: request.checkout,
             setupPolicy: request.setupPolicy,
             acceptsStaleBase: request.acceptsStaleBase
-        )
-
-        if request.orchestrates {
-            do {
-                if let marked = try await store.setOrchestrator(true, workspaceID: workspace.id) {
-                    workspace = marked
-                }
-            } catch {
-                await discardRefusedStart(workspace, repo: request.repo, deletingBranch: request.cutsItsOwnBranch)
-                throw error
-            }
+        ) { created in
+            let marked = request.orchestrates
+                ? try await store.setOrchestrator(true, workspaceID: created.id) : nil
+            if let session { try await store.upsert(session) }
+            return marked ?? created
         }
 
         let projectCameBack = await bringProjectBack(request.repo.id)
 
-        var session: Session?
-        if request.opensSession {
-            let controls = request.controls
-            let backend = controls?.agentKind ?? .claudeCode
-            let mode = (controls?.permissionMode ?? AppDefaults.fallbackPermissionMode)
-                .nearest(on: backend)
-            let opened = try await store.upsert(Session(
-                workspaceID: workspace.id,
-                title: PaneNaming.chat,
-                agentSessionID: request.resuming,
-                model: controls?.model ?? AppDefaults.fallbackModel,
-                effort: controls?.effort ?? AppDefaults.fallbackEffort,
-                agentKind: backend,
-                permissionMode: mode,
-                interactionMode: controls?.interactionMode ?? .build
-            ))
-            await controls?.store(sessionID: opened.id, in: store)
-            session = opened
-        }
+        if let session { await request.controls?.store(sessionID: session.id, in: store) }
 
         let announcedTo: Session? = if request.announcesToOrchestrator {
             try? await store.announceToOrchestrator(workspace, prompt: request.prompt, firstChat: session)
@@ -166,13 +157,5 @@ extension WorkspaceManager {
             projectCameBack: projectCameBack,
             announcedTo: announcedTo
         )
-    }
-
-    private func discardRefusedStart(_ workspace: Workspace, repo: Repo, deletingBranch: Bool) async {
-        await discardFreshWorktree(of: repo, at: workspace.path)
-        if deletingBranch {
-            try? await Git.deleteBranch(workspace.branch, in: repo.path, force: true)
-        }
-        try? await store.deleteWorkspace(id: workspace.id)
     }
 }
