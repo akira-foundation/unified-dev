@@ -20,22 +20,20 @@ enum AgentPlans {
         FileManager.default.fileExists(atPath: there) && Git.fileDiffers(here, there)
     }
 
-    static func keep(worktree: String, repo: String, acceptingLoss: Bool) async throws -> Bool {
+    static func keep(worktree: String, repo: String, under consent: ArchiveConsent) async throws -> Bool {
         let plans = try await Git.ignoredPlans(worktree: worktree)
         let copyable = try await keepable(among: plans, worktree: worktree, repo: repo)
 
-        func locations(_ path: String) -> (here: String, there: String) {
-            ((worktree as NSString).appendingPathComponent(path), (repo as NSString).appendingPathComponent(path))
+        let losesMoreThanShown = plans.contains { path in
+            !consent.coversPlan(at: path) && Git.losesIgnoredWork(
+                at: path, worktree: worktree, repo: repo, isKept: copyable.contains(path)
+            )
         }
-
-        let wouldLose = plans.contains { path in
-            let (here, there) = locations(path)
-            return copyable.contains(path) ? collides(here, there) : Git.fileDiffers(here, there)
-        }
-        if wouldLose, !acceptingLoss { return false }
+        guard !losesMoreThanShown else { return false }
 
         for path in copyable {
-            let (here, there) = locations(path)
+            let here = (worktree as NSString).appendingPathComponent(path)
+            let there = (repo as NSString).appendingPathComponent(path)
             guard !FileManager.default.fileExists(atPath: there) else { continue }
             try FileManager.default.createDirectory(
                 atPath: (there as NSString).deletingLastPathComponent,

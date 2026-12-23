@@ -123,13 +123,14 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
         guard !hazards.isAgentMidTurn else { return nil }
         var now = hazards
         now.isAgentMidTurn = isAgentMidTurn
-        guard let fresh else {
+        guard var fresh else {
             guard problem == nil || isAgentMidTurn else { return nil }
             return ArchiveRequest(
                 workspace: workspace, report: report, deleteBranch: deleteBranch,
                 problem: problem ?? Self.uncheckedOnConfirming, hazards: now, stoppedCommands: stoppedCommands
             )
         }
+        fresh.archiveScriptHasRun = report.archiveScriptHasRun
         let atRisk = isAgentMidTurn || fresh.putsMoreAtRisk(
             than: report, deletingBranch: now.isDeletingBranch, isPullRequestMerged: now.isPullRequestMerged
         )
@@ -145,9 +146,10 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
         return report
     }
 
-    public func tipForArchiving(fresh: WorkspaceSafetyReport?) -> String? {
-        guard !isChecking, let shown = report.branchTip else { return fresh?.branchTip }
-        return shown
+    public func lossesShown(fresh: WorkspaceSafetyReport?) -> WorkspaceSafetyReport? {
+        if isChecking { return fresh }
+        guard problem == nil || fresh != nil else { return nil }
+        return report
     }
 
     public var confirmLabel: String {
@@ -211,10 +213,19 @@ extension WorkspaceSafetyReport {
         let lostWithBranch = { (report: WorkspaceSafetyReport) -> Int in
             report.commitsLostWithBranch(deletingBranch: deletingBranch, isPullRequestMerged: isPullRequestMerged)
         }
-        return (hasUncommittedChanges && !shown.hasUncommittedChanges)
+        let namedWithBranch = { (report: WorkspaceSafetyReport) -> Set<String> in
+            report.shasLostWithBranch(deletingBranch: deletingBranch, isPullRequestMerged: isPullRequestMerged)
+        }
+        return putsMoreOfTheWorkingCopyAtRisk(than: shown)
+            || lostWithBranch(self) > lostWithBranch(shown)
+            || !namedWithBranch(self).isSubset(of: namedWithBranch(shown))
+    }
+
+    func putsMoreOfTheWorkingCopyAtRisk(than shown: WorkspaceSafetyReport) -> Bool {
+        (hasUncommittedChanges && !shown.hasUncommittedChanges)
             || !Set(untrackedFiles).isSubset(of: shown.untrackedFiles)
             || !Set(modifiedIgnoredFiles).isSubset(of: shown.modifiedIgnoredFiles)
             || detachedCommits > shown.detachedCommits
-            || lostWithBranch(self) > lostWithBranch(shown)
+            || !detachedSHAs.isSubset(of: shown.detachedSHAs)
     }
 }

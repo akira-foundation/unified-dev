@@ -136,7 +136,7 @@ extension AppModel {
             deleteBranch: deleteBranch,
             force: false,
             report: report,
-            measuredTip: report.branchTip,
+            shown: nil,
             hazards: hazards,
             allowsConfirmation: allowsConfirmation,
             presentConfirmation: presentConfirmation
@@ -247,7 +247,7 @@ extension AppModel {
             deleteBranch: request.deletesBranch(archivingWith: fresh),
             force: true,
             report: request.reportForArchiving(fresh: fresh),
-            measuredTip: request.tipForArchiving(fresh: fresh),
+            shown: request.lossesShown(fresh: fresh),
             hazards: request.hazards,
             alreadyStopped: request.stoppedCommands,
             presentConfirmation: presentConfirmation
@@ -287,7 +287,7 @@ extension AppModel {
         deleteBranch: Bool?,
         force: Bool,
         report: WorkspaceSafetyReport?,
-        measuredTip: String?,
+        shown: WorkspaceSafetyReport?,
         hazards: ArchiveHazards,
         alreadyStopped: [Subagent] = [],
         allowsConfirmation: Bool = true,
@@ -327,7 +327,7 @@ extension AppModel {
                 deleteBranch: deleteBranch,
                 force: force,
                 mergedPullRequestHead: hazards.mergedPullRequestHead,
-                measuredTip: measuredTip
+                shown: shown
             )
             _ = try? await store?.cancelQueuedCanvasComments(workspaceID: workspace.id)
             if let home = ArchiveNavigation.destination(leaving: selection, archiving: workspace.id) {

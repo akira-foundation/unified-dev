@@ -37,7 +37,10 @@ public struct WorkspaceSafetyReport: Sendable, Hashable {
     public var isBranchMerged: Bool
     public var modifiedIgnoredFiles: [String]
     public var detachedCommits: Int
-    public var branchTip: String?
+    public var unpushedSHAs: Set<String> = []
+    public var shasAfterPullRequest: Set<String> = []
+    public var detachedSHAs: Set<String> = []
+    public var archiveScriptHasRun = false
 
     public var preservedFolderPath: String?
 
@@ -77,6 +80,12 @@ public struct WorkspaceSafetyReport: Sendable, Hashable {
         guard deletingBranch, !isBranchMerged else { return 0 }
         guard isPullRequestMerged, let commitsAfterPullRequest else { return unpushedCommits }
         return min(commitsAfterPullRequest, unpushedCommits)
+    }
+
+    public func shasLostWithBranch(deletingBranch: Bool, isPullRequestMerged: Bool = false) -> Set<String> {
+        guard deletingBranch, !isBranchMerged else { return [] }
+        guard isPullRequestMerged, commitsAfterPullRequest != nil else { return unpushedSHAs }
+        return shasAfterPullRequest
     }
 
     public var losses: [String] {
@@ -178,18 +187,20 @@ extension Git {
         let refs = try await allRefs(in: repo)
 
         if isDetached {
-            report.detachedCommits = (try? await commitCount(of: "HEAD", excluding: refs, in: worktree)) ?? 0
+            report.detachedSHAs = try await commitSHAs(of: "HEAD", excluding: refs, in: worktree)
+            report.detachedCommits = report.detachedSHAs.count
         }
         guard branchIsThere else { return report }
 
-        report.branchTip = await revision(of: "refs/heads/\(branch)", in: repo)
         let others = refs.filter { $0 != "refs/heads/\(branch)" }
-        report.unpushedCommits = try await commitCount(of: "refs/heads/\(branch)", excluding: others, in: repo)
+        report.unpushedSHAs = try await commitSHAs(of: "refs/heads/\(branch)", excluding: others, in: repo)
+        report.unpushedCommits = report.unpushedSHAs.count
 
         if let mergedPullRequestHead, let head = await pullRequestHead(mergedPullRequestHead, in: repo) {
-            report.commitsAfterPullRequest = try await commitCount(
+            report.shasAfterPullRequest = try await commitSHAs(
                 of: "refs/heads/\(branch)", excluding: others + [head], in: repo
             )
+            report.commitsAfterPullRequest = report.shasAfterPullRequest.count
         }
 
         if base != branch, (try? validate(ref: base, label: "base branch")) != nil {
@@ -226,16 +237,18 @@ extension Git {
         let plans = try await AgentPlans.keepable(among: covering, worktree: worktree, repo: repo)
 
         var divergent: [String] = []
-        for path in covering {
-            let here = (worktree as NSString).appendingPathComponent(path)
-            let there = (repo as NSString).appendingPathComponent(path)
-            let isFolder = path.hasSuffix("/")
-            let differs = plans.contains(path)
-                ? AgentPlans.collides(here, there)
-                : (isFolder ? directoryDiffers(here, there) : fileDiffers(here, there))
-            if differs { divergent.append(path) }
+        for path in covering
+        where losesIgnoredWork(at: path, worktree: worktree, repo: repo, isKept: plans.contains(path)) {
+            divergent.append(path)
         }
         return divergent.sorted()
+    }
+
+    static func losesIgnoredWork(at path: String, worktree: String, repo: String, isKept: Bool) -> Bool {
+        let here = (worktree as NSString).appendingPathComponent(path)
+        let there = (repo as NSString).appendingPathComponent(path)
+        if isKept { return AgentPlans.collides(here, there) }
+        return path.hasSuffix("/") ? directoryDiffers(here, there) : fileDiffers(here, there)
     }
 
     static func ignoredWork(worktree: String) async throws -> [String] {
@@ -315,13 +328,19 @@ extension Git {
     }
 
     static func commitCount(of tip: String, excluding refs: [String], in directory: String) async throws -> Int {
+        try await commitSHAs(of: tip, excluding: refs, in: directory).count
+    }
+
+    static func commitSHAs(
+        of tip: String, excluding refs: [String], in directory: String
+    ) async throws -> Set<String> {
         let negated = refs.map { "^\($0)" }.joined(separator: "\n")
         let unique = try await check(
-            ["rev-list", "--count", "--stdin", tip],
+            ["rev-list", "--stdin", tip],
             in: directory,
             stdin: negated.isEmpty ? "\n" : negated + "\n"
         )
-        return Int(unique.trimmed) ?? 0
+        return Set(unique.lines)
     }
 
     static func isCommitID(_ value: String) -> Bool {
