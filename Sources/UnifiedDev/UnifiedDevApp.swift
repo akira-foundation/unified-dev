@@ -108,6 +108,10 @@ struct UnifiedDevApp: App {
         divider: 1
     )
 
+    static func windowFloor(for model: AppModel) -> CGFloat {
+        widths.minimum(withInspector: model.isInspectorPresented, hidesSidebar: model.isSidebarHidden)
+    }
+
     static let mainWindowID = "main"
 
     static let sidebarMaximumWidth: CGFloat = 420
@@ -119,9 +123,7 @@ struct UnifiedDevApp: App {
             RootView()
                 .environment(model)
                 .frame(
-                    minWidth: Self.widths.minimum(
-                        withInspector: model.isInspectorPresented, hidesSidebar: model.isSidebarHidden
-                    ),
+                    minWidth: Self.windowFloor(for: model),
                     minHeight: 620
                 )
                 .handlesAppURLs(using: model)

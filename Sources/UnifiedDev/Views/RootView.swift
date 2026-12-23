@@ -14,7 +14,7 @@ struct RootView: View {
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var askedReach = WindowColumns.Reach.all
-    @State private var windowWidth: CGFloat?
+    @State private var windowMeasure: WindowMeasure?
     @State private var centreWidth: CGFloat = 0
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var sidebarFooterWidth: CGFloat = 0
@@ -205,7 +205,7 @@ struct RootView: View {
             app.notificationInbox.noteOnScreen()
         }
         .background(FullScreenBarReader { fullScreenBarIsHidden = $0 })
-        .background(WindowWidthReader { windowWidth = $0 })
+        .background(WindowWidthReader(floor: windowFloor) { windowMeasure = $0 })
         .onReceive(NotificationCenter.default.publisher(for: .unifieddevToggleSidebar)) { _ in
             toggleSidebar()
         }
@@ -245,12 +245,14 @@ struct RootView: View {
 
     private func toggleSidebar() {
         withAnimation(reduceMotion ? nil : Motion.pane) {
-            app.isSidebarHidden = columns.drawsSidebar
+            app.isSidebarHidden.toggle()
         }
     }
 
     private static let probedWidth = ProbeHarness.value(for: "--window-available-width")
         .flatMap(Double.init).map { CGFloat($0) }
+
+    private var windowFloor: CGFloat { UnifiedDevApp.windowFloor(for: app) }
 
     private var columns: WindowColumns {
         WindowColumns.resolve(
@@ -260,7 +262,7 @@ struct RootView: View {
             hidesSidebar: app.isSidebarHidden,
             hidesInspector: app.inspectorVisibility.hidesInspector,
             widths: widths,
-            windowWidth: Self.probedWidth ?? windowWidth
+            windowWidth: Self.probedWidth ?? windowMeasure?.width(askedFor: windowFloor)
         )
     }
 

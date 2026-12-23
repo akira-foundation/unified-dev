@@ -16,7 +16,7 @@ mkdir -p "$probe_app/Contents/MacOS"
 cp "$bin_dir/UnifiedDev" "$probe_app/Contents/MacOS/UnifiedDev"
 cp Resources/Info.plist "$probe_app/Contents/Info.plist"
 ditto Resources "$probe_app/Contents/Resources"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier io.akira.unifieddev.window-fold-probe' "$probe_app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier io.akira.unifieddev.dev.window-fold-probe' "$probe_app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleName Unified Dev Window Fold Probe' "$probe_app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Delete :CFBundleURLTypes' "$probe_app/Contents/Info.plist"
 codesign --force --deep --sign - "$probe_app" >/dev/null 2>&1
@@ -31,14 +31,14 @@ open -g -n -W -a "$probe_app" --env "UD_DB_PATH=$probe_root/probe.sqlite" \
   --env "UD_WORKSPACES_ROOT=$probe_root/workspaces" \
   --stdout "$probe_root/probe.stdout" --stderr "$probe_root/probe.log" \
   --args --window-fold-probe "$out/report.json" --window-hidden \
-  -onboarding.completed YES -ApplePersistenceIgnoreState YES &
+  -onboarding.completed YES -ApplePersistenceIgnoreState YES -preview.holdsSeededQuotas YES &
 waiter=$!
 for _ in {1..150}; do
   kill -0 "$waiter" 2>/dev/null || break
   sleep 1
 done
 if kill -0 "$waiter" 2>/dev/null; then
-  pkill -f "$probe_app/Contents/MacOS/UnifiedDev" || true
+  pkill -f "$(basename "$probe_root")/.*/MacOS/UnifiedDev" || true
   cat "$probe_root/probe.log" >&2 || true
   echo "The window fold probe did not finish within 150 seconds; evidence: $probe_root" >&2
   exit 1

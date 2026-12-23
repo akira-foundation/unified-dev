@@ -49,6 +49,9 @@ enum WindowFoldProbe {
         guard Bundle.main.bundleIdentifier?.hasSuffix(".window-fold-probe") == true else {
             harness.fail("runs only in the bundle Tools/window-fold-probe.sh makes")
         }
+        guard ProcessInfo.processInfo.environment["UD_DB_PATH"]?.isEmpty == false else {
+            harness.fail("runs only against a database of its own, named in UD_DB_PATH")
+        }
         _ = await harness.window()
         WelcomeWindow.close()
         guard let window = NSApp.windows.first(where: { $0.contentView?.mainSplitView() != nil }) else {
@@ -146,6 +149,9 @@ enum WindowFoldProbe {
 
         resize(to: withSidebar)
         await pause()
+        split?.splitView.setPosition(380, ofDividerAt: 0)
+        await pause()
+        let dragged = Look(window, app: app).columns.first?.width ?? 0
         app.isInspectorVisible = true
         var foldedSamples = 0
         for _ in 0..<60 {
@@ -155,6 +161,12 @@ enum WindowFoldProbe {
         report["foldedWhileTheInspectorOpened"] = .integer(foldedSamples)
         let inspecting = await look("05-inspector-opened")
         check(inspecting.drawsSidebar && inspecting.drawsInspector, "opening the inspector did not leave all three columns")
+        check(foldedSamples == 0, "opening the inspector folded the sidebar for \(foldedSamples) of 60 samples")
+        check(dragged > 300, "the sidebar could not be dragged wide, it is \(dragged)")
+        check(
+            (inspecting.columns.first?.width ?? 0) >= dragged - 1,
+            "opening the inspector narrowed the sidebar from \(dragged) to \(inspecting.columns.first?.width ?? 0)"
+        )
         check(!inspecting.ownerHidSidebar, "opening the inspector was recorded as the owner hiding the sidebar")
         check(inspecting.width >= everything - 1, "the window did not grow for the inspector: \(inspecting.width)")
 
@@ -175,6 +187,13 @@ enum WindowFoldProbe {
         report["reachedTheFold"] = .bool(!fits)
         check(forced.drawsSidebar == fits, "at \(forced.width) the sidebar drawn is \(forced.drawsSidebar), wanted \(fits)")
         check(!forced.ownerHidSidebar, "a sidebar folded for width was recorded as hidden by the owner")
+
+        toggleSidebar()
+        await pause()
+        check(app.isSidebarHidden, "a sidebar folded for width could not be hidden")
+        toggleSidebar()
+        await pause()
+        check(!app.isSidebarHidden, "a sidebar folded for width could not be asked for again")
 
         resize(to: roomy)
         let restored = await look("08-widened-again")
