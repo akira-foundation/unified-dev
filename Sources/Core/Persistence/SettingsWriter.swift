@@ -109,10 +109,15 @@ public enum SettingsWriter {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: full)
     }
 
+    private struct ScriptText {
+        var path: String
+        var text: String
+    }
+
     private static func scriptFiles(
         for edits: [SettingsEdit], repo: String, settings: RepoSettings
-    ) throws -> [SettingsKey: String] {
-        var result: [SettingsKey: String] = [:]
+    ) -> [SettingsKey: ScriptText] {
+        var result: [SettingsKey: ScriptText] = [:]
         for edit in edits {
             let location: ScriptLocation
             let script: String
@@ -123,23 +128,22 @@ public enum SettingsWriter {
             }
             guard let path = scriptFile(for: location, script: script, in: settings, repo: repo)
             else { continue }
-            try writeScript(script, to: path, repo: repo)
-            result[edit.key] = path
+            result[edit.key] = ScriptText(path: path, text: script)
         }
         return result
     }
 
     private static func runScriptFiles(
-        for edits: [SettingsEdit], repo: String, settings: RepoSettings
-    ) throws -> [String: String] {
-        var result: [String: String] = [:]
+        for edits: [SettingsEdit], repo: String, settings: RepoSettings, before: [RunScript]
+    ) -> [String: ScriptText] {
+        var result: [String: ScriptText] = [:]
+        let unchanged = Set(before.map(\.trimmed))
         for case .runScripts(let scripts) in edits {
-            for script in scripts {
+            for script in scripts where !unchanged.contains(script.trimmed) {
                 guard let path = scriptFile(
                     for: .run(script.id), script: script.command, in: settings, repo: repo
                 ) else { continue }
-                try writeScript(script.command, to: path, repo: repo)
-                result[script.id] = path
+                result[script.id] = ScriptText(path: path, text: script.command)
             }
         }
         return result
@@ -151,37 +155,49 @@ public enum SettingsWriter {
         repo: String,
         settings: RepoSettings
     ) throws -> [String] {
-        let scripts = try scriptFiles(for: edits, repo: repo, settings: settings)
-        let runFiles = try runScriptFiles(for: edits, repo: repo, settings: settings)
+        let scripts = scriptFiles(for: edits, repo: repo, settings: settings)
+        let runDestination = destination(for: .runScripts, in: settings, repo: repo)
+        let runScriptsInFile = overrides(.runScripts, in: settings, file: runDestination) ? [] : settings.runScripts
+        let runFiles = runScriptFiles(for: edits, repo: repo, settings: settings, before: runScriptsInFile)
+        let statedFiles = settings.runScripts.reduce(into: [String: String]()) { files, script in
+            files[script.id] = settings.scriptFiles[.run(script.id)]?.path
+        }
 
         var byFile: [String: [SettingsEdit]] = [:]
         for edit in edits {
             byFile[destination(for: edit.key, in: settings, repo: repo), default: []].append(edit)
         }
 
-        var written: [String] = []
+        var changed: [(path: String, document: SettingsDocument)] = []
         for (path, fileEdits) in byFile.sorted(by: { $0.key < $1.key }) {
             var document = SettingsDocument(contentsOf: path)
-            let before = document.text
+            let before = document.lines
             for edit in fileEdits {
                 let overriding = overrides(edit.key, in: settings, file: path)
                 apply(
                     edit,
                     to: &document,
                     overriding: overriding,
-                    scriptFile: scripts[edit.key],
-                    runFiles: runFiles,
-                    runScriptsInFile: overriding ? [] : settings.runScripts,
+                    scriptFile: scripts[edit.key]?.path,
+                    runFiles: statedFiles.merging(runFiles.mapValues(\.path)) { $1 },
+                    runScriptsInFile: runScriptsInFile,
                     keepingRunScripts: skippedRunScripts(in: settings, file: path)
                 )
             }
-            guard document.text != before else { continue }
+            if let refusal = document.refusal { throw refusal.naming(path) }
+            guard document.lines != before else { continue }
             if !document.exists, document.isEmpty { continue }
+            changed.append((path, document))
+        }
+
+        for script in Array(scripts.values) + Array(runFiles.values) {
+            try writeScript(script.text, to: script.path, repo: repo)
+        }
+        for (path, document) in changed {
             prepareFolder(for: path, repo: repo)
             try document.write(to: path)
-            written.append(path)
         }
-        return written
+        return changed.map(\.path)
     }
 
     private static func skippedRunScripts(in settings: RepoSettings, file: String) -> Set<String> {
@@ -279,28 +295,42 @@ public enum SettingsWriter {
         _ scripts: [RunScript], to document: inout SettingsDocument, files: [String: String] = [:],
         before: [RunScript] = [], keeping: Set<String> = []
     ) {
-        document.remove(at: SettingsKey.runScripts.path)
+        let run = SettingsKey.runScripts.path
+        if document.value(at: run)?.tableValue == nil { document.remove(at: run) }
 
         let wanted = Set(scripts.map(\.id)).union(keeping)
         let previous = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for table in document.tables(under: ["scripts", "run"]) {
-            guard let id = table.last, !wanted.contains(id) else { continue }
-            document.removeTable(at: table)
+        let written = document.value(at: run)?.tableValue ?? [:]
+        for id in written.keys.sorted() where !wanted.contains(id) {
+            document.removeTable(at: run + [id])
         }
 
         for script in scripts {
-            let base = SettingsKey.runScripts.path + [script.id]
+            let base = run + [script.id]
+            let entry = written[script.id]
+            if entry != nil, previous[script.id]?.trimmed == script.trimmed { continue }
+            let hasDefaultName = script.name == script.id.capitalizedFirst
+            if let entry, entry.tableValue == nil {
+                if files[script.id] == nil, hasDefaultName, script.icon == nil, !script.autostart {
+                    document.set(.string(script.command), at: base)
+                    continue
+                }
+                document.remove(at: base)
+            }
             if let path = files[script.id] {
-                document.remove(at: base + ["command"])
-                document.set(.string(path), at: base + ["file"])
+                if document.value(at: base + ["file"])?.stringValue != path {
+                    document.remove(at: base + ["command"])
+                    document.set(.string(path), at: base + ["file"])
+                }
             } else {
                 document.remove(at: base + ["file"])
-                document.set(.string(script.command), at: base + ["command"])
+                if previous[script.id]?.trimmed.command != script.trimmed.command
+                    || document.value(at: base + ["command"]) == nil {
+                    document.set(.string(script.command), at: base + ["command"])
+                }
             }
-            if script.name == script.id.capitalizedFirst {
-                document.remove(at: base + ["name"])
-            } else {
-                document.set(.string(script.name), at: base + ["name"])
+            if document.value(at: base + ["name"])?.stringValue != script.name {
+                set(hasDefaultName ? nil : script.name, at: base + ["name"], in: &document)
             }
             if previous[script.id]?.icon != script.icon || previous[script.id] == nil {
                 if let icon = script.icon {

@@ -3527,10 +3527,13 @@ public actor Store {
         try db.run(SpendColumns.prune, [.double(day.timeIntervalSince1970)])
     }
 
-    public func forgetEverySpendTurn() throws {
+    public func repriceSpendTurns() throws {
         try db.transaction {
-            try db.run(SpendColumns.forgetEveryTurn, [])
-            try db.run(SpendColumns.forgetEveryCursor, [])
+            for row in try db.query(SpendColumns.models) {
+                guard let provider = row.string("provider").flatMap(AgentKind.init(rawValue:)),
+                      let model = row.string("model") else { continue }
+                try db.run(SpendColumns.reprice, SpendColumns.repricing(model, provider: provider))
+            }
         }
     }
 

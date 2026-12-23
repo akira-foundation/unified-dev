@@ -23,7 +23,7 @@ public actor SpendIndexer {
         defer { isRunning = false }
 
         var outcome = SpendIndexOutcome()
-        outcome.rebuilt = try await rebuildIfRepriced()
+        outcome.repriced = try await repriceIfTableMoved()
         try await store.pruneSpend(before: SpendRetention.oldestKept(from: now, calendar: calendar))
 
         var census = SpendCensus()
@@ -166,16 +166,16 @@ public actor SpendIndexer {
         }
     }
 
-    private func rebuildIfRepriced() async throws -> Bool {
+    private func repriceIfTableMoved() async throws -> Bool {
         let stored = try await store.setting(SpendRetention.pricedOnKey)
-        guard SpendRetention.mustRebuild(storedPricedOn: stored, table: ModelPrices.measuredOn) else {
+        guard SpendRetention.mustReprice(storedPricedOn: stored, table: ModelPrices.measuredOn) else {
             return false
         }
-        if stored != nil { try await store.forgetEverySpendTurn() }
+        try await store.repriceSpendTurns()
         try await store.setSetting(
             SpendRetention.pricedOnKey, SpendRetention.stamp(of: ModelPrices.measuredOn)
         )
-        return stored != nil
+        return true
     }
 
     private func save(_ census: SpendCensus) async throws {
@@ -191,7 +191,7 @@ public struct SpendIndexOutcome: Sendable, Hashable {
     public var finished: Bool
     public var abandonedLines: Int
     public var unreadable: Int
-    public var rebuilt: Bool
+    public var repriced: Bool
 
     public init(
         filesRead: Int = 0,
@@ -200,7 +200,7 @@ public struct SpendIndexOutcome: Sendable, Hashable {
         finished: Bool = true,
         abandonedLines: Int = 0,
         unreadable: Int = 0,
-        rebuilt: Bool = false
+        repriced: Bool = false
     ) {
         self.filesRead = filesRead
         self.bytesRead = bytesRead
@@ -208,6 +208,6 @@ public struct SpendIndexOutcome: Sendable, Hashable {
         self.finished = finished
         self.abandonedLines = abandonedLines
         self.unreadable = unreadable
-        self.rebuilt = rebuilt
+        self.repriced = repriced
     }
 }

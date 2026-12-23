@@ -268,6 +268,12 @@ extension Git {
         }
     }
 
+    static func ignoredPlans(worktree: String) async throws -> [String] {
+        let plansAlone = try? await listIgnored(["--", AgentPlans.folder], in: worktree)
+        let listed = if let plansAlone { plansAlone } else { try await ignoredWork(worktree: worktree) }
+        return listed.filter { $0.hasPrefix(AgentPlans.folder) }
+    }
+
     private static func listIgnored(_ arguments: [String], in worktree: String) async throws -> [String] {
         let ignored = try await checkRaw(
             ["--literal-pathspecs", "ls-files", "--others", "--ignored", "--exclude-standard", "-z"] + arguments,
@@ -283,13 +289,17 @@ extension Git {
         guard manager.fileExists(atPath: here) else { return false }
         guard manager.fileExists(atPath: there) else { return true }
 
-        let mySize = (try? manager.attributesOfItem(atPath: here)[.size] as? Int)
-        let theirSize = (try? manager.attributesOfItem(atPath: there)[.size] as? Int)
-        if let mySize, let theirSize, mySize != theirSize { return true }
+        if let mySize = sizeOnDisk(here), let theirSize = sizeOnDisk(there), mySize != theirSize { return true }
 
         guard let mine = manager.contents(atPath: here) else { return true }
         guard let theirs = manager.contents(atPath: there) else { return true }
         return mine != theirs
+    }
+
+    private static func sizeOnDisk(_ path: String) -> Int64? {
+        var status = stat()
+        guard lstat(path, &status) == 0 else { return nil }
+        return Int64(status.st_size)
     }
 
     static func directoryDiffers(_ here: String, _ there: String, limit: Int = 2_000) -> Bool {

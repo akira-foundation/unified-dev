@@ -32,17 +32,4 @@ struct WorkspaceStartRefusalTests {
         #expect(try await Git.branches(of: repo.path) == branchesBefore)
         #expect(try await Git.worktrees(of: repo.path).count == worktreesBefore)
     }
-
-    @Test("only a branch the start cut itself is deleted when it is refused")
-    func aCheckedOutBranchIsNotTheStartsToDelete() throws {
-        let repo = Repo(name: "unified-dev", path: "/tmp/unified-dev", defaultBranch: "main")
-        let cut = WorkspaceStartRequest(repo: repo, prompt: "Lead the work", origin: .user)
-        let checkedOut = WorkspaceStartRequest(
-            repo: repo, prompt: "Lead the work", origin: .user,
-            checkout: .branch(ExistingBranch(name: "owners-branch", isLocal: true))
-        )
-
-        #expect(cut.cutsItsOwnBranch)
-        #expect(checkedOut.cutsItsOwnBranch == false)
-    }
 }

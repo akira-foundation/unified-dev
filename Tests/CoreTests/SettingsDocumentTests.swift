@@ -185,10 +185,7 @@ struct SettingsDocumentTests {
         branch_prefix = "freek"
         """)
 
-        #expect(document.tables(under: ["scripts", "run"]) == [
-            ["scripts", "run", "dev"],
-            ["scripts", "run", "test"],
-        ])
+        #expect(document.value(at: ["scripts", "run"])?.tableValue?.keys.sorted() == ["dev", "test"])
 
         document.removeTable(at: ["scripts", "run", "dev"])
 

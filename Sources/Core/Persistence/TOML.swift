@@ -40,6 +40,10 @@ public indirect enum TOMLValue: Sendable, Equatable {
         arrayValue?.compactMap(\.stringValue)
     }
 
+    func value(at path: [String]) -> TOMLValue? {
+        path.reduce(self as TOMLValue?) { $0?.tableValue?[$1] }
+    }
+
     public subscript(path: String) -> TOMLValue? {
         var current: TOMLValue? = self
         for component in path.components(separatedBy: ".") {
@@ -50,7 +54,20 @@ public indirect enum TOMLValue: Sendable, Equatable {
     }
 }
 
+struct TOMLAssignmentSource: Sendable, Equatable {
+    var head: String
+    var value: String
+    var tail: String
+}
+
+enum TOMLStatement: Sendable, Equatable {
+    case table([String])
+    case arrayElement([String])
+    case key(table: [String], path: [String])
+}
+
 public struct TOMLOutline: Sendable, Equatable {
+    private(set) var statements: [TOMLStatement] = []
     fileprivate var order: [[String]: [String]] = [:]
     fileprivate var lines: [[String]: Int] = [:]
 
@@ -66,7 +83,8 @@ public struct TOMLOutline: Sendable, Equatable {
         lines[path]
     }
 
-    fileprivate mutating func note(_ path: [String], line: Int) {
+    fileprivate mutating func note(_ statement: TOMLStatement, at path: [String], line: Int) {
+        statements.append(statement)
         for depth in path.indices {
             let parent = Array(path.prefix(depth))
             let prefix = Array(path.prefix(depth + 1))
@@ -109,6 +127,29 @@ public enum TOML {
         return try parseOutlined(String(contentsOfFile: path, encoding: .utf8))
     }
 
+    static func header(in line: String) -> (path: [String], isArray: Bool)? {
+        var parser = Parser(source: Array(line.unicodeScalars))
+        parser.skipInlineWhitespace()
+        return try? parser.parseHeader()
+    }
+
+    static func assignedKey(in line: String) -> [String]? {
+        var parser = Parser(source: Array(line.unicodeScalars))
+        guard let path = try? parser.parseKey(), (try? parser.expect("=")) != nil else { return nil }
+        return path
+    }
+
+    static func assignment(in text: String) -> TOMLAssignmentSource? {
+        var parser = Parser(source: Array(text.unicodeScalars))
+        return try? parser.parseAssignmentSource()
+    }
+
+    static func inlineEntries(in value: String) -> [String]? {
+        var parser = Parser(source: Array(value.unicodeScalars))
+        guard (try? parser.parseInlineTable()) != nil else { return nil }
+        return parser.inlineEntries.map { parser.text($0) }
+    }
+
     private struct Parser {
         let source: [Unicode.Scalar]
         var index = 0
@@ -116,6 +157,7 @@ public enum TOML {
         var root: [String: TOMLValue] = [:]
         var currentPath: [String] = []
         var outline = TOMLOutline()
+        var inlineEntries: [Range<Int>] = []
 
         init(source: [Unicode.Scalar]) {
             self.source = source
@@ -131,7 +173,7 @@ public enum TOML {
                 } else {
                     let startLine = line
                     let (path, value) = try parseKeyValue()
-                    outline.note(currentPath + path, line: startLine)
+                    outline.note(.key(table: currentPath, path: path), at: currentPath + path, line: startLine)
                     insert(value, at: currentPath + path)
                 }
             }
@@ -184,11 +226,7 @@ public enum TOML {
             }
         }
 
-        mutating func parseTableHeader() throws {
-            try expect("[")
-            let isArrayOfTables = peek() == "["
-            if isArrayOfTables { _ = advance() }
-
+        mutating func parseKey() throws -> [String] {
             var path: [String] = []
             repeat {
                 skipInlineWhitespace()
@@ -196,18 +234,29 @@ public enum TOML {
                 skipInlineWhitespace()
                 if peek() == "." { _ = advance() } else { break }
             } while true
+            return path
+        }
 
+        mutating func parseHeader() throws -> (path: [String], isArray: Bool) {
+            try expect("[")
+            let isArray = peek() == "["
+            if isArray { _ = advance() }
+            let path = try parseKey()
             try expect("]")
-            if isArrayOfTables { try expect("]") }
+            if isArray { try expect("]") }
             try skipToEndOfLine()
+            return (path, isArray)
+        }
 
+        mutating func parseTableHeader() throws {
+            let (path, isArrayOfTables) = try parseHeader()
             currentPath = path
 
             if isArrayOfTables {
                 appendTable(at: path)
-                outline.note(currentPath, line: line)
+                outline.note(.arrayElement(path), at: currentPath, line: line)
             } else {
-                outline.note(path, line: line)
+                outline.note(.table(path), at: path, line: line)
                 if valueAt(path) == nil {
                     insert(.table([:]), at: path)
                 }
@@ -215,19 +264,35 @@ public enum TOML {
         }
 
         mutating func parseKeyValue() throws -> ([String], TOMLValue) {
-            var path: [String] = []
-            repeat {
-                skipInlineWhitespace()
-                path.append(try parseKeyComponent())
-                skipInlineWhitespace()
-                if peek() == "." { _ = advance() } else { break }
-            } while true
-
+            let path = try parseKey()
             try expect("=")
             skipInlineWhitespace()
             let value = try parseValue()
             try skipToEndOfLine()
             return (path, value)
+        }
+
+        mutating func parseAssignmentSource() throws -> TOMLAssignmentSource {
+            _ = try parseKey()
+            try expect("=")
+            skipInlineWhitespace()
+            let start = index
+            _ = try parseValue()
+            let end = endBeforeWhitespace
+            try skipToEndOfLine()
+            return TOMLAssignmentSource(head: text(0..<start), value: text(start..<end), tail: text(end..<index))
+        }
+
+        var endBeforeWhitespace: Int {
+            var end = index
+            while end > 0, source[end - 1] == " " || source[end - 1] == "\t" { end -= 1 }
+            return end
+        }
+
+        func text(_ range: Range<Int>) -> String {
+            var scalars = String.UnicodeScalarView()
+            scalars.append(contentsOf: source[range])
+            return String(scalars)
         }
 
         mutating func parseKeyComponent() throws -> String {
@@ -282,11 +347,15 @@ public enum TOML {
                     }
                     if scalar == quote, peek(1) == quote, peek(2) == quote {
                         _ = advance(); _ = advance(); _ = advance()
+                        for _ in 0..<2 where peek() == quote {
+                            result.unicodeScalars.append(quote)
+                            _ = advance()
+                        }
                         return result
                     }
                     if quote == "\"", scalar == "\\" {
                         _ = advance()
-                        if peek() == "\n" || peek() == "\r" {
+                        if endsLineAfterWhitespace() {
                             while let next = peek(), next == "\n" || next == "\r" || next == " " || next == "\t" {
                                 _ = advance()
                             }
@@ -321,6 +390,12 @@ public enum TOML {
                 result.unicodeScalars.append(scalar)
                 _ = advance()
             }
+        }
+
+        func endsLineAfterWhitespace() -> Bool {
+            var offset = 0
+            while peek(offset) == " " || peek(offset) == "\t" { offset += 1 }
+            return peek(offset) == "\n" || peek(offset) == "\r"
         }
 
         mutating func parseEscape() throws -> Unicode.Scalar {
@@ -376,19 +451,16 @@ public enum TOML {
         mutating func parseInlineTable() throws -> TOMLValue {
             try expect("{")
             var table: [String: TOMLValue] = [:]
+            var entries: [Range<Int>] = []
             while true {
                 skipInlineWhitespace()
                 if peek() == "}" { _ = advance(); break }
-                var path: [String] = []
-                repeat {
-                    skipInlineWhitespace()
-                    path.append(try parseKeyComponent())
-                    skipInlineWhitespace()
-                    if peek() == "." { _ = advance() } else { break }
-                } while true
+                let start = index
+                let path = try parseKey()
                 try expect("=")
                 skipInlineWhitespace()
                 let value = try parseValue()
+                entries.append(start..<endBeforeWhitespace)
                 Parser.insert(value, at: path, into: &table)
                 skipInlineWhitespace()
                 if peek() == "," {
@@ -399,6 +471,7 @@ public enum TOML {
                     throw TOMLError(message: "expected , or } in inline table", line: line)
                 }
             }
+            inlineEntries = entries
             return .table(table)
         }
 

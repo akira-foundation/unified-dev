@@ -114,20 +114,22 @@ public struct WorkspaceManager: Sendable {
         origin: WorkspaceOrigin = .user,
         checkout: WorkspaceCheckout? = nil,
         setupPolicy: WorkspaceSetupPolicy = .deferred,
-        acceptsStaleBase: Bool = true
+        acceptsStaleBase: Bool = true,
+        settling: @escaping @Sendable (Workspace) async throws -> Workspace = WorkspaceManager.asCreated
     ) async throws -> Workspace {
         let repositoryKey = Git.repositoryPaths(in: repo.path)?.commonDirectory
             ?? URL(fileURLWithPath: repo.path).resolvingSymlinksInPath().standardized.path
         return try await WorktreeCutQueue.shared.cut(in: repositoryKey) {
             if let checkout {
                 return try await open(
-                    checkout, id: id, repo: repo, name: name, origin: origin, setupPolicy: setupPolicy
+                    checkout, id: id, repo: repo, name: name, origin: origin, setupPolicy: setupPolicy,
+                    settling: settling
                 )
             }
             return try await cut(
                 id: id, repo: repo, prompt: prompt, name: name, branch: branch,
                 baseBranch: baseBranch, origin: origin, setupPolicy: setupPolicy,
-                acceptsStaleBase: acceptsStaleBase
+                acceptsStaleBase: acceptsStaleBase, settling: settling
             )
         }
     }
@@ -141,7 +143,8 @@ public struct WorkspaceManager: Sendable {
         baseBranch: String?,
         origin: WorkspaceOrigin,
         setupPolicy: WorkspaceSetupPolicy,
-        acceptsStaleBase: Bool
+        acceptsStaleBase: Bool,
+        settling: (Workspace) async throws -> Workspace
     ) async throws -> Workspace {
         let settings = SettingsLoader.load(repo: repo.path)
         let base = baseBranch ?? repo.defaultBranch
@@ -165,29 +168,33 @@ public struct WorkspaceManager: Sendable {
             )
         ) { FileManager.default.fileExists(atPath: $0) }
 
-        try await Git.addWorktree(
-            repo: repo.path,
-            path: worktreePath,
-            branch: finalBranch,
-            base: try await Self.startPoint(of: base, in: repo.path, acceptsStaleBase: acceptsStaleBase),
-            branchIsNew: true
-        )
-        try await Git.recordBase(repository, for: finalBranch, in: worktreePath)
+        let startPoint = try await Self.startPoint(of: base, in: repo.path, acceptsStaleBase: acceptsStaleBase)
+        try await Git.createBranch(finalBranch, at: startPoint, in: repo.path)
+        let fresh = await freshWorktree(of: repo, at: worktreePath, onCreated: finalBranch)
+        return try await filling(fresh, of: repo) {
+            try await Git.addWorktree(
+                repo: repo.path,
+                path: worktreePath,
+                branch: finalBranch,
+                base: finalBranch
+            )
+            try await Git.recordBase(repository, for: finalBranch, in: worktreePath)
 
-        try copyFiles(settings.filesToCopy, from: repo.path, to: worktreePath)
+            try copyFiles(settings.filesToCopy, from: repo.path, to: worktreePath)
 
-        let workspace = Workspace(
-            id: id,
-            repoID: repo.id,
-            name: WorkspaceStartPlan.name(supplied: name, checkout: nil, prompt: prompt),
-            branch: finalBranch,
-            path: worktreePath,
-            baseBranch: base,
-            setupState: setupPolicy.initialState(script: settings.setupScript, hasSubmodules: Git.hasSubmodules(in: worktreePath)),
-            sortOrder: try await store.nextWorkspaceSortOrder(repoID: repo.id),
-            origin: origin
-        )
-        return try await store.upsert(workspace)
+            let workspace = Workspace(
+                id: id,
+                repoID: repo.id,
+                name: WorkspaceStartPlan.name(supplied: name, checkout: nil, prompt: prompt),
+                branch: finalBranch,
+                path: worktreePath,
+                baseBranch: base,
+                setupState: setupPolicy.initialState(script: settings.setupScript, hasSubmodules: Git.hasSubmodules(in: worktreePath)),
+                sortOrder: try await store.nextWorkspaceSortOrder(repoID: repo.id),
+                origin: origin
+            )
+            return try await register(workspace, settling: settling)
+        }
     }
 
     private func open(
@@ -196,7 +203,8 @@ public struct WorkspaceManager: Sendable {
         repo: Repo,
         name: String?,
         origin: WorkspaceOrigin,
-        setupPolicy: WorkspaceSetupPolicy
+        setupPolicy: WorkspaceSetupPolicy,
+        settling: (Workspace) async throws -> Workspace
     ) async throws -> Workspace {
         let settings = SettingsLoader.load(repo: repo.path)
         let existingBranches = Set(try await Git.branches(of: repo.path))
@@ -220,46 +228,40 @@ public struct WorkspaceManager: Sendable {
             )
         ) { FileManager.default.fileExists(atPath: $0) }
 
-        switch checkout {
-        case .pullRequest(let request):
-            try await Git.addDetachedWorktree(repo: repo.path, path: worktreePath)
-            do {
+        let fresh = try await freshWorktree(
+            of: repo, at: worktreePath, opening: checkout, on: branch, taken: existingBranches
+        )
+        return try await filling(fresh, of: repo) {
+            switch checkout {
+            case .pullRequest(let request):
+                try await Git.addDetachedWorktree(repo: repo.path, path: worktreePath)
                 try await GitHub.$login.withValue(store.gitHubLogin(for: repo.profileID)) {
                     try await ForgePullRequests.checkout(
                         request, repoPath: repo.path, into: worktreePath, localBranch: branch
                     )
                 }
-            } catch {
-                await discardFreshWorktree(of: repo, at: worktreePath)
-                throw error
-            }
-        case .branch(let existing):
-            if await Git.branchExists(branch, in: repo.path) {
+            case .branch:
                 try await Git.addWorktree(
                     repo: repo.path, path: worktreePath, branch: branch, base: branch
                 )
-            } else {
-                try await Git.addTrackingWorktree(
-                    repo: repo.path, path: worktreePath, branch: branch, remote: existing.remoteName
-                )
             }
+
+            try copyFiles(settings.filesToCopy, from: repo.path, to: worktreePath)
+
+            let workspace = Workspace(
+                id: id,
+                repoID: repo.id,
+                name: WorkspaceStartPlan.name(supplied: name, checkout: checkout, prompt: ""),
+                branch: branch,
+                path: worktreePath,
+                baseBranch: checkout.baseBranch(default: repo.defaultBranch),
+                setupState: setupPolicy.initialState(script: settings.setupScript, hasSubmodules: Git.hasSubmodules(in: worktreePath)),
+                sortOrder: try await store.nextWorkspaceSortOrder(repoID: repo.id),
+                origin: origin,
+                pullRequestNumber: checkout.pullRequestNumber
+            )
+            return try await register(workspace, settling: settling)
         }
-
-        try copyFiles(settings.filesToCopy, from: repo.path, to: worktreePath)
-
-        let workspace = Workspace(
-            id: id,
-            repoID: repo.id,
-            name: WorkspaceStartPlan.name(supplied: name, checkout: checkout, prompt: ""),
-            branch: branch,
-            path: worktreePath,
-            baseBranch: checkout.baseBranch(default: repo.defaultBranch),
-            setupState: setupPolicy.initialState(script: settings.setupScript, hasSubmodules: Git.hasSubmodules(in: worktreePath)),
-            sortOrder: try await store.nextWorkspaceSortOrder(repoID: repo.id),
-            origin: origin,
-            pullRequestNumber: checkout.pullRequestNumber
-        )
-        return try await store.upsert(workspace)
     }
 
     func copyFiles(_ patterns: [String], from source: String, to destination: String) throws {

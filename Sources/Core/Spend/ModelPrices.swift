@@ -87,11 +87,17 @@ public enum ModelPrices {
         calendar: Calendar(identifier: .gregorian),
         timeZone: TimeZone(secondsFromGMT: 0),
         year: 2026,
-        month: 10,
-        day: 11
+        month: 12,
+        day: 22
     ).date ?? Date.distantPast
 
     public static let claude: [String: ModelPricing] = [
+        "claude-fable-5-2": ModelPricing(
+            ModelPrice(input: 8, cacheWriteShort: 10, cacheWriteLong: 16, cacheRead: 0.20, output: 40)
+        ),
+        "claude-mythos-5-2": ModelPricing(
+            ModelPrice(input: 8, cacheWriteShort: 10, cacheWriteLong: 16, cacheRead: 0.20, output: 40)
+        ),
         "claude-fable-5-1": ModelPricing(
             ModelPrice(input: 10, cacheWriteShort: 12.50, cacheWriteLong: 20, cacheRead: 0.25, output: 50)
         ),
@@ -104,6 +110,9 @@ public enum ModelPrices {
         "claude-mythos-5": ModelPricing(
             ModelPrice(input: 10, cacheWriteShort: 12.50, cacheWriteLong: 20, cacheRead: 1, output: 50)
         ),
+        "claude-opus-5-6": ModelPricing(
+            ModelPrice(input: 4, cacheWriteShort: 5, cacheWriteLong: 8, cacheRead: 0.20, output: 20)
+        ),
         "claude-opus-5-5": ModelPricing(
             ModelPrice(input: 4, cacheWriteShort: 5, cacheWriteLong: 8, cacheRead: 0.20, output: 20)
         ),
@@ -112,6 +121,9 @@ public enum ModelPrices {
         "claude-opus-4-7": ModelPricing(opus4Family),
         "claude-opus-4-6": ModelPricing(opus4Family),
         "claude-opus-4-5": ModelPricing(opus4Family),
+        "claude-sonnet-5-6": ModelPricing(
+            ModelPrice(input: 2, cacheWriteShort: 2.50, cacheWriteLong: 4, cacheRead: 0.10, output: 10)
+        ),
         "claude-sonnet-5-5": ModelPricing(
             ModelPrice(input: 2, cacheWriteShort: 2.50, cacheWriteLong: 4, cacheRead: 0.10, output: 10)
         ),
@@ -133,12 +145,21 @@ public enum ModelPrices {
     ]
 
     public static let openAI: [String: ModelPricing] = [
+        "gpt-6.3-astra": shortContext(.openAI(input: 8, cachedInput: 0.40, output: 40)),
+        "gpt-6.2-astra": shortContext(.openAI(input: 8, cachedInput: 0.40, output: 40)),
+        "gpt-6.2-sol": shortContext(.openAI(input: 2, cachedInput: 0.10, output: 10)),
+        "gpt-6.1-terra": shortContext(.openAI(input: 1, cachedInput: 0.05, output: 5)),
         "gpt-6-astra": shortContext(.openAI(input: 10, cachedInput: 1, output: 50)),
         "gpt-6.1-sol": shortContext(.openAI(input: 2, cachedInput: 0.10, output: 10)),
         "gpt-6-sol": shortContext(.openAI(input: 2, cachedInput: 0.20, output: 10)),
         "gpt-6-luna": shortContext(.openAI(input: 0.10, cachedInput: 0.01, output: 0.50)),
-        "gpt-5.6-sol": shortContext(.openAI(input: 4, cachedInput: 0.40, output: 20)),
+        "gpt-5.6-sol": shortContext(.openAI(input: 5, cachedInput: 0.50, output: 30)),
+        "gpt-5.6-terra": shortContext(.openAI(input: 2, cachedInput: 0.20, output: 12)),
         "gpt-5.6-luna": shortContext(.openAI(input: 0.20, cachedInput: 0.02, output: 1.20)),
+        "gpt-5.5": shortContext(.openAI(input: 5, cachedInput: 0.50, output: 30)),
+        "gpt-5.4": shortContext(.openAI(input: 2.50, cachedInput: 0.25, output: 15)),
+        "gpt-5.4-mini": ModelPricing(.openAI(input: 0.75, cachedInput: 0.075, output: 4.50)),
+        "gpt-5.2": ModelPricing(.openAI(input: 1.75, cachedInput: 0.175, output: 14)),
         "gpt-5.3-codex": shortContext(.openAI(input: 1.75, cachedInput: 0.175, output: 14)),
     ]
 
@@ -168,9 +189,14 @@ public enum ModelPrices {
         let table = table(for: provider)
         if let exact = table[model] { return exact }
         return table
-            .filter { model.hasPrefix($0.key) }
-            .max { $0.key.count < $1.key.count }?
+            .first { model.hasPrefix($0.key) && isReleaseDate(model.dropFirst($0.key.count)) }?
             .value
+    }
+
+    private static func isReleaseDate(_ suffix: Substring) -> Bool {
+        guard let separator = suffix.first, "-@".contains(separator) else { return false }
+        let digits = suffix.dropFirst().filter { $0 != "-" }
+        return digits.count == 8 && digits.allSatisfy { ("0"..."9").contains($0) }
     }
 
     public static func tier(for model: String, provider: AgentKind, prompt: Int) -> PriceTier {

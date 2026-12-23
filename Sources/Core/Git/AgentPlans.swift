@@ -21,7 +21,7 @@ enum AgentPlans {
     }
 
     static func keep(worktree: String, repo: String, under consent: ArchiveConsent) async throws -> Bool {
-        let plans = try await Git.ignoredWork(worktree: worktree).filter { $0.hasPrefix(folder) }
+        let plans = try await Git.ignoredPlans(worktree: worktree)
         let copyable = try await keepable(among: plans, worktree: worktree, repo: repo)
 
         let losesMoreThanShown = plans.contains { path in
