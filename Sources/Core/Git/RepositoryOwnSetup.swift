@@ -4,15 +4,22 @@ import Foundation
 public struct RepositoryOwnSetup: Sendable, Equatable {
     let root: String
     let findings: [RepositorySetupFinding]
+    let isTooLong: Bool
     let unreadable: [String]
     let fingerprint: String
 
-    init(root: String, entries: [RepositoryConfigEntry], hooks: [RepositoryHooks], unreadable: [String]) {
-        let plain = RepositoryPlainSettings(among: entries)
+    init(
+        root: String, active: [RepositoryConfigEntry], dormant: [RepositoryConfigEntry],
+        hooks: [RepositoryHooks], unreadable: [String]
+    ) {
+        let plain = RepositoryPlainSettings(among: active)
+        let entries = active + dormant
+        let asking = entries.filter { !plain.covers($0) }
         let found = hooks.flatMap(\.hooks)
+        isTooLong = asking.reduce(0) { $0 + $1.record.count } > RepositorySetupQuestion.mostCharacters
         self.root = root
         self.unreadable = unreadable + hooks.flatMap(\.unreadable)
-        findings = entries.filter { !plain.covers($0) }.map(RepositorySetupFinding.init(setting:))
+        findings = (isTooLong ? [] : asking).map(RepositorySetupFinding.init(setting:))
             + found.map(RepositorySetupFinding.init(hook:))
         fingerprint = Self.fingerprint(
             entries.flatMap { [Data($0.origin.utf8), $0.record] }
@@ -21,7 +28,7 @@ public struct RepositoryOwnSetup: Sendable, Equatable {
     }
 
     init(root: String, unreadable: String) {
-        self.init(root: root, entries: [], hooks: [], unreadable: [unreadable])
+        self.init(root: root, active: [], dormant: [], hooks: [], unreadable: [unreadable])
     }
 
     private static func fingerprint(_ parts: [Data]) -> String {
@@ -42,14 +49,13 @@ extension Git {
             let listing = try await checkRaw(
                 ["config", "--null", "--list", "--show-scope", "--show-origin", "--includes"], in: root
             )
-            let entries = try await withIncludedFiles(
-                try RepositoryConfigEntry.entries(in: listing.stdout).filter(\.isTheRepositorysOwn), of: root
-            )
+            let active = try RepositoryConfigEntry.entries(in: listing.stdout).filter(\.isTheRepositorysOwn)
+            let dormant = try await dormantIncludes(of: active, in: root)
             let common = try await check(["rev-parse", "--git-common-dir"], in: root).trimmed
             let gitDirectory = RepositoryConfigEntry.absolute(common, from: root)
-            let configured = entries.filter { $0.name.lowercased() == "core.hookspath" }.compactMap(\.value)
+            let configured = (active + dormant).filter { $0.name.lowercased() == "core.hookspath" }.compactMap(\.value)
             return RepositoryOwnSetup(
-                root: root, entries: entries,
+                root: root, active: active, dormant: dormant + (try RepositoryLegacyRemotes.entries(in: gitDirectory)),
                 hooks: [RepositoryHooks(gitHooks: (gitDirectory as NSString).appendingPathComponent("hooks"))]
                     + configured.map { RepositoryHooks(configured: RepositoryConfigEntry.absolute($0, from: root)) },
                 unreadable: []
@@ -59,24 +65,30 @@ extension Git {
         }
     }
 
-    private static func withIncludedFiles(
-        _ listed: [RepositoryConfigEntry], of root: String
+    private static func dormantIncludes(
+        of active: [RepositoryConfigEntry], in root: String
     ) async throws -> [RepositoryConfigEntry] {
-        var entries = listed
-        var visited = Set(listed.compactMap { $0.file(from: root) })
-        var waiting = listed.compactMap { $0.includedFile(from: root) }
+        var dormant: [RepositoryConfigEntry] = []
+        var visited = Set(active.compactMap { $0.file(from: root).flatMap(realPath) })
+        var waiting = try active.compactMap { try $0.includedFile(from: root) }
         while let file = waiting.popLast() {
-            guard visited.insert(file).inserted, FileManager.default.fileExists(atPath: file) else { continue }
-            guard isRegularFile(file) else { throw RepositorySetupTrouble.oddIncludedFile(file) }
+            guard let real = realPath(file), visited.insert(real).inserted else { continue }
+            guard isRegularFile(real) else { throw RepositorySetupTrouble.oddIncludedFile(file) }
             guard visited.count <= mostIncludedFiles else { throw RepositorySetupTrouble.tooManyIncludedFiles }
             let listing = try await checkRaw(
                 ["config", "--file", file, "--null", "--list", "--show-scope", "--show-origin", "--no-includes"], in: root
             )
             let included = try RepositoryConfigEntry.entries(in: listing.stdout)
-            entries += included
-            waiting += included.compactMap { $0.includedFile(from: root) }
+            dormant += included
+            waiting += try included.compactMap { try $0.includedFile(from: root) }
         }
-        return entries
+        return dormant
+    }
+
+    private static func realPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     private static func isRegularFile(_ path: String) -> Bool {

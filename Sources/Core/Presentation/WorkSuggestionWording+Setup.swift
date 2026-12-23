@@ -2,8 +2,8 @@ import Foundation
 
 extension WorkSuggestionWording {
     public static let setupAsksFirst = """
-        This repository has settings or hooks of its own that can run commands on this Mac. Nothing \
-        was added. Add Project and Start shows them and asks you first.
+        This repository has settings or hooks of its own that can run commands on this Mac, or that \
+        Unified Dev does not know. Nothing was added. Add Project and Start shows them and asks you first.
         """
 
     public static func question(_ question: RepositorySetupQuestion) -> String {
@@ -13,20 +13,23 @@ extension WorkSuggestionWording {
     }
 
     public static let questionAdvice = """
-        An agent chose this folder and can set these up. Add Anyway covers exactly what is listed here, \
-        for this repository and this once.
+        An agent chose this folder and can set these up. Add Anyway adds this repository exactly as \
+        listed here, and everything listed can then run whenever git works in it.
         """
 
     static func unreadableSetup(
         _ root: String, _ reasons: [String], beside findings: [RepositorySetupFinding]
     ) -> String {
-        let hooksAndSettings = findings.map(\.name).joined(separator: ", ")
-        let found = findings.isEmpty ? "" : " It also has \(hooksAndSettings)."
-        return byHand(root, because: "Unified Dev could not read its git configuration or hooks (\(reasons.joined(separator: "; ")))") + found
+        let names = findings.map(\.name).joined(separator: ", ")
+        let found = findings.isEmpty ? "" : ", and what it could read holds \(names)"
+        return byHand(
+            root,
+            because: "Unified Dev could not read its git configuration or hooks (\(reasons.joined(separator: "; ")))\(found)"
+        )
     }
 
     static func maskedSetup(_ root: String, _ finding: RepositorySetupFinding) -> String {
-        byHand(root, because: "\(finding.name) can run a command and holds what looks like a credential, so it cannot be shown to you whole")
+        byHand(root, because: "\(finding.name) holds what looks like a credential in a setting git may run, so it cannot be shown to you whole")
     }
 
     static func setupTooLong(_ root: String) -> String {

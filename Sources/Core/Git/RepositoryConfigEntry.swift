@@ -65,15 +65,14 @@ struct RepositoryConfigEntry: Sendable, Equatable {
         return Self.absolute(String(origin.dropFirst(prefix.count)), from: root)
     }
 
-    func includedFile(from root: String) -> String? {
+    func includedFile(from root: String) throws -> String? {
         guard isInclude, let value, let holder = file(from: root) else { return nil }
+        guard !value.hasPrefix("%(") else { throw RepositorySetupTrouble.oddIncludedFile(value) }
         return Self.absolute(value, from: (holder as NSString).deletingLastPathComponent)
     }
 
     static func absolute(_ path: String, from directory: String) -> String {
         let expanded = (path as NSString).expandingTildeInPath
-        let full = (expanded as NSString).isAbsolutePath
-            ? expanded : (directory as NSString).appendingPathComponent(expanded)
-        return URL(fileURLWithPath: full).resolvingSymlinksInPath().standardizedFileURL.path
+        return expanded.hasPrefix("/") ? expanded : "\(directory)/\(expanded)"
     }
 }

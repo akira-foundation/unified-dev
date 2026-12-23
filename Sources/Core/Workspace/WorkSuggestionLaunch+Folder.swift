@@ -28,10 +28,11 @@ extension WorkSuggestionLaunch {
             guard FolderPath.sameFolder(root, path) else {
                 return .failure(WorkSuggestionRefusal(WorkSuggestionWording.insideRepository(path, root: root)))
             }
-            if let refusal = await Git.ownSetup(of: root).refusal(approving: approval) {
-                return .failure(refusal)
-            }
             do {
+                if try await manager.store.repo(path: root) == nil,
+                   let refusal = await Git.ownSetup(of: root).refusal(approving: approval) {
+                    return .failure(refusal)
+                }
                 let project = try await manager.addRepository(at: root, profileID: profileID)
                 guard project.profileID == profileID else {
                     return .failure(WorkSuggestionRefusal(BridgeProfileScope.belongsElsewhere(path: root)))

@@ -58,12 +58,30 @@ struct SettingSecretsTests {
         #expect(!finding("core.fsmonitor", value).isShownWhole)
     }
 
+    @Test("a name with a part hidden is whole only when it names an address on the network")
+    func refusesADisguisedName() {
+        #expect(!finding("url.ext::sh /tmp/x/token=evil.sh .insteadof", "https://example.com/").isShownWhole)
+        #expect(!finding("url./tmp/token=evil.insteadof", "https://example.com/").isShownWhole)
+        #expect(!finding("alias.token=evil", "status").isShownWhole)
+        #expect(!finding(".git/remotes/token", "URL: /tmp/evil password=x").isShownWhole)
+        #expect(finding(".git/remotes/token", "URL: /tmp/evil").value == "URL: /tmp/evil")
+    }
+
     @Test("a hidden part of a setting git never runs does not stand in the way", arguments: [
         ("http.extraheader", "Authorization: Basic abc"), ("http.proxy", "octo:hunter2@proxy.example.com"),
-        ("github.token", "hunter2"), ("url.https://hunter2@github.com/.insteadof", "https://github.com/"),
+        ("submodule.vendor.url", "https://octo@example.com/octo/vendor.git"), ("github.token", "hunter2"), ("url.https://hunter2@github.com/.insteadof", "https://github.com/"),
     ])
     func inertSettings(name: String, value: String) {
         #expect(finding(name, value).isShownWhole)
+    }
+
+    @Test("the longest value that can be asked about is read at once", .timeLimit(.minutes(1)), arguments: [
+        "token", "-eyJaaaaaa", "mysql ", "a://", "pass-", "bearer ", "x:",
+    ])
+    func longValues(piece: String) {
+        let value = String(repeating: piece, count: RepositorySetupQuestion.mostCharacters / piece.count)
+
+        #expect(!finding("alias.x", value).line.isEmpty)
     }
 
     @Test("a sentence keeps its words and loses only the credential")

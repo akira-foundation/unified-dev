@@ -10,7 +10,8 @@ public struct RepositorySetupFinding: Sendable, Hashable {
         let shownValue = SettingSecrets.hidden(in: entry.value ?? "", of: entry)
         name = HiddenText.revealed(shownName.text)
         value = HiddenText.revealed(shownValue.text)
-        isShownWhole = !shownValue.hidesSomething || SettingSecrets.isInert(entry)
+        isShownWhole = (!shownName.hidesSomething || SettingSecrets.isNamedByAddress(entry))
+            && (!shownValue.hidesSomething || SettingSecrets.isInert(entry))
     }
 
     init(hook: RepositoryHooks.Hook) {

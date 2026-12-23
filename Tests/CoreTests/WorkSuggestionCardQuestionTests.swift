@@ -40,6 +40,25 @@ struct WorkSuggestionCardQuestionTests {
         #expect(WorkSuggestionCard.offers(for: project, in: context(question)).map(\.action) == [.newWorkspace, .dismiss])
     }
 
+    @Test("while the question shows, the sentence kept with the suggestion does not, and a settled card has no question")
+    func statusLine() {
+        let kept = WorkSuggestion(
+            stored: WorkSuggestionID("kept"), workspaceID: nil, sessionID: SessionID("chat"), anchorSeq: nil,
+            title: "Keep the last row", why: "It is dropped.", prompt: "Keep it.", target: .folder("/tmp/parsekit"),
+            state: .pending, failure: WorkSuggestionWording.setupAsksFirst, createdAt: Date(), decidedAt: nil
+        )
+        let dismissed = WorkSuggestion(
+            stored: kept.id, workspaceID: nil, sessionID: kept.sessionID, anchorSeq: nil,
+            title: kept.title, why: kept.why, prompt: kept.prompt, target: kept.target,
+            state: .dismissed, failure: nil, createdAt: Date(), decidedAt: nil
+        )
+
+        #expect(WorkSuggestionCard.statusLine(for: kept, in: context(question)) == nil)
+        #expect(WorkSuggestionCard.statusLine(for: kept, in: context(nil)) == WorkSuggestionWording.setupAsksFirst)
+        #expect(WorkSuggestionCard.question(for: dismissed, in: context(question)) == nil)
+        #expect(WorkSuggestionCard.statusLine(for: dismissed, in: context(question)) == "Dismissed")
+    }
+
     @Test("the card says when the setup changed after the question")
     func saysWhatChanged() {
         let again = RepositorySetupQuestion(findings: question.findings, hasChanged: true, approval: question.approval)

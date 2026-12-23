@@ -71,8 +71,11 @@ struct RepositorySetupQuestionTests {
         #expect(Set(asked.findings.map(\.name)) == [
             "core.sshcommand", "alias.st", "core.hookspath", "post-checkout hook", "pre-commit hook",
         ])
+        let once = await WorkSuggestionLaunch.admit(repo.path, profileID: .initial, with: manager)
+
         #expect(!asked.hasChanged)
         #expect((try? added.get()) != nil, "\(added)")
+        #expect((try? once.get()) != nil, "a project already here is not asked about again: \(once)")
     }
 
     @Test("a setting in an included file is shown, whether or not its condition holds yet", arguments: [
@@ -157,7 +160,8 @@ struct RepositorySetupQuestionTests {
         defer { repo.cleanUp() }
         try await repo.configure(setting)
 
-        let refusal = await Git.ownSetup(of: repo.path).refusal(approving: nil)
+        let setup = await Git.ownSetup(of: repo.path)
+        let refusal = setup.refusal(approving: setup.approval)
 
         #expect(refusal != nil)
         #expect(refusal?.question == nil)

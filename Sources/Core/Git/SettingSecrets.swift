@@ -12,7 +12,7 @@ enum SettingSecrets {
     private static let value = #"(?<secret>"(?!\$\w+"|\$\{\w+\}")[^"]*"|'[^']*'|(?!\$\(|\$\w|\$\{)"# + word + "+)"
     private static let secretName =
         #"(?:token|secret|password|passwd|passphrase|(?<!ask)pass|pwd|(?<![A-Za-z])pat(?![A-Za-z])|(?<![A-Za-z])auth(?![A-Za-z])|(?:account|shared|encryption)[_-]?key|api[_-]?key|access[_-]?key|private[_-]?key|oauth|cookie)"#
-        + #"(?![A-Za-z0-9_-]*(?:command|cmd|file|program|helper))"#
+        + #"(?![A-Za-z0-9_-]{0,40}(?:command|cmd|file|program|helper))"#
 
     private static let standalone = [
         #"(?i)(?<![a-z0-9+-])(?!ssh://[^/:@\s]*@)[a-z][a-z0-9+-]*://(?<secret>[^/\s'"?#]*)@"#,
@@ -29,12 +29,12 @@ enum SettingSecrets {
     private static let labelled = [
         #"(?i)authorization["']?\s*[:=]\s*(?:(?:basic|bearer|token|digest|negotiate)\s+)?"# + value,
         #"(?i)\bbearer\s+"# + value,
-        #"(?i)"# + secretName + #"[A-Za-z0-9_-]*["']?\s*[:=]\s*"# + value,
+        #"(?i)"# + secretName + #"[A-Za-z0-9_-]{0,40}["']?\s*[:=]\s*"# + value,
         #"(?i)--?"# + secretName + #"\s+"# + value,
         #"\b(?<secret>[A-Za-z0-9]{40,}={0,2})(?![A-Za-z0-9])"#,
         #"(?i)\bsshpass\s+-p\s*"# + value,
         #"(?i)(?:(?<!\S)-u\s*|--(?:proxy-)?user[= ]\s*)(?<secret>"[^":]+:[^"]*"|'[^':]+:[^']*'|[^\s'":]+:"# + word + "+)",
-        #"(?i)\b(?:mysql|mariadb)[a-z]*\b.*?\s-p(?<secret>[^\s'"]+)"#,
+        #"(?i)\b(?:mysql|mariadb)[a-z]*\b.{0,200}?\s-p(?<secret>[^\s'"]+)"#,
     ].map(compiled)
 
     static func hidden(in text: String) -> Shown {
@@ -54,12 +54,18 @@ enum SettingSecrets {
         hiding(standalone, in: sentence).text
     }
 
+    static func isNamedByAddress(_ entry: RepositoryConfigEntry) -> Bool {
+        entry.subsection.map(RepositoryPlainSettings.isNetworkAddress) ?? false
+    }
+
     static func isInert(_ entry: RepositoryConfigEntry) -> Bool {
-        ["http", "url"].contains(entry.section) || isSecret(entry)
+        guard !entry.section.isEmpty else { return false }
+        if entry.variable == "url", let value = entry.value { return RepositoryPlainSettings.isNetworkAddress(value) }
+        return ["http", "url"].contains(entry.section) || isSecret(entry)
     }
 
     private static func isSecret(_ entry: RepositoryConfigEntry) -> Bool {
-        guard !["alias", "pager"].contains(entry.section), !entry.variable.hasSuffix("command") else { return false }
+        guard !["", "alias", "pager"].contains(entry.section), !entry.variable.hasSuffix("command") else { return false }
         return entry.variable.range(
             of: #"(?:password|passwd|passphrase|(?<![a-z])pass|smtppass|token|secret|api-?key|cookie|oauth)$"#,
             options: .regularExpression
