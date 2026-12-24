@@ -54,7 +54,9 @@ enum AgentAccountChoiceColumns {
             """
         }
 
-        var drop: String { "ALTER TABLE \(parent) DROP COLUMN account_id;" }
+        func dropColumn(in db: SQLiteDatabase) throws {
+            try DroppedColumn.drop("account_id", from: parent, in: db)
+        }
     }
 
     static let repos = Table(name: "repo_agent_accounts", owner: "repo_id", parent: "repos")
@@ -84,14 +86,14 @@ enum AgentAccountChoiceColumns {
                 """,
                 in: db
             )
-            try db.execute(workspaces.drop)
+            try workspaces.dropColumn(in: db)
         }
         try db.execute(repos.createTable)
         guard try columns(of: repos.parent, in: db).contains("account_id") else { return }
         try registerDefaults(named: repos, in: db, homes: &homes)
         try LostAgentAccountChoices.record(stranded: repos.stranded, in: db)
         try db.execute(repos.carry)
-        try db.execute(repos.drop)
+        try repos.dropColumn(in: db)
     }
 
     static func forgetWorkspaceChoices(_ db: SQLiteDatabase) throws {

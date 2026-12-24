@@ -182,7 +182,7 @@ struct AgentAccountChoiceMigrationTests {
         let raw = try SQLiteDatabase(path: path)
         try reinstateOldColumns(raw)
         try raw.run("UPDATE repos SET account_id = ? WHERE id = ?", [.text(claude.id), .text(repo.id)])
-        try raw.execute("CREATE INDEX repos_account ON repos(account_id);")
+        try raw.execute("ALTER TABLE repos ADD COLUMN account_copy AS (account_id);")
         try raw.setUserVersion(0)
 
         #expect(throws: (any Error).self) { _ = try Store(path: path) }
@@ -192,7 +192,7 @@ struct AgentAccountChoiceMigrationTests {
         #expect(try columns(after, of: "repos").contains("account_id"))
         #expect(try after.readUserVersion() == 0)
 
-        try after.execute("DROP INDEX repos_account;")
+        try after.execute("ALTER TABLE repos DROP COLUMN account_copy;")
         let reopened = try Store(path: path)
         #expect(try await reopened.agentAccountChoices().repos[repo.id] == [.claudeCode: claude.id])
         #expect(!(try columns(try SQLiteDatabase(path: path), of: "repos").contains("account_id")))
