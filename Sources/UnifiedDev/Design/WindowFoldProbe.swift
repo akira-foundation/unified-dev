@@ -15,6 +15,7 @@ enum WindowFoldProbe {
     private struct Look {
         var width: CGFloat
         var floor: CGFloat
+        var filled: CGFloat
         var columns: [ArchivedColumnsProbe.Drawn.Column]
         var ownerHidSidebar: Bool
 
@@ -23,6 +24,7 @@ enum WindowFoldProbe {
             window.layoutIfNeeded()
             width = window.contentRect(forFrameRect: window.frame).width
             floor = window.contentMinSize.width
+            filled = window.contentView?.mainSplitView()?.frame.width ?? 0
             columns = ArchivedColumnsProbe.measure(window).columns
             ownerHidSidebar = app.isSidebarHidden
         }
@@ -35,6 +37,7 @@ enum WindowFoldProbe {
             .object([
                 "width": .number(Double(width)),
                 "floor": .number(Double(floor)),
+                "filled": .number(Double(filled)),
                 "ownerHidSidebar": .bool(ownerHidSidebar),
                 "columns": .array(columns.map {
                     .object([
@@ -78,6 +81,9 @@ enum WindowFoldProbe {
             report[name] = look.json
             photograph(window, to: directory.appendingPathComponent("\(name).png"))
             if !look.drawsCentre { failures.append("\(name): the centre column is not drawn") }
+            if abs(look.filled - look.width) > 1 {
+                failures.append("\(name): the columns are \(look.filled) wide in a window of \(look.width)")
+            }
             if look.drawsCentre, look.columns[1].ink < blankInk {
                 failures.append("\(name): the centre column is blank, ink \(look.columns[1].ink)")
             }
@@ -138,10 +144,10 @@ enum WindowFoldProbe {
         await pause()
         resize(to: withoutSidebar)
         await pause()
-        split?.toggleSidebar(nil)
-        let native = await look("04-shown-by-the-split-view")
-        check(native.drawsSidebar, "the split view's own toggle did not bring the sidebar back")
-        check(!native.ownerHidSidebar, "the split view's own toggle was not taken as the owner's")
+        check(pressSidebarButton(in: window), "the toolbar has no sidebar button")
+        let native = await look("04-shown-by-the-toolbar-button")
+        check(native.drawsSidebar, "the toolbar's button did not bring the sidebar back")
+        check(!native.ownerHidSidebar, "the toolbar's button was not taken as the owner's")
 
         resize(to: withSidebar)
         await pause()
@@ -201,6 +207,22 @@ enum WindowFoldProbe {
         report["failures"] = .strings(failures)
         harness.write(.object(report), echo: true)
         exit(failures.isEmpty ? 0 : 1)
+    }
+
+    private static func pressSidebarButton(in window: NSWindow) -> Bool {
+        let button = window.toolbar?.items.first { $0.itemIdentifier.rawValue.hasSuffix("navigationSplitView.toggleSidebar") }
+        guard let view = button?.view, view.window === window else { return false }
+        let place = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )
+        }
+        guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else { return false }
+        window.postEvent(up, atStart: false)
+        window.sendEvent(down)
+        return true
     }
 
     private static func makeWorkspace(at root: URL, app: AppModel, store: Store) async throws -> Workspace {
