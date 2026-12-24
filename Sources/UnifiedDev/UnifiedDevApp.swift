@@ -88,6 +88,7 @@ struct UnifiedDevApp: App {
         if IdleProbe.isRequested { IdleProbe.schedule() }
         #if DEBUG
         if BusyProbe.isRequested { BusyProbe.schedule() }
+        if StartHoldProbe.isRequested { StartHoldProbe.schedule() }
         #endif
         if BrowserToolbarProbe.isRequested { BrowserToolbarProbe.schedule() }
 
