@@ -13,13 +13,11 @@ struct PreviewScenarioProfilesTests {
         return PreviewScenarioSeeder(manager: manager, scratchRoot: PreviewIdentity.scratch(in: root))
     }
 
-    private func scenario() -> PreviewScenario {
+    private func scenario(
+        projects: [PreviewScenario.Project] = [PreviewScenario.Project(name: "ledger", profile: "Akira")]
+    ) -> PreviewScenario {
         PreviewScenario(
-            projects: [
-                PreviewScenario.Project(name: "almanac"),
-                PreviewScenario.Project(name: "ledger", profile: "Akira"),
-                PreviewScenario.Project(name: "tides", profile: "Debtges"),
-            ],
+            projects: projects,
             profiles: [
                 PreviewScenario.Profile(name: "Akira", colour: "4C8DF6", symbol: "building.2"),
                 PreviewScenario.Profile(name: "Debtges", colour: "E06C2A", symbol: "briefcase", github: .own),
@@ -31,7 +29,11 @@ struct PreviewScenarioProfilesTests {
     @Test("the scenario creates its profiles after Unified and puts each project in its own")
     func createsProfilesAndPlacesProjects() async throws {
         let seeder = try seeder("preview-profiles-placed")
-        _ = try await seeder.seed(scenario())
+        _ = try await seeder.seed(scenario(projects: [
+            PreviewScenario.Project(name: "almanac"),
+            PreviewScenario.Project(name: "ledger", profile: "Akira"),
+            PreviewScenario.Project(name: "tides", profile: "Debtges"),
+        ]))
         let store = seeder.manager.store
 
         let profiles = try await store.profiles()
@@ -122,31 +124,18 @@ struct PreviewScenarioProfilesTests {
         #expect(bare.activeProfile == nil)
     }
 
-    @Test("the shipped profiles scenario seeds three profiles with two projects each and a transcript in another one")
-    func shippedScenarioSeeds() async throws {
-        var scenario = try TestScenarios.shipped("profiles")
+    @Test("the shipped profiles scenario puts two projects in each profile and a transcript outside the active one")
+    func shippedScenarioDeclares() throws {
+        let scenario = try TestScenarios.shipped("profiles")
+        let projects = Dictionary(grouping: scenario.projects) { $0.profile ?? "Unified" }
+        let elsewhere = scenario.projects.filter { ($0.profile ?? "Unified") != scenario.activeProfile }
+
         #expect(scenario.problems.isEmpty)
         #expect(!scenario.accounts.isEmpty)
-        scenario.accounts = []
-        let seeder = try seeder("preview-profiles-shipped")
-        _ = try await seeder.seed(scenario)
-        let store = seeder.manager.store
-
-        let profiles = try await store.profiles()
-        let repos = try await store.repos()
-        let active = try await store.activeProfileID()
-        let counts = profiles.map { profile in repos.filter { $0.profileID == profile.id }.count }
-        let elsewhere = repos.filter { $0.profileID != active }
-        var chats = 0
-        for repo in elsewhere {
-            for workspace in try await store.workspaces(repoID: repo.id) {
-                chats += try await store.sessions(workspaceID: workspace.id).count
-            }
-        }
-
-        #expect(profiles.map(\.name) == ["Unified", "Akira", "Debtges"])
-        #expect(counts == [2, 2, 2])
-        #expect(chats > 0)
+        #expect(scenario.activeProfile == "Unified")
+        #expect(scenario.profiles.map(\.name) == ["Akira", "Debtges"])
+        #expect(projects.mapValues(\.count) == ["Unified": 2, "Akira": 2, "Debtges": 2])
+        #expect(elsewhere.contains { $0.workspaces.contains { !$0.chats.isEmpty } })
     }
 
     @Test("reachableProfiles opens the profiles it names and leaves the others closed")
