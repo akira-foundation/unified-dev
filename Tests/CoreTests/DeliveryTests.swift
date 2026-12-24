@@ -783,6 +783,8 @@ struct CanvasCommentQueueDeliveryTests {
         #expect(Delivery.waitsForSetup(in: [comment("c"), message("m")], hold: .setup))
         #expect(!Delivery.waitsForSetup(in: [message("m")], hold: .none))
         #expect(!Delivery.waitsForSetup(in: [message("m")], hold: .turn))
+        #expect(!Delivery.waitsForSetup(in: [message("m")], hold: .question))
+        #expect(!Delivery.waitsForSetup(in: [tried, message("n")], hold: .setup))
         #expect(!Delivery.waitsForSetup(in: [tried], hold: .setup))
         #expect(!Delivery.waitsForSetup(in: [comment("c")], hold: .setup))
         #expect(!Delivery.waitsForSetup(in: [], hold: .setup))

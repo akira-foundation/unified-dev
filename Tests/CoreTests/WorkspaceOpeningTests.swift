@@ -43,7 +43,7 @@ struct WorkspaceOpeningTests {
         await run.reaches(.finish)
 
         run.approve()
-        await run.reaches(.approvedSetup)
+        await run.reaches(.approvedSetupEnd)
 
         #expect(run.log == [
             "setup", "launched", "finished in pane", "approved setup started", "approved setup ended",
@@ -68,6 +68,37 @@ struct WorkspaceOpeningTests {
         #expect(!run.log.contains("launched"))
     }
 
+    @Test("closing the workspace while the launch waits for an approved setup does not launch")
+    func closingWhileWaiting() async {
+        let run = OpeningRun()
+        run.begin(holding: .prepare)
+        await run.reaches(.prepare)
+        run.approve(holdingSetup: true)
+        await run.reaches(.approvedSetup)
+        run.release(.prepare)
+        await run.reaches(.prepared)
+
+        run.opening.cancel()
+        run.release(.approvedSetup)
+        await run.reaches(.finish)
+
+        #expect(run.log == ["approved setup started", "approved setup cancelled", "finished without a pane"])
+    }
+
+    @Test("opening again gives up the first launch, so one agent starts")
+    func openingTwice() async {
+        let run = OpeningRun()
+        run.begin(holding: .prepare)
+        await run.reaches(.prepare)
+
+        run.begin()
+        await run.reaches(.finish)
+        run.release(.prepare)
+        await run.reaches(.finish)
+
+        #expect(run.log == ["setup", "launched", "finished in pane", "finished without a pane"])
+    }
+
     @Test("closing the workspace before the launch does not launch")
     func closingBeforeTheLaunch() async {
         let run = OpeningRun()
@@ -88,6 +119,7 @@ private final class OpeningRun {
 
     let opening = WorkspaceOpening()
     private(set) var log: [String] = []
+    private var state = SetupState.pending
     private var signals: [Point: AsyncStream<Void>.Continuation] = [:]
     private var arrivals: [Point: AsyncStream<Void>] = [:]
     private var held: [Point: CheckedContinuation<Void, Never>] = [:]
@@ -107,7 +139,9 @@ private final class OpeningRun {
                 signals[.prepared]?.yield()
             },
             setup: { [self] _ in
-                if !log.contains("approved setup ended") { log.append("setup") }
+                guard state.runsAsTheWorkspaceOpens(hasScript: true, hasSubmodules: false) else { return }
+                log.append("setup")
+                state = .succeeded
             },
             launch: { [self] in
                 await arrive(at: .launch, holding: point == .launch)
@@ -127,6 +161,7 @@ private final class OpeningRun {
             if !holds { log.append("approved setup ended") }
             await arrive(at: .approvedSetup, holding: holds)
             if holds { log.append(Task.isCancelled ? "approved setup cancelled" : "approved setup ended") }
+            state = .succeeded
             signals[.approvedSetupEnd]?.yield()
         }
     }

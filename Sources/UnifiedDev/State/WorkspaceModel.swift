@@ -915,8 +915,9 @@ final class WorkspaceModel {
     }
 
     private func runFirstSetup(_ settings: RepoSettings, repo: Repo) async {
-        guard let manager = app.manager, workspace.setupState == .pending,
-              settings.setupScript != nil || Git.hasSubmodules(in: workspace.path) else { return }
+        guard let manager = app.manager, workspace.setupState.runsAsTheWorkspaceOpens(
+            hasScript: settings.setupScript != nil, hasSubmodules: Git.hasSubmodules(in: workspace.path)
+        ) else { return }
         let succeeded = await stream(setupIn: repo, through: manager)
 
         guard !Task.isCancelled else { return }
