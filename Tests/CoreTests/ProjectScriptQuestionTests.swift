@@ -78,4 +78,22 @@ struct ProjectScriptQuestionTests {
         #expect(question.text.contains("file tools/go.sh") && question.text.contains("file tools/stay.sh"))
         #expect(question.items.count == 3)
     }
+
+    @Test("a run that found no script file is not a run of the script")
+    func missingFileIsNotARun() async throws {
+        let fixture = try await SuggestedFolderFixture("missing-script")
+        defer { fixture.cleanUp() }
+        _ = await fixture.press()
+        let project = try #require(try await fixture.project())
+        let workspace = try #require(try await fixture.workspace())
+        try fixture.repo.write(".unifieddev/settings.toml", "[scripts]\nsetup_file = \"gone.sh\"\n")
+
+        try await fixture.store.update(workspaceID: workspace.id) { $0.apply(.worktreeRebuilt(hasSetupScript: true)) }
+        _ = await fixture.manager.runSetup(workspace: workspace, repo: project, port: 0) { _ in }
+        var rebuilt = try #require(try await fixture.workspace())
+        #expect(rebuilt.setupLog.contains("gone.sh"))
+        rebuilt.apply(.worktreeRebuilt(hasSetupScript: true))
+
+        #expect(!SetupRunOffer.hasRunSetup(setupState: rebuilt.setupState, log: rebuilt.setupLog))
+    }
 }

@@ -319,7 +319,7 @@ in its own doc comment.
 | Allow once / This session / Always allow / Deny / Deny and stop | permission card | **no** | `⌘↩` on the default |
 | Copy the subject of a permission ask | card menu | **no** | none |
 | Answer an agent's question | question card | **no** | `↩` on the default |
-| Run this repository's setup script again | failed or ignored setup row | yes | none |
+| Run this repository's setup script, or run it again | failed or ignored setup row | yes | none |
 | Ignore a failed setup, keeping its log | failed setup row | **no** | none |
 | Start a side chat, Reply | bar over a selection in a message | **no** | none |
 | Copy, Copy message, Copy message as Markdown | message menu | Copy only, in Edit | `⌘C` on Copy |

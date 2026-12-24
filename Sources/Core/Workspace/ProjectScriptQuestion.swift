@@ -82,6 +82,7 @@ extension WorkspaceManager {
 
     static func setupDidNotRun(log: String) -> Bool {
         let ending = log.suffix(1_000)
+        if let interrupted = SetupEvent.runInterrupted.note, ending.contains(interrupted) { return false }
         return [scriptsSkippedNote, setupChangedNote, approvalUnreadNote, scriptMissingNote].contains { ending.contains($0) }
     }
 }

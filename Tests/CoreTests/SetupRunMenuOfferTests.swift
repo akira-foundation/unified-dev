@@ -101,6 +101,21 @@ struct SetupRunMenuOfferTests {
         #expect(SetupRunOffer.hasRunSetup(setupState: rebuilt.setupState, log: rebuilt.setupLog))
     }
 
+    @Test("a first run the app did not live to finish counts as a run")
+    func interruptedAfterASkip() {
+        var interrupted = Workspace(repoID: RepoID("rig"), name: "Crane", branch: "crane", path: "/tmp/crane", baseBranch: "main")
+        interrupted.apply(.runSkipped(note: WorkspaceManager.setupChangedNote))
+        interrupted.apply(.runStarted)
+        interrupted.apply(.runInterrupted)
+        #expect(SetupRunOffer.hasRunSetup(setupState: interrupted.setupState, log: interrupted.setupLog))
+    }
+
+    @Test("a script that only quotes a note early in its output has run")
+    func aQuotedNoteIsNotTheOutcome() {
+        let log = WorkspaceManager.setupChangedNote + String(repeating: "\nrigged", count: 200)
+        #expect(SetupRunOffer.hasRunSetup(setupState: .succeeded, log: log))
+    }
+
     @Test("a project with no setup script offers nothing, opened or not")
     func noScriptNoItem() throws {
         let repo = Repo(name: "quay", path: try makeFolder(["README.md": "# Quay\n"]))
