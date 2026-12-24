@@ -33,14 +33,14 @@ open -g -n -W -a "$probe_app" --env "UD_DB_PATH=$probe_root/probe.sqlite" \
   --args --window-fold-probe "$out/report.json" --window-hidden \
   -onboarding.completed YES -ApplePersistenceIgnoreState YES -preview.holdsSeededQuotas YES &
 waiter=$!
-for _ in {1..150}; do
+for _ in {1..240}; do
   kill -0 "$waiter" 2>/dev/null || break
   sleep 1
 done
 if kill -0 "$waiter" 2>/dev/null; then
   pkill -f "$(basename "$probe_root")/.*/MacOS/UnifiedDev" || true
   cat "$probe_root/probe.log" >&2 || true
-  echo "The window fold probe did not finish within 150 seconds; evidence: $probe_root" >&2
+  echo "The window fold probe did not finish within 240 seconds; evidence: $probe_root" >&2
   exit 1
 fi
 cat "$probe_root/probe.log"

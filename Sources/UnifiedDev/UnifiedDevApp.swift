@@ -109,6 +109,16 @@ struct UnifiedDevApp: App {
         divider: 1
     )
 
+    static func columnLimits(_ widths: WindowWidths, sidebarCeiling: CGFloat) -> WindowColumnLimits {
+        widths.limits(
+            sidebarCeiling: sidebarCeiling,
+            idealSidebar: Metrics.sidebarWidth,
+            idealCentre: Metrics.centreColumnIdeal,
+            idealInspector: Metrics.inspectorWidth,
+            inspectorCeiling: Metrics.inspectorMaximum
+        )
+    }
+
     static func windowFloor(for model: AppModel) -> CGFloat {
         widths.minimum(withInspector: model.isInspectorPresented, hidesSidebar: model.isSidebarHidden)
     }
