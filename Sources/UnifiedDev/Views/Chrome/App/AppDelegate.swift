@@ -59,8 +59,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSUpdateDynamicServices()
         WindowCloseShortcut.apply()
         CentreTabCycleShortcut.apply()
+        InstalledApps.refreshIfStale()
 
         if !Snapshot.isDrivingTheWindow { WelcomeLaunch.presentIfNeeded() }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        InstalledApps.refreshIfStale()
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

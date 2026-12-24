@@ -3093,6 +3093,14 @@ public actor Store {
         return adopted
     }
 
+    func returnWorkSuggestionsToRemote(slug: String, from repoID: RepoID) throws {
+        try db.run(
+            "UPDATE work_suggestions SET target_kind = 'remote', target_value = ? "
+                + "WHERE target_kind = 'project' AND target_value = ? AND state = 'pending'",
+            [.text(slug), .text(repoID)]
+        )
+    }
+
     @discardableResult
     public func releaseWorkSuggestionClaims() throws -> Int {
         try db.run("UPDATE work_suggestions SET state = 'pending' WHERE state = 'starting'")
@@ -3527,10 +3535,20 @@ public actor Store {
         try db.run(SpendColumns.prune, [.double(day.timeIntervalSince1970)])
     }
 
-    public func forgetEverySpendTurn() throws {
+    public func repriceSpendTurns(pricedOn table: Date) throws -> Bool {
         try db.transaction {
-            try db.run(SpendColumns.forgetEveryTurn, [])
-            try db.run(SpendColumns.forgetEveryCursor, [])
+            let stored = try setting(SpendRetention.pricedOnKey)
+            guard SpendRetention.mustReprice(storedPricedOn: stored, table: table) else { return false }
+            if SpendRetention.countsCacheWritesAsInput(storedPricedOn: stored) {
+                try db.run(SpendColumns.takeCacheWritesOutOfInput, [.text(AgentKind.codex.rawValue)])
+            }
+            for row in try db.query(SpendColumns.models) {
+                guard let provider = row.string("provider").flatMap(AgentKind.init(rawValue:)),
+                      let model = row.string("model") else { continue }
+                try db.run(SpendColumns.reprice, SpendColumns.repricing(model, provider: provider))
+            }
+            try setSetting(SpendRetention.pricedOnKey, SpendRetention.stamp(of: table))
+            return true
         }
     }
 

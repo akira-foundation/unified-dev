@@ -140,24 +140,61 @@ struct ArchiveDecisionGateTests {
         #expect(failed.reportForArchiving(fresh: risky) == nil)
     }
 
-    @Test("a confirmed question accepts the tip it showed, not one that arrived while it was open")
-    func theShownTipIsWhatWasAccepted() {
-        var shown = risky
-        shown.branchTip = "shown"
-        var fresh = risky
-        fresh.branchTip = "moved"
+    @Test("a confirmed question accepts the losses it showed, not those that arrived while it was open")
+    func theShownLossesAreWhatWasAccepted() {
+        let shown = WorkspaceSafetyReport(untrackedFiles: ["shown.txt"])
+        let fresh = WorkspaceSafetyReport(untrackedFiles: ["moved.txt"])
         let workspace = request(checking: false).workspace
         let finished = ArchiveRequest(workspace: workspace, report: shown)
-        let failed = ArchiveRequest(workspace: workspace, report: shown, problem: ArchiveRequest.uncheckedOnConfirming)
-        let neverMeasured = ArchiveRequest(
-            workspace: workspace, report: WorkspaceSafetyReport(), problem: ArchiveRequest.uncheckedOnConfirming
+        let failed = ArchiveRequest(
+            workspace: workspace, report: shown, problem: ArchiveRequest.uncheckedOnConfirming
         )
 
-        #expect(finished.tipForArchiving(fresh: fresh) == "shown")
-        #expect(request(checking: true).tipForArchiving(fresh: fresh) == "moved")
-        #expect(failed.tipForArchiving(fresh: fresh) == "shown")
-        #expect(neverMeasured.tipForArchiving(fresh: fresh) == "moved")
-        #expect(finished.tipForArchiving(fresh: nil) == "shown")
+        #expect(finished.lossesShown(fresh: fresh) == shown)
+        #expect(finished.lossesShown(fresh: nil) == shown)
+        #expect(failed.lossesShown(fresh: fresh) == shown)
+        #expect(failed.lossesShown(fresh: nil) == nil)
+        #expect(request(checking: true).lossesShown(fresh: fresh) == fresh)
+        #expect(request(checking: true).lossesShown(fresh: nil) == nil)
+    }
+
+    @Test("as many commits as were shown, but not the same ones, ask again")
+    func swappedCommitsAskAgain() {
+        var shown = WorkspaceSafetyReport(unpushedCommits: 1)
+        shown.unpushedSHAs = ["first"]
+        var fresh = WorkspaceSafetyReport(unpushedCommits: 1)
+        fresh.unpushedSHAs = ["second"]
+        let shownRequest = ArchiveRequest(
+            workspace: request(checking: false).workspace, report: shown,
+            hazards: ArchiveHazards(isDeletingBranch: true)
+        )
+
+        let changed = ArchiveDecisionGate.resolve(
+            pressedWhileChecking: false, request: shownRequest, report: fresh, isAgentMidTurn: false
+        )
+        let unchanged = ArchiveDecisionGate.resolve(
+            pressedWhileChecking: false, request: shownRequest, report: shown, isAgentMidTurn: false
+        )
+
+        guard case .ask(let again) = changed else {
+            Issue.record("a commit that was never shown did not ask again")
+            return
+        }
+        #expect(again.report == fresh)
+        #expect(unchanged == .archive)
+    }
+
+    @Test("asking again after the archive script remembers that it ran")
+    func askingAgainRemembersTheScript() {
+        var shown = WorkspaceSafetyReport(untrackedFiles: ["left.txt"])
+        shown.archiveScriptHasRun = true
+        let afterTheScript = ArchiveRequest(workspace: request(checking: false).workspace, report: shown)
+
+        let again = afterTheScript.reconfirmation(
+            isAgentMidTurn: false, report: WorkspaceSafetyReport(untrackedFiles: ["left.txt", "new.txt"])
+        )
+
+        #expect(again?.report.archiveScriptHasRun == true)
     }
 
     @Test("an agent already named as a loss when the question was asked is not asked about twice")

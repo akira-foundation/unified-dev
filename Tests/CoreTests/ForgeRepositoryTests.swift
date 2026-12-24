@@ -28,8 +28,8 @@ struct ForgeRepositoryTests {
     @Test(
         "GitHub, and any host nothing claims, stay with GitHub",
         arguments: [
-            "git@github.com:akira-foundation/unified-dev-swift.git",
-            "https://github.com/akira-foundation/unified-dev-swift",
+            "git@github.com:akira-foundation/unified-dev.git",
+            "https://github.com/akira-foundation/unified-dev",
             "https://github.example.com/team/app.git",
             "git@bitbucket.org.example.com:team/app.git",
         ]

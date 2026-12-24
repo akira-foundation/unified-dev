@@ -125,6 +125,23 @@ struct ArchiveSequenceTests {
         #expect(silent.refusal == request.refusal)
     }
 
+    @Test("asking again about a branch that will be kept does not call its commits lost")
+    func aKeptBranchIsNotCalledLost() {
+        var fresh = WorkspaceSafetyReport(untrackedFiles: ["late.txt"], unpushedCommits: 1)
+        fresh.unpushedSHAs = ["held"]
+        let question = ArchiveSequence.changedWhileArchiving(
+            workspace, fresh: fresh, deleteBranch: false, hazards: ArchiveHazards(isDeletingBranch: true),
+            stoppedCommands: [], allowsConfirmation: true
+        )
+
+        guard case .offer(let request)? = question.updates.first else {
+            Issue.record("nothing was asked")
+            return
+        }
+        #expect(request.losses == ["1 untracked file: late.txt"])
+        #expect(request.message.contains("the branch is kept."))
+    }
+
     @Test("a canvas loss that appeared after the answer is offered before anything is removed")
     func canvasLossAfterTheAnswer() {
         let stopped = [Subagent(id: SubagentID("build"), description: "swift build", taskType: "local_bash")]

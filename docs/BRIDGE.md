@@ -953,48 +953,121 @@ anything can start, so nothing starts on text the owner could not read.
 
 **Nothing on the bridge starts a suggestion.** The buttons do: New Workspace goes through
 `AgentWorkspaceLaunch`, the path `workspace_start` takes, with the suggesting workspace as
-the new one's parent, so that workspace's ceiling counts it; Here goes through `CrewLaunch`, the path
+the new one's parent when the owner started it, so that workspace's ceiling counts it; Here goes through `CrewLaunch`, the path
 `agent_start` takes, as a subagent of the chat that suggested it, under the same three rules;
 Add Project and Start runs the Add Project check first; Open as Draft, in the context menu and as a
-button where New Workspace cannot be offered, fills the New Workspace draft.
+secondary button in a workspace an agent started, fills the New Workspace draft.
 The press is the approval, and the brakes those tools have apply to it: a refusal puts the card
 back with the reason and when to try again. `Store.claimWorkSuggestion` moves the row from pending
 to starting in one statement, so two quick presses start it once, and a press that arrives after
 `work_withdraw` is refused with "Withdrawn by the agent".
 
-**A card in a workspace an agent started offers Here and Open as Draft, and no New Workspace.**
-With one role that workspace can call `work_suggest` like any other, and New Workspace there would
-cut a grandchild, which `workspace_start` refuses off the caller's row. The card is not that tool
-and nothing would stop it, so `WorkSuggestionCard.offers` drops the button when the suggesting
-workspace's row names a parent. In its place the card shows Open as Draft as a button, the same
-action as the entry in the card's context menu: it fills the New Workspace composer with the prompt
-and the owner cuts a workspace of their own from it. It is the prominent button when nothing else
-is, which is work in another project, or work in this one from a subagent's chat, where Here is
-not offered; beside Here it is the secondary one.
+**A card in a workspace an agent started starts the work with one press, as the owner's.** With one
+role that workspace can call `work_suggest` like any other, and `workspace_start` refuses it a
+grandchild off the caller's row, which stays: an agent there cannot start a workspace by itself. The
+card is not that tool. Its press is the owner's decision, so it offers New Workspace, and Add Project
+and Start for a folder, exactly as it does anywhere else, and the press starts the workspace
+straight away with the card's prompt. `WorkSuggestionLaunch` gives that workspace the origin of a
+workspace the owner started from outside a chat, `.ownerClient`, rather than naming the suggesting
+workspace as its parent: `created_by` reads `owner` in `whoami` and `workspace_list`, it counts
+against the owner's rate and not against the suggesting workspace's ceiling, and it may start
+workspaces of its own like any workspace the owner made. The suggesting chat is still told when
+its first turn ends. A card from a workspace the owner started keeps that workspace as the parent.
 
-Work in a folder that is not a project yet offers nothing but Dismiss there, because Add Project
-and Start is New Workspace with a registration in front of it, and a draft needs a project to
-open in. The card says so in place of its usual line, and tells the owner to add the folder with
-Add Project and start the work from there, so a card with one button is never left without a
-reason. A repository only on GitHub already says it has to be cloned first, wherever it was
-suggested from; once it is cloned and added, the card becomes work in that project and offers Open
-as Draft like any other.
+Open as Draft stays on that card as a secondary button, the same action as the entry in the context
+menu, for an owner who wants to edit the prompt before anything starts.
 
 The agent is told the same thing. When the calling workspace was started by an agent, the `note`
-in the `work_suggest` answer says the card cannot start a new workspace with one click and names the way the owner starts it:
-Open as Draft for work in a project, with Here beside it for work in its own, and Add Project for a
-folder. It asks the agent not to promise the owner a card that starts a new workspace with a click.
+in the `work_suggest` answer says it cannot start a workspace itself with `workspace_start`, that
+one press of the owner's on the card starts the work as a workspace of the owner's own, which
+button that is, and that Open as Draft is there for editing first, so the agent tells the owner the
+card is waiting for a press rather than that the session cannot be opened.
 A card for work in another project that has since been removed from Unified Dev offers no Open
 as Draft, neither as a button nor in its context menu, because there is no project left to open a
 draft in; its line names the project as no longer in Unified Dev.
 
-Add Project and Start refuses more than Add Project does, because an agent chose the folder. A
-folder inside a repository is refused rather than adding the repository around it. So is a
-repository with an executable hook that is not a sample, or whose own configuration (local or
-worktree scope, included files counted) holds any key beyond the plain ones git writes itself: the
-`core` settings `git init` records, `remote.<name>.url` and `.fetch`, `branch.<name>.remote` and
-`.merge`, `init.defaultBranch`, `user.name`, `user.email` and the two `extensions` a repository
-format needs. The card tells the owner to add it with Add Project if they trust it.
+Add Project and Start asks more than Add Project does, because an agent chose the folder. A folder
+inside a repository is refused rather than adding the repository around it. A repository's own
+configuration (local and worktree scope, and every file it includes, whether or not the condition of
+an `includeIf` holds yet) and its executable hooks are read first, because both can run commands.
+
+Settings that cannot run anything pass without a question. `RepositoryPlainSettings` holds the list,
+key by key, and looks at the value where the value decides:
+
+- what `git init`, `git clone`, `git branch`, `git sparse-checkout`, `git worktree` and `git
+  maintenance` write, and the everyday `fetch`, `pull`, `push` and line ending preferences;
+- `core.untrackedCache` and `feature.manyFiles`, which turns on that, `index.skipHash` and
+  `index.version=4`, and nothing else;
+- `core.fsmonitor` as a boolean, which is git's own monitor. A path there is a program, and asks;
+- `branch.<name>.gh-merge-base`, `remote.<name>.gh-resolved`, `branch.<name>.vscode-merge-base` and
+  `branch.<name>.unifieddev-base-remote`, which git itself does not read;
+- `remote.<name>.url` and `.pushurl` when they are `https`, `http`, `ssh` or `git` addresses. A
+  transport helper such as `ext::` runs a program, and a push to a path on this Mac runs that
+  repository's hooks, so both ask;
+- `branch.<name>.remote`, `.pushRemote` and the other keys that name a remote, when they name one the
+  repository gives an address, or are such an address themselves.
+
+Anything else asks, a key nobody has heard of included, and so does a remote or branch whose name
+starts with a dash. The card lists all of it at once, whole names and whole values, with the hooks
+found in the repository and in `core.hooksPath` and any remote written the old way in `.git/remotes` or
+`.git/branches`, and everything else the folder can run, below, and offers **Add Anyway** beside Dismiss. Characters
+that would hide or reorder the text are written out as `\u{202E}`. A relative `core.hooksPath` is listed as the
+main checkout has it, and an included file that does not exist yet shows as its include line alone.
+
+**The card shows everything the folder can run before it is added.** `Git.folderSetup(of:)` reads, beside
+the settings above and the text of the hooks:
+
+- the project's setup and archive scripts, as the text that would run;
+- the configuration an agent loads from the folder;
+- the files in the folder those name, with their contents, and the ones those name in turn. A compiled
+  program is shown by its size and digest;
+- the settings and hooks of every repository inside the folder. Each line says where it was found.
+
+Run scripts are not on the list: one marked `autostart` has its own question, which compares the text
+of the command, and the others wait for a click. Reading all this runs nothing from the folder: git is
+only asked `rev-parse` and `config --list`, and `FolderSetupQuestionTests` holds that.
+
+What is listed can start more than it names: a package manager runs the scripts of its packages, `make` a
+Makefile, and a path put together from variables cannot be followed. The card says so.
+
+When there is a setup or archive script the card also offers **Add Without Scripts**, which approves the
+rest and leaves both unrun. Run Setup then shows the setup script and asks, and so does archiving with the
+archive script.
+
+**What was approved is compared again where it runs.** The approval is kept with the project, as
+`FolderApprovalRecord`, one digest for each thing shown:
+
+- until its first workspace has started, the folder and the new worktree are compared with it before
+  anything of theirs runs. Anything not approved puts the question back on the card, and takes out the
+  project if that press added it. What could not be read leaves the folder to Add Project;
+- the setup script is compared immediately before each run, and the archive script before each archive. A
+  difference runs nothing. Run Setup shows what differs and asks; for the archive script an alert does,
+  and offers to archive without it. Only the owner can answer either, and what cannot be shown whole there
+  is not offered for approval;
+- a project the owner added is not compared with anything, and choosing the folder in Add Project makes it
+  one. Starting a workspace by hand, once it works, ends the first comparison above and leaves the second. A
+  suggestion to start the project's orchestrator waits for the first start.
+
+**Add Anyway covers what the card showed and nothing else.** The question carries a fingerprint of the
+folder, of every setting read, of the contents of each hook and program and of every repository inside. The press hands it back and the setup is
+read again. When anything differs, what is there now is judged from the start: it asks again and says it
+changed, is refused, or passes when nothing that asks is left. An approval given on a card is
+never used for another folder. The question goes when Unified Dev quits, after
+which the card offers Add Project and Start again. A folder the owner has made a project since, or one that
+has started its first workspace, is not asked about, the same as a suggestion for a project already here. No bridge tool takes an approval, so an agent cannot
+give one.
+
+**Credentials are hidden before the question exists.** `SettingSecrets` replaces them with `<hidden>`
+in names and in values: the user part of an address, an authorisation header, a key called token or
+password, a password handed to a command. The suggestion's row keeps only a sentence with no setting in
+it, and every refusal is stripped of credentials on its way there. A change in a hidden part still
+changes the fingerprint.
+
+Some things stay a refusal with no Add Anyway, because the owner could not be shown what they would
+be approving: anything above that cannot be read or listed, a search for repositories that passes 400,000
+entries, 200 repositories or 15 seconds, more than 20,000 characters or 1,000 lines to show, and a
+setting or script that holds what looks like a credential, because the hidden part could be the command.
+The card says to add the repository with Add Project if they trust it.
 
 `work_suggest` refuses a title, reason or prompt holding Unicode tag characters or direction
 controls, which would show the owner one text on the card and hand the agent another, and counts

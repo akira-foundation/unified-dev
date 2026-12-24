@@ -136,7 +136,7 @@ extension AppModel {
             deleteBranch: deleteBranch,
             force: false,
             report: report,
-            measuredTip: report.branchTip,
+            shown: nil,
             hazards: hazards,
             allowsConfirmation: allowsConfirmation,
             presentConfirmation: presentConfirmation
@@ -247,7 +247,7 @@ extension AppModel {
             deleteBranch: request.deletesBranch(archivingWith: fresh),
             force: true,
             report: request.reportForArchiving(fresh: fresh),
-            measuredTip: request.tipForArchiving(fresh: fresh),
+            shown: request.lossesShown(fresh: fresh),
             hazards: request.hazards,
             alreadyStopped: request.stoppedCommands,
             presentConfirmation: presentConfirmation
@@ -280,6 +280,35 @@ extension AppModel {
         present(update)
     }
 
+    private func askAboutArchiveScript(
+        _ question: ProjectScriptQuestion, of workspace: Workspace, in repo: Repo, deleteBranch: Bool?,
+        stopping stoppedCommands: [Subagent]
+    ) {
+        var asking = AppAlert(
+            title: question.canBeApproved ? "Run this archive script?" : "This archive script cannot be approved here",
+            message: ArchiveNotice.afterFailing(
+                ArchiveScriptWording.message(question, archiving: workspace.name), stopping: stoppedCommands
+            )
+        )
+        if question.canBeApproved {
+            asking.retryLabel = "Run It and Archive"
+            asking.retry = { [weak self] in
+                Task { [weak self] in
+                    try? await self?.manager?.approve(question, for: repo)
+                    await self?.archive(workspace, deleteBranch: deleteBranch)
+                }
+            }
+        }
+        asking.alternativeLabel = "Archive Without It"
+        asking.alternative = { [weak self] in
+            Task { [weak self] in
+                try? await self?.manager?.leaveOutArchiveScript(of: workspace)
+                await self?.archive(workspace, deleteBranch: deleteBranch)
+            }
+        }
+        alert = asking
+    }
+
     @discardableResult
     private func performArchive(
         _ workspace: Workspace,
@@ -287,7 +316,7 @@ extension AppModel {
         deleteBranch: Bool?,
         force: Bool,
         report: WorkspaceSafetyReport?,
-        measuredTip: String?,
+        shown: WorkspaceSafetyReport?,
         hazards: ArchiveHazards,
         alreadyStopped: [Subagent] = [],
         allowsConfirmation: Bool = true,
@@ -327,7 +356,7 @@ extension AppModel {
                 deleteBranch: deleteBranch,
                 force: force,
                 mergedPullRequestHead: hazards.mergedPullRequestHead,
-                measuredTip: measuredTip
+                shown: shown
             )
             _ = try? await store?.cancelQueuedCanvasComments(workspaceID: workspace.id)
             if let home = ArchiveNavigation.destination(leaving: selection, archiving: workspace.id) {
@@ -362,6 +391,11 @@ extension AppModel {
                         workspaceName: workspace.name, status: status, output: output, stopping: stoppedCommands
                     )
                 )
+            case .archiveScriptNeedsApproval(let question):
+                askAboutArchiveScript(question, of: workspace, in: repo, deleteBranch: deleteBranch, stopping: stoppedCommands)
+                return .refused(ArchiveNotice.afterFailing(
+                    error.description + " Only the owner can decide about it, in Unified Dev.", stopping: stoppedCommands
+                ))
             case .unsafeToArchive(let fresh):
                 Log.archive.notice(
                     "\(workspace.name, privacy: .public) changed between the check and the archive, so it is being asked about again"

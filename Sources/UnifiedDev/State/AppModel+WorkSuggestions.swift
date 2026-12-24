@@ -10,7 +10,9 @@ extension AppModel {
         TranscriptSuggestions((try? await store?.workSuggestions(sessionID: sessionID)) ?? [])
     }
 
-    func startSuggestion(_ id: WorkSuggestionID, as choice: WorkSuggestionLaunch.Choice) async {
+    func startSuggestion(
+        _ id: WorkSuggestionID, as choice: WorkSuggestionLaunch.Choice, approving approval: RepositorySetupApproval? = nil
+    ) async {
         guard let store, let manager else { return }
         let active = activeProfileID
         let launch = WorkSuggestionLaunch(
@@ -22,7 +24,9 @@ extension AppModel {
                 guard let self else { return .refused("Unified Dev is still starting up.") }
                 return await self.startCrewForBridge(order, from: sessionID, in: workspaceID)
             },
-            admit: { path in await WorkSuggestionLaunch.admit(path, filedAs: id, active: active, with: manager) },
+            admit: { path in
+                await WorkSuggestionLaunch.admit(path, filedAs: id, active: active, approving: approval, with: manager)
+            },
             orchestrate: OrchestratorRequestLaunch(
                 start: { [weak self] project in
                     guard let self else { throw AppNotReady.stillStartingUp }
@@ -36,11 +40,13 @@ extension AppModel {
                 }
             )
         )
-        _ = await launch.launch(id, as: choice, store: store)
+        suggestionQuestions[id] = await launch.launch(id, as: choice, store: store).question
+        await reload()
     }
 
     func dismissSuggestion(_ id: WorkSuggestionID) async {
         _ = try? await store?.dismissWorkSuggestion(id: id)
+        suggestionQuestions[id] = nil
     }
 
     func openStartedSuggestion(_ suggestion: WorkSuggestion) {

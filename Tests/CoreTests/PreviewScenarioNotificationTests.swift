@@ -54,22 +54,51 @@ struct PreviewScenarioNotificationSeedingTests {
         return PreviewScenarioSeeder(manager: manager, scratchRoot: PreviewIdentity.scratch(in: root))
     }
 
-    @Test("the shipped profiles scenario seeds the bell, and read is per row")
-    func shippedScenarioSeeds() async throws {
-        var scenario = try TestScenarios.shipped("profiles")
-        #expect(scenario.problems.isEmpty)
-        scenario.accounts = []
+    @Test("a scenario seeds the bell, and read is per row")
+    func seedsTheBell() async throws {
+        let scenario = PreviewScenario(
+            projects: [
+                PreviewScenario.Project(name: "ledger", workspaces: [PreviewScenario.Workspace(
+                    name: "Close", branch: "close", chats: [
+                        PreviewScenario.Chat(title: "First", messages: []),
+                        PreviewScenario.Chat(title: "Second", messages: []),
+                    ]
+                )]),
+                PreviewScenario.Project(name: "tides", workspaces: [
+                    PreviewScenario.Workspace(name: "Old", branch: "old", state: .archived),
+                ]),
+            ],
+            notifications: [
+                .init(event: .needsInput, project: "ledger", workspace: "Close", chat: "Second"),
+                .init(event: .checksFinished, project: "ledger", workspace: "Close", read: true),
+                .init(event: .agentFailed, project: "tides", workspace: "Old"),
+                .init(event: .setupFailed, project: "ledger", workspace: "Removed work", removed: true),
+            ]
+        )
         let seeder = try seeder()
 
         let outcome = try await seeder.seed(scenario)
 
-        let rows = try await seeder.manager.store.inboxNotifications()
-        #expect(outcome.notifications == scenario.notifications.count)
-        #expect(rows.count == scenario.notifications.count)
+        let store = seeder.manager.store
+        let rows = try await store.inboxNotifications()
+        let asking = try #require(rows.first { $0.event == .needsInput })
+        let chats = try await store.sessions(workspaceID: asking.workspaceID)
+        #expect(outcome.notifications == 4)
+        #expect(rows.count == 4)
         #expect(rows.filter(\.isRead).map(\.event) == [.checksFinished])
+        #expect(chats.first { $0.id == asking.sessionID }?.title == "Second")
         #expect(rows.first { $0.event == .setupFailed }?.destination == .gone)
         #expect(rows.first { $0.event == .agentFailed }?.workspaceState == .archived)
-        #expect(NotificationInbox.unseenCount(rows) == 4)
+        #expect(NotificationInbox.unseenCount(rows) == 2)
+    }
+
+    @Test("the shipped profiles scenario declares one read notification, and one whose workspace is gone")
+    func shippedScenarioDeclares() throws {
+        let scenario = try TestScenarios.shipped("profiles")
+
+        #expect(scenario.notificationProblems.isEmpty)
+        #expect(scenario.notifications.filter(\.read).map(\.event) == [.checksFinished])
+        #expect(scenario.notifications.filter(\.removed).map(\.event) == [.setupFailed])
     }
 
     @Test("a scenario reads its notifications and refuses one that names nothing it declares")

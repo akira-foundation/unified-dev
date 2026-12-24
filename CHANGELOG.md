@@ -5,6 +5,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.3](https://github.com/akira-foundation/unified-dev/compare/v1.3.2...v1.3.3) (2026-12-24)
+
+### Bug Fixes
+
+- **release:** Name the repository akira-foundation/unified-dev in the changelog links (#755) ([164b66d](https://github.com/akira-foundation/unified-dev/commit/164b66dd8274ae441271b7dc0c4915cce0d6b76b))
+- **archive:** Archive on merge only for the workspace's own branch (#766) ([5e89a99](https://github.com/akira-foundation/unified-dev/commit/5e89a99870fc86df0c20ffb9f80850aa0f58b7be))
+- **archive:** Keep fork, master and moved workspaces out of archive on merge (#766) ([369d873](https://github.com/akira-foundation/unified-dev/commit/369d8732cb5346a73d69447d53bb7acd03cbf58a))
+- **archive:** Name a fork's owner before taking its branch as the workspace's own (#766) ([7c44262](https://github.com/akira-foundation/unified-dev/commit/7c44262ff4147670122dfc1673f6c8ef6fca8318))
+- **suggestions:** Start a card from an agent-started workspace as the owner's ([a0dd281](https://github.com/akira-foundation/unified-dev/commit/a0dd2813f8b491d0bd4de22f8dd110ba9549c810))
+- **suggestions:** Start a card's workspace under the owner's identity ([0076ef7](https://github.com/akira-foundation/unified-dev/commit/0076ef7f9a51423a2d4a335f9577afd23190d99b))
+- **agent:** Count an exiting process as gone when reading the table ([4b575aa](https://github.com/akira-foundation/unified-dev/commit/4b575aab731103aebe6539ab0641b846d60d157b))
+- **release:** Close an issue when its fix merges into a release or milestone branch ([b6bd0e5](https://github.com/akira-foundation/unified-dev/commit/b6bd0e51739906a7b2da0b5686bd61cc8c41e4ab))
+- **release:** Read closing references the way GitHub renders the body ([8444d82](https://github.com/akira-foundation/unified-dev/commit/8444d82531f96ea9acd9b871f86b9842ccc82ee6))
+- **release:** Skip fences in list items and indented code after a heading or fence ([aeea967](https://github.com/akira-foundation/unified-dev/commit/aeea9679d67d0255628e646bf95e461d1b48a398))
+- **release:** Name the version or the milestone in the closing comment ([5b47d12](https://github.com/akira-foundation/unified-dev/commit/5b47d123a4be4163699b0f9b5f52f138487db754))
+- **release:** Accept exactly the release versions release.yml builds ([4fcf757](https://github.com/akira-foundation/unified-dev/commit/4fcf757554396aa53181fd6a321f2e8dbe7b0309))
+- **agent:** Show a refused interactive CLI in its own pane and relaunch it once an account is chosen ([a4774c9](https://github.com/akira-foundation/unified-dev/commit/a4774c9902c2abd6c495f4308384dd3052013bf2))
+- **agent:** Clear every inherited agent variable from the copied sign-in command ([7e21f03](https://github.com/akira-foundation/unified-dev/commit/7e21f03ed1293f47ed70e49a12aef46754c8b015))
+- **agent:** Stop showing a cleared API key as the agent's login ([e679dab](https://github.com/akira-foundation/unified-dev/commit/e679dab3bb4b22ce13281781390b5f5103463115))
+- **agent:** Refuse a variable name the copied sign-in command cannot quote safely ([a230a49](https://github.com/akira-foundation/unified-dev/commit/a230a49e19b9a25ab7d7538b9cb881f779019282))
+- **agent:** Read the cleared Anthropic key the same way in the usage panel ([bba4ae3](https://github.com/akira-foundation/unified-dev/commit/bba4ae35375f1b76231d66f225aa7f3bc85613fa))
+- **archive:** Lose only what the confirmation showed (#776) ([7d34bcf](https://github.com/akira-foundation/unified-dev/commit/7d34bcfb472e56d029fd1d0a1485c4d4aa8ea89b))
+- **transcript:** Make a streaming flush cost what it adds ([d5023c5](https://github.com/akira-foundation/unified-dev/commit/d5023c5142b3bdf7503c7b4dff49e2b1505aaca7))
+- **transcript:** Read the shown text without copying it each flush ([0670e2f](https://github.com/akira-foundation/unified-dev/commit/0670e2f48fef231657802d8c03a4eff91aa2a8fb))
+- **transcript:** Stop a flush walking every settled block and chrome host ([62b8c94](https://github.com/akira-foundation/unified-dev/commit/62b8c943ba9a93b4804e5bf59de02075014b1dc5))
+- **transcript:** Keep code block chrome out of the text view's growth ([2dcbcd5](https://github.com/akira-foundation/unified-dev/commit/2dcbcd59823f4f7f5f89d5cda61a499ae2a06efe))
+- **spend:** Price each model from its own row and reprice the index in place ([9dc50d7](https://github.com/akira-foundation/unified-dev/commit/9dc50d7a7a976f5c39fffa011bc8b7ef19dc07f1))
+- **workspace:** Take back the branch a refused or failed start created ([f5bcda6](https://github.com/akira-foundation/unified-dev/commit/f5bcda6a8c84ba7cdb530e521dc094d409bbf028))
+- **settings:** Change one key in settings.toml and nothing else ([78345de](https://github.com/akira-foundation/unified-dev/commit/78345deb20578ddf946a0751f2974788afa8965b))
+- **suggestions:** Ask about a repository's own setup instead of refusing ([b9abd82](https://github.com/akira-foundation/unified-dev/commit/b9abd82f1d4899efe5aeaf69b048a29f283462cf))
+- **suggestions:** Close the gaps the branch review found in the setup check ([1c5bf19](https://github.com/akira-foundation/unified-dev/commit/1c5bf1981f54e66fdaca0ee27fa35ad4d24e0356))
+- **suggestions:** Read a repository's setup from the paths git uses ([3453cb0](https://github.com/akira-foundation/unified-dev/commit/3453cb0401f10c5a516e674d39529b819627c62e))
+- **suggestions:** Refuse a repository setting that is not text ([ef62fee](https://github.com/akira-foundation/unified-dev/commit/ef62fee2288ab76d2e66fe4b17651d158daf6851))
+- **workspace:** Keep the setting up mark for as long as the terminal is starting its agent ([d7f9680](https://github.com/akira-foundation/unified-dev/commit/d7f96801f9d2e5669d284c01af2d7d8d66395ee7))
+- **spend:** Price long Codex requests and cache writes at published rates ([ce939ca](https://github.com/akira-foundation/unified-dev/commit/ce939cae3f2e457872754e90f29a3a4cc7678a9e))
+- **suggestions:** Show everything a suggested folder can run ([8068bcd](https://github.com/akira-foundation/unified-dev/commit/8068bcd857324fd9096aafc5e12b80f7711f987b))
+- **suggestions:** Build the archive script alert in steps ([2b65880](https://github.com/akira-foundation/unified-dev/commit/2b65880f51114f3c2365acf90e34ea65ceb1812b))
+- **window:** Reserve no width for a hidden sidebar, and fold it against the window ([6695269](https://github.com/akira-foundation/unified-dev/commit/66952699007b2411731cf10d8822073da1782b04))
+- **window:** Judge a growing window by the width it is growing to ([d673f5b](https://github.com/akira-foundation/unified-dev/commit/d673f5b5b34f2e88da79ab1fec528624f2ca741b))
+- **store:** Open a database with an index on a column being removed ([f996367](https://github.com/akira-foundation/unified-dev/commit/f9963675ea8f76e6b7b0fdc0f4e1e3e7bfdae730))
+
+
+### Performance Improvements
+
+- **archive:** Ask git for the plans alone and compare sizes with lstat (#777) ([2ea2065](https://github.com/akira-foundation/unified-dev/commit/2ea20658a3779f9ebae20d93c0d44b8fa95a1e15))
+- **workspace:** Read the installed applications off the main actor ([4d9301e](https://github.com/akira-foundation/unified-dev/commit/4d9301e419acca761eaa84fef005a3a59f7ffd00))
+
 ## [1.3.2](https://github.com/akira-foundation/unified-dev-swift/compare/v1.3.1...v1.3.2) (2026-12-20)
 
 ### Bug Fixes

@@ -57,14 +57,6 @@ public enum WorkSuggestionWording {
         "\(slug) is only on GitHub. Clone it and add it as a project, and then it can be started from here."
     }
 
-    public static func folderFromAgentWorkspace(_ path: String) -> String {
-        """
-        In \(path), which is not in Unified Dev yet. An agent started this workspace, so this card cannot \
-        add the folder and start a workspace in it. Add it with Add Project and start the work from \
-        there, with the prompt below.
-        """
-    }
-
     public static func notARepository(_ path: String) -> String {
         """
         \(path) is not a git repository, and Unified Dev does not make one from a suggestion. Add it \
@@ -78,19 +70,6 @@ public enum WorkSuggestionWording {
         Dev does not add the repository around it from a suggestion. If that repository is what you \
         meant, add it with Add Project and start the work from there.
         """
-    }
-
-    public static func ownSetup(_ root: String, _ setup: RepositoryOwnSetup) -> String {
-        let reason = switch setup {
-        case .hook(let name): "it has an executable git hook, \(name)"
-        case .setting(let key): "its own git configuration sets \(key), which is beyond the plain settings git writes itself"
-        case .unreadable(let message): "Unified Dev could not read its git configuration or hooks (\(message))"
-        }
-        return """
-            Unified Dev does not add \(root) as a project from a suggestion, because \(reason). An agent \
-            can set that up, so the choice is yours: if you trust this repository, add it yourself with \
-            Add Project and start the work from there.
-            """
     }
 
     public static func sentence(for refusal: LaunchRefusal) -> String {
@@ -108,6 +87,8 @@ public enum WorkSuggestionWording {
             """
         case .unavailable(let sentence), .failed(let sentence):
             sentence
+        case .setupChanged:
+            folderSetupChanged
         }
     }
 

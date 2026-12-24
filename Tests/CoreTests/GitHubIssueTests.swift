@@ -26,7 +26,7 @@ private actor Call {
 
 @Suite("Opening an issue through gh")
 struct GitHubIssueTests {
-    private static let filed = "https://github.com/akira-foundation/unified-dev-swift/issues/412\n"
+    private static let filed = "https://github.com/akira-foundation/unified-dev/issues/412\n"
 
     private func answering(
         _ result: @escaping @Sendable ([String]) -> ShellResult,
@@ -39,7 +39,7 @@ struct GitHubIssueTests {
             return result(arguments)
         }) {
             await GitHub.createIssue(
-                slug: "akira-foundation/unified-dev-swift",
+                slug: "akira-foundation/unified-dev",
                 title: "Feedback: the sidebar loses its selection",
                 body: "a body\nwith lines and a # heading",
                 labels: ["bug"],
@@ -67,7 +67,7 @@ struct GitHubIssueTests {
         let seen = await call.arguments
         #expect(seen.prefix(2) == ["issue", "create"])
         #expect(seen.contains("--repo"))
-        #expect(seen.contains("akira-foundation/unified-dev-swift"))
+        #expect(seen.contains("akira-foundation/unified-dev"))
         #expect(seen.contains("--title"))
         #expect(seen.contains("Feedback: the sidebar loses its selection"))
         #expect(seen.contains("--label"))
@@ -127,7 +127,7 @@ struct GitHubIssueTests {
 
     @Test("an answer that is not an issue link is a failure rather than issue zero")
     func aStrangeAnswerIsAFailure() async {
-        for said in ["", "Creating issue in akira-foundation/unified-dev-swift\n", "412\n"] {
+        for said in ["", "Creating issue in akira-foundation/unified-dev\n", "412\n"] {
             let (outcome, _) = await answering(
                 { _ in ShellResult(status: 0, stdout: said, stderr: "") }
             )

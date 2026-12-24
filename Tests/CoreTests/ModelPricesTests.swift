@@ -10,8 +10,8 @@ struct ModelPricesTests {
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let parts = calendar.dateComponents([.year, .month, .day], from: ModelPrices.measuredOn)
         #expect(parts.year == 2026)
-        #expect(parts.month == 10)
-        #expect(parts.day == 11)
+        #expect(parts.month == 12)
+        #expect(parts.day == 24)
     }
 
     @Test("a model id matches its own row before a shorter one")
@@ -26,6 +26,31 @@ struct ModelPricesTests {
     func datedIdentifier() {
         let price = ModelPrices.pricing(for: "claude-haiku-4-5-20251001", provider: .claudeCode)
         #expect(price?.base.output == 5)
+    }
+
+    @Test("the current Claude models carry their own published rates, not an older version's", arguments: [
+        ("claude-opus-5-6", ModelPrice(input: 4, cacheWriteShort: 5, cacheWriteLong: 8, cacheRead: 0.20, output: 20)),
+        ("claude-fable-5-2", ModelPrice(input: 8, cacheWriteShort: 10, cacheWriteLong: 16, cacheRead: 0.20, output: 40)),
+        ("claude-mythos-5-2", ModelPrice(input: 8, cacheWriteShort: 10, cacheWriteLong: 16, cacheRead: 0.20, output: 40)),
+        ("claude-sonnet-5-6", ModelPrice(input: 2, cacheWriteShort: 2.50, cacheWriteLong: 4, cacheRead: 0.10, output: 10)),
+    ])
+    func currentClaudeModels(model: String, published: ModelPrice) {
+        #expect(ModelPrices.pricing(for: model, provider: .claudeCode) == ModelPricing(published))
+    }
+
+    @Test("a version the table does not know borrows no price from another version", arguments: [
+        "claude-opus-5-99", "claude-fable-5-99-20270101", "claude-opus-5-5-fast", "claude-opus-50",
+        "claude-opus-5-", "claude-opus-520261221",
+    ])
+    func unknownVersionIsUnpriced(model: String) {
+        #expect(ModelPrices.pricing(for: model, provider: .claudeCode) == nil)
+    }
+
+    @Test("a release date after the id is still the same model", arguments: [
+        "claude-opus-5-6-20261221", "claude-opus-5-6@20261221", "claude-opus-5-6-2026-12-21",
+    ])
+    func releaseDateKeepsThePrice(model: String) {
+        #expect(ModelPrices.pricing(for: model, provider: .claudeCode)?.base.output == 20)
     }
 
     @Test("a dated id takes the longest row that is a prefix of it, not the shortest")
@@ -84,37 +109,11 @@ struct ModelPricesTests {
         #expect(spend.hasUnpricedTokens)
     }
 
-    @Test("Codex is not charged for writing to its cache")
-    func openAICacheWrite() throws {
-        let price = try #require(ModelPrices.pricing(for: "gpt-6-sol", provider: .codex)).base
-        #expect(price.cacheWriteShort == 0)
-        #expect(price.cacheRead == 0.20)
-        #expect(price.input == 2)
-    }
-
-    @Test("a prompt over the short context limit is not priced from the short table")
-    func longContextIsUnknown() throws {
-        let pricing = try #require(ModelPrices.pricing(for: "gpt-6-sol", provider: .codex))
-        #expect(pricing.price(forPrompt: ModelPrices.shortContextLimit) != nil)
-        #expect(pricing.price(forPrompt: ModelPrices.shortContextLimit + 1) == nil)
-    }
-
     @Test("a long Haiku prompt is priced from its own row")
     func haikuTier() throws {
         let pricing = try #require(ModelPrices.pricing(for: "claude-haiku-5-5", provider: .claudeCode))
         #expect(pricing.price(forPrompt: 100_000)?.output == 0.50)
         #expect(pricing.price(forPrompt: 100_001)?.output == 2.50)
-    }
-
-    @Test("a prompt over the short context limit is priced by nothing, through spend as well")
-    func longContextSpend() {
-        let spend = ModelPrices.spend(
-            of: TokenUsage(freshInput: ModelPrices.shortContextLimit + 1, output: 1),
-            model: "gpt-6-sol",
-            provider: .codex
-        )
-        #expect(spend.hasUnpricedTokens)
-        #expect(spend.cost.total == 0)
     }
 
     @Test("a long Haiku prompt is charged at its own rate, through spend as well")
@@ -140,13 +139,6 @@ struct ModelPricesTests {
             of: day, model: "claude-haiku-5-5", provider: .claudeCode, tier: .base
         )
         #expect(abs(priced.cost.freshInput - 0.012) < 0.000_001)
-    }
-
-    @Test("a tier with no published rate reads as unpriced rather than as the base rate")
-    func unpricedTier() throws {
-        let pricing = try #require(ModelPrices.pricing(for: "gpt-6-sol", provider: .codex))
-        #expect(pricing.tier(forPrompt: ModelPrices.shortContextLimit + 1) == .unpriced)
-        #expect(pricing.price(.unpriced) == nil)
     }
 
     @Test("a provider that publishes no prices prices nothing")

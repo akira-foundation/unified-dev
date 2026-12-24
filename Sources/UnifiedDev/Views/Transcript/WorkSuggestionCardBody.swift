@@ -47,6 +47,7 @@ struct WorkSuggestionCardBody: View {
                     .foregroundStyle(Palette.textSecondary)
             }
 
+            setupQuestion
             status
             offers
         }
@@ -68,8 +69,15 @@ struct WorkSuggestionCardBody: View {
     }
 
     @ViewBuilder
+    private var setupQuestion: some View {
+        if let question = WorkSuggestionCard.question(for: suggestion, in: context) {
+            WorkSuggestionSetupQuestion(question: question)
+        }
+    }
+
+    @ViewBuilder
     private var status: some View {
-        if let line = WorkSuggestionCard.statusLine(for: suggestion) {
+        if let line = WorkSuggestionCard.statusLine(for: suggestion, in: context) {
             if WorkSuggestionCard.openTarget(for: suggestion) != nil {
                 Button {
                     onOpenStarted()

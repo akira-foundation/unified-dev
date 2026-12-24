@@ -81,6 +81,15 @@ Run app commands from this repository root. `.github/workflows/release.yml` is t
    one was squashed anyway, with the commands that repair it. `RELEASING.md` says what is prevented
    and what is only detected.
 
+8. Issues close when their fix lands, not at the merge-back. The **Close Fixed Issues** workflow
+   closes, as completed, every open issue of this repository that a pull request merged into
+   `release/*` or `milestone/*` names, from its `closingIssuesReferences` or, failing those, from
+   a closing keyword in its body (`close`, `fix` or `resolve` in any of its forms), as
+   `Tools/release/closing-issues.sh` decides. So a
+   fix's pull request carries `Closes #<n>` for each issue, each with its own keyword. An issue named
+   by a fix from a fork, or by one merged before the workflow reached that branch, stays open and
+   is closed by hand.
+
 ## Package locally
 
 `./Tools/release.sh [<ref>] [--tag <tag>] [--no-dmg]` (or `make release`) creates signed,

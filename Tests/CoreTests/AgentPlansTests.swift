@@ -20,6 +20,10 @@ struct AgentPlansTests {
         return (repo, registered, manager, workspace)
     }
 
+    private func consent(showing report: WorkspaceSafetyReport?) -> ArchiveConsent {
+        ArchiveConsent(shown: report, deletingBranch: false, isPullRequestMerged: false)
+    }
+
     @Test("a branch review written for the pull request gate does not hold an archive")
     func branchReviewIsDisposable() async throws {
         let (repo, registered, manager, workspace) = try await makeWorkspace()
@@ -189,7 +193,7 @@ struct AgentPlansTests {
         try worktree.write(Self.plan, "the worktree's\n")
         try worktree.write(other, "the spec\n")
 
-        let kept = try await AgentPlans.keep(worktree: workspace.path, repo: repo.path, acceptingLoss: false)
+        let kept = try await AgentPlans.keep(worktree: workspace.path, repo: repo.path, under: consent(showing: WorkspaceSafetyReport()))
 
         #expect(kept == false)
         #expect(repo.read(other) == nil)
@@ -338,7 +342,7 @@ struct AgentPlansTests {
         try FileManager.default.createDirectory(atPath: elsewhere, withIntermediateDirectories: true)
 
         await #expect(throws: ShellError.self) {
-            try await AgentPlans.keep(worktree: workspace.path, repo: elsewhere, acceptingLoss: true)
+            try await AgentPlans.keep(worktree: workspace.path, repo: elsewhere, under: consent(showing: nil))
         }
         #expect(worktree.read(Self.plan) == "the plan\n")
     }

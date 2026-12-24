@@ -32,11 +32,10 @@ struct MarkdownTextBuilder {
         self.footers = footers
     }
 
-    mutating func build(_ blocks: [MarkdownBlock], continuing previous: MarkdownText?) -> MarkdownText {
-        let pieces = MarkdownPieces.flatten(blocks)
+    mutating func build(_ pieces: [MarkdownPiece], shared: Int, continuing previous: MarkdownText?) -> MarkdownText {
         var start = 0
         if let previous, isStreaming {
-            start = keep(from: previous, pieces: pieces)
+            start = keep(from: previous, pieces: pieces, shared: shared)
         }
         for index in start..<pieces.count {
             let piece = pieces[index]
@@ -51,22 +50,22 @@ struct MarkdownTextBuilder {
             text.source = previous
             text.keptLength = keptLength
         }
+        text.ownsBuffer = isStreaming
         return text
     }
 
-    private mutating func keep(from previous: MarkdownText, pieces: [MarkdownPiece]) -> Int {
-        guard let prefix = previous.keptPrefix(for: pieces) else { return 0 }
-        let kept = prefix.pieces, boundary = prefix.boundary, length = prefix.length
+    private mutating func keep(from previous: MarkdownText, pieces: [MarkdownPiece], shared: Int) -> Int {
+        guard let prefix = previous.keptPrefix(for: pieces, shared: shared) else { return 0 }
+        let kept = prefix.pieces, length = prefix.length
         keptLength = length
-        output = NSMutableAttributedString(
-            attributedString: previous.attributed.attributedSubstring(from: NSRange(location: 0, length: length))
-        )
-        rootStarts = previous.rootStarts.filter { $0.key < boundary }
-        code = previous.code.filter { $0.piece < kept }
+        output = Self.truncated(previous, to: length)
+        rootStarts = previous.rootStarts
+        for piece in previous.pieces.dropFirst(kept) { rootStarts[piece.root] = nil }
+        code = MarkdownSettledPrefix.leading(previous.code) { $0.piece < kept }
         let end = output.length
-        quotes = previous.quotes.filter { NSMaxRange($0.range) <= end }
-        tables = previous.tables.filter { $0.last.location < end }
-        rules = previous.rules.filter { NSMaxRange($0) <= end }
+        quotes = MarkdownSettledPrefix.leading(previous.quotes) { NSMaxRange($0.range) <= end }
+        tables = MarkdownSettledPrefix.leading(previous.tables) { $0.last.location < end }
+        rules = MarkdownSettledPrefix.leading(previous.rules) { NSMaxRange($0) <= end }
         separatorAttributes = output.attributes(at: end - 1, effectiveRange: nil)
         separatorAttributes[.markdownPiece] = nil
         separatorAttributes[.markdownMarker] = nil
@@ -76,6 +75,15 @@ struct MarkdownTextBuilder {
         separatorAttributes[.strikethroughStyle] = nil
         lastLeading = (separatorAttributes[.paragraphStyle] as? NSParagraphStyle)?.lineSpacing ?? 0
         return kept
+    }
+
+    private static func truncated(_ previous: MarkdownText, to length: Int) -> NSMutableAttributedString {
+        let whole = NSRange(location: 0, length: length)
+        guard let buffer = previous.takeBuffer() else {
+            return NSMutableAttributedString(attributedString: previous.attributed.attributedSubstring(from: whole))
+        }
+        buffer.deleteCharacters(in: NSRange(location: length, length: buffer.length - length))
+        return buffer
     }
 
     private mutating func append(_ piece: MarkdownPiece, at index: Int) {
@@ -232,11 +240,12 @@ struct MarkdownTextBuilder {
     private mutating func trackTable(_ cell: MarkdownCell, block: NSTextTableBlock, start: Int) {
         let located = MarkdownCellSpec(block: block, location: start)
         if cell.row == 0, cell.column == 0 {
-            tables.append(MarkdownTableSpec(first: located, firstRowLast: located, last: located))
+            tables.append(MarkdownTableSpec(first: located, firstRowLast: located, last: located, end: output.length))
             return
         }
         guard let index = tables.indices.last else { return }
         tables[index].last = located
+        tables[index].end = output.length
         if cell.row == 0 { tables[index].firstRowLast = located }
     }
 

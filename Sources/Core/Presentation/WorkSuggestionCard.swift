@@ -7,6 +7,8 @@ public enum WorkSuggestionCard {
         case newWorkspace
         case here
         case addProjectAndStart
+        case addAnyway
+        case addWithoutScripts
         case startOrchestrator
         case openAsDraft
         case dismiss
@@ -14,6 +16,8 @@ public enum WorkSuggestionCard {
         public var press: Press {
             switch self {
             case .newWorkspace, .addProjectAndStart, .startOrchestrator: .start(.newWorkspace)
+            case .addAnyway: .startAsShown
+            case .addWithoutScripts: .startWithoutScripts
             case .here: .start(.here)
             case .openAsDraft: .openDraft
             case .dismiss: .dismiss
@@ -23,6 +27,8 @@ public enum WorkSuggestionCard {
 
     public enum Press: Sendable, Hashable {
         case start(WorkSuggestionLaunch.Choice)
+        case startAsShown
+        case startWithoutScripts
         case openDraft
         case dismiss
     }
@@ -43,6 +49,7 @@ public enum WorkSuggestionCard {
         public var chatIsSubagent: Bool
         public var workspaceWasStartedByAnAgent: Bool
         public var projectIsInUnifiedDev: Bool
+        public var question: RepositorySetupQuestion?
 
         public init(
             projectName: String,
@@ -50,7 +57,8 @@ public enum WorkSuggestionCard {
             projectIsHidden: Bool = false,
             chatIsSubagent: Bool = false,
             workspaceWasStartedByAnAgent: Bool = false,
-            projectIsInUnifiedDev: Bool = true
+            projectIsInUnifiedDev: Bool = true,
+            question: RepositorySetupQuestion? = nil
         ) {
             self.projectName = projectName
             self.workspaceName = workspaceName
@@ -58,6 +66,7 @@ public enum WorkSuggestionCard {
             self.chatIsSubagent = chatIsSubagent
             self.workspaceWasStartedByAnAgent = workspaceWasStartedByAnAgent
             self.projectIsInUnifiedDev = projectIsInUnifiedDev
+            self.question = question
         }
     }
 
@@ -74,7 +83,7 @@ public enum WorkSuggestionCard {
         )
         switch suggestion.target {
         case .sameProject, .project:
-            var offers: [Offer] = context.workspaceWasStartedByAnAgent ? [] : [Offer(
+            var offers = [Offer(
                 action: .newWorkspace, title: "New Workspace",
                 accessibilityLabel: "Start as a new workspace in \(context.projectName)", isProminent: true
             )]
@@ -82,19 +91,33 @@ public enum WorkSuggestionCard {
                 offers.append(Offer(
                     action: .here, title: "Here",
                     accessibilityLabel: "Start here, as a subagent in \(workspace)",
-                    isProminent: context.workspaceWasStartedByAnAgent
+                    isProminent: false
                 ))
             }
             if context.workspaceWasStartedByAnAgent, opensAsDraft(suggestion, in: context) {
                 offers.append(Offer(
                     action: .openAsDraft, title: openAsDraftTitle,
                     accessibilityLabel: "Open in the New Workspace composer for \(context.projectName), as a workspace of your own",
-                    isProminent: offers.isEmpty
+                    isProminent: false
+                ))
+            }
+            return offers + [dismiss]
+        case .folder where question(for: suggestion, in: context) != nil:
+            var offers = [Offer(
+                action: .addAnyway, title: "Add Anyway",
+                accessibilityLabel: "Add \(context.projectName) as a project with everything listed, and start a new workspace in it",
+                isProminent: false
+            )]
+            if context.question?.hasScripts == true {
+                offers.append(Offer(
+                    action: .addWithoutScripts, title: "Add Without Scripts",
+                    accessibilityLabel: "Add \(context.projectName) as a project and start a new workspace in it, "
+                        + "without running its setup and archive scripts",
+                    isProminent: false
                 ))
             }
             return offers + [dismiss]
         case .folder:
-            guard !context.workspaceWasStartedByAnAgent else { return [dismiss] }
             return [
                 Offer(
                     action: .addProjectAndStart, title: "Add Project and Start",
@@ -140,14 +163,21 @@ public enum WorkSuggestionCard {
                 ? "In \(context.projectName), which is hidden from the sidebar. Starting it brings the project back."
                 : "In \(context.projectName)"
         case .folder(let path):
-            context.workspaceWasStartedByAnAgent
-                ? WorkSuggestionWording.folderFromAgentWorkspace(path)
-                : "In \(path), which is not in Unified Dev yet. Starting it adds the folder as a project first."
+            "In \(path), which is not in Unified Dev yet. Starting it adds the folder as a project first."
         case .remote(let slug):
             WorkSuggestionWording.cloneFirst(slug)
         case .orchestrator:
             WorkSuggestionWording.awaitsOrchestrator(context.projectName)
         }
+    }
+
+    public static func question(for suggestion: WorkSuggestion, in context: Context) -> RepositorySetupQuestion? {
+        guard suggestion.state == .pending, case .folder = suggestion.target else { return nil }
+        return context.question
+    }
+
+    public static func statusLine(for suggestion: WorkSuggestion, in context: Context) -> String? {
+        question(for: suggestion, in: context) == nil ? statusLine(for: suggestion) : nil
     }
 
     public static func statusLine(for suggestion: WorkSuggestion) -> String? {

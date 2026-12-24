@@ -256,6 +256,8 @@ final class TerminalSessionStore {
     private(set) var runningWorkspaceIDs: Set<WorkspaceID> = []
     var onAgentActivityChanged: (() -> Void)?
     var onAgentTurnFinished: ((WorkspaceID) async -> Void)?
+    var watchedLaunches: () -> Set<String> = { [] }
+    var onLaunchReadings: (([String: TerminalLaunchReading], ContinuousClock.Instant) -> Void)?
 
     func agentsInTerminals(of workspaceID: WorkspaceID) async -> [AgentKind]? {
         ensurePersistence()
@@ -283,11 +285,13 @@ final class TerminalSessionStore {
 
     private func refreshAgentActivity() async {
         guard let store = repoStore else { return }
+        let readAt = ContinuousClock.now
         let panes = livePanes()
         let linkedTabs = CenterTabStore.shared.tabsByWorkspace.values.flatMap { $0 }
             .filter { $0.kind == .terminal && $0.agentSessionID != nil }
         guard !panes.isEmpty || !linkedTabs.isEmpty else {
             paneAgents = [:]
+            readLaunches(shells: [:], table: nil, reported: [], at: readAt)
             if !agentTurns.isEmpty || !runningWorkspaceIDs.isEmpty {
                 agentTurns = [:]
                 runningWorkspaceIDs = []
@@ -296,16 +300,25 @@ final class TerminalSessionStore {
             return
         }
         let observedAt = Date()
-        guard let table = await ProcessTable.recent(notOlderThan: .zero) else { return }
+        let shells = Dictionary(uniqueKeysWithValues: panes.map { ($0.pane, $0.shell) })
+        guard let table = await ProcessTable.recent(notOlderThan: .zero) else {
+            readLaunches(shells: shells, table: nil, reported: [], at: readAt)
+            return
+        }
         var pids: [String: Int32] = [:]
         if let persistence {
-            guard let snapshot = await persistence.panePIDSnapshot(notOlderThan: .zero) else { return }
+            guard let snapshot = await persistence.panePIDSnapshot(notOlderThan: .zero) else {
+                readLaunches(shells: shells, table: nil, reported: [], at: readAt)
+                return
+            }
             pids = snapshot
         }
         var detected: [String: AgentKind] = [:]
         var processes: [String: Int32] = [:]
+        var paneShells = shells
         for pane in panes {
             let shell = pane.session.flatMap { pids[$0] } ?? pane.shell
+            paneShells[pane.pane] = shell
             if let process = table.interactiveAgentProcess(ofShell: shell) {
                 detected[pane.pane] = ProcessTable.interactiveAgent(command: process.command)
                 processes[pane.pane] = process.pid
@@ -314,6 +327,7 @@ final class TerminalSessionStore {
         var runningPanes = Set(detected.compactMap { pane, kind in
             kind.interactiveScreenIsBusy(lines: currentScreen(inPane: pane)) ? pane : nil
         })
+        var reported = runningPanes
         var turns: [SessionID: AgentTurns.Live] = [:]
         let linkedSessions = (try? await store.sessions(ids: linkedTabs.compactMap(\.agentSessionID))) ?? [:]
         for tab in linkedTabs {
@@ -346,7 +360,9 @@ final class TerminalSessionStore {
                     try? FileManager.default.removeItem(at: statusURL)
                 }
                 if !stale, isPresent {
-                    state = AgentKind.interactiveHookState(data: data) ?? .idle
+                    let hookState = AgentKind.interactiveHookState(data: data)
+                    if hookState != nil { reported.insert(tab.id) }
+                    state = hookState ?? .idle
                     externalSession = AgentKind.interactiveHookSessionID(data: data)
                     if let modified = attributes.contentModificationDate,
                        lastHookDates[sessionID] != modified {
@@ -393,6 +409,21 @@ final class TerminalSessionStore {
             runningWorkspaceIDs = running
             onAgentActivityChanged?()
         }
+        readLaunches(shells: paneShells, table: table, reported: reported, at: readAt)
+    }
+
+    private func readLaunches(
+        shells: [String: Int32], table: ProcessTable?, reported: Set<String>, at readAt: ContinuousClock.Instant
+    ) {
+        let watched = watchedLaunches()
+        guard !watched.isEmpty else { return }
+        let open = Set(livePanes().map(\.pane))
+        onLaunchReadings?(Dictionary(uniqueKeysWithValues: watched.map { pane in
+            (pane, TerminalLaunchReading.read(
+                isOpen: open.contains(pane), shell: shells[pane], in: table,
+                hasReported: reported.contains(pane), screen: currentScreen(inPane: pane)
+            ))
+        }), readAt)
     }
 
     private func currentScreen(inPane pane: String) -> [String] {

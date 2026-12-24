@@ -23,8 +23,15 @@ public enum ProcessVectors {
         case unreadable
     }
 
+    enum TableRead<Row> {
+        case rows([Row])
+        case grew
+        case failed
+    }
+
     private static let rereads = 10
     private static let rereadPause: useconds_t = 30_000
+    private static let tableAttempts = 8
 
     public static func ofOtherProcesses() -> [ProcessVector]? {
         ofThisUser()?.filter { $0.pid != getpid() }
@@ -34,9 +41,9 @@ public enum ProcessVectors {
         guard let processes = processesOfThisUser(), let capacity = argumentCapacity() else { return nil }
         var buffer = [UInt8](repeating: 0, count: capacity)
         return settle(
-            pids: processes.filter { $0.kp_proc.p_stat != SZOMB }.map(\.kp_proc.p_pid),
+            pids: processes.filter { !isEnding(status: $0.kp_proc.p_stat, flags: $0.kp_proc.p_flag) }.map(\.kp_proc.p_pid),
             read: { read($0, into: &buffer) },
-            isZombie: isZombie,
+            isEnding: { isEnding(pid: $0) },
             pause: { usleep(rereadPause) }
         ).map { ProcessVector(pid: $0.pid, strings: $0.strings, paths: ProcessPaths.of($0.pid)) }
     }
@@ -45,7 +52,7 @@ public enum ProcessVectors {
         pids: [Int32],
         rereads: Int = Self.rereads,
         read: (Int32) -> Reading,
-        isZombie: (Int32) -> Bool,
+        isEnding: (Int32) -> Bool,
         pause: () -> Void
     ) -> [ProcessVector] {
         var readings = pids.map { (pid: $0, reading: read($0)) }
@@ -53,7 +60,7 @@ public enum ProcessVectors {
             pause()
             readings = readings.map { entry in
                 guard entry.reading == .unreadable else { return entry }
-                return (entry.pid, isZombie(entry.pid) ? .gone : read(entry.pid))
+                return (entry.pid, isEnding(entry.pid) ? .gone : read(entry.pid))
             }
         }
         return readings.compactMap { entry in
@@ -74,12 +81,16 @@ public enum ProcessVectors {
         return .strings(strings(inArguments: buffer.prefix(size)))
     }
 
-    static func isZombie(_ pid: Int32) -> Bool {
+    static func isEnding(pid: Int32) -> Bool {
         var name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
         var process = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
         guard sysctl(&name, 4, &process, &size, nil, 0) == 0 else { return false }
-        return size == 0 || process.kp_proc.p_stat == SZOMB
+        return size == 0 || isEnding(status: process.kp_proc.p_stat, flags: process.kp_proc.p_flag)
+    }
+
+    static func isEnding(status: Int8, flags: Int32) -> Bool {
+        status == SZOMB || flags & P_WEXIT != 0
     }
 
     static func strings(inArguments bytes: ArraySlice<UInt8>) -> [String] {
@@ -88,15 +99,28 @@ public enum ProcessVectors {
             .map { String(decoding: $0, as: UTF8.self) }
     }
 
+    static func readTable<Row>(attempts: Int = Self.tableAttempts, read: () -> TableRead<Row>) -> [Row]? {
+        for _ in 0..<attempts {
+            switch read() {
+            case .rows(let rows): return rows
+            case .grew: continue
+            case .failed: return nil
+            }
+        }
+        return nil
+    }
+
     private static func processesOfThisUser() -> [kinfo_proc]? {
-        var name = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(bitPattern: getuid())]
-        var size = 0
-        guard sysctl(&name, 4, nil, &size, nil, 0) == 0 else { return nil }
-        let room = size / MemoryLayout<kinfo_proc>.stride + 64
-        var processes = [kinfo_proc](repeating: kinfo_proc(), count: room)
-        size = room * MemoryLayout<kinfo_proc>.stride
-        guard sysctl(&name, 4, &processes, &size, nil, 0) == 0 else { return nil }
-        return Array(processes.prefix(size / MemoryLayout<kinfo_proc>.stride))
+        readTable {
+            var name = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(bitPattern: getuid())]
+            var size = 0
+            guard sysctl(&name, 4, nil, &size, nil, 0) == 0 else { return .failed }
+            let room = size / MemoryLayout<kinfo_proc>.stride + 64
+            var processes = [kinfo_proc](repeating: kinfo_proc(), count: room)
+            size = room * MemoryLayout<kinfo_proc>.stride
+            guard sysctl(&name, 4, &processes, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
+            return .rows(Array(processes.prefix(size / MemoryLayout<kinfo_proc>.stride)))
+        }
     }
 
     private static func argumentCapacity() -> Int? {

@@ -10,8 +10,14 @@ public enum SpendRetention {
         return calendar.date(byAdding: .day, value: -days, to: today) ?? today
     }
 
-    public static func mustRebuild(storedPricedOn: String?, table: Date) -> Bool {
+    public static func mustReprice(storedPricedOn: String?, table: Date) -> Bool {
         storedPricedOn != stamp(of: table)
+    }
+
+    static let firstTableWithSeparateCacheWrites = 1_798_070_400
+
+    static func countsCacheWritesAsInput(storedPricedOn: String?) -> Bool {
+        (storedPricedOn.flatMap(Int.init) ?? 0) < firstTableWithSeparateCacheWrites
     }
 
     public static func stamp(of date: Date) -> String {

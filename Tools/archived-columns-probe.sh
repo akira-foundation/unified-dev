@@ -50,7 +50,7 @@ for case, width, size in (('wide', '4000', '1600x900'), ('narrow', '600', '860x7
             break
         time.sleep(1)
     text = report.read_text() if report.exists() else ''
-    print(f'== {case} (screen {width}pt, window {size})')
+    print(f'== {case} (available {width}pt, window {size})')
     print(text or 'the probe wrote no report')
     if not text or not json.loads(text).get('passed'):
         failed.append(case)

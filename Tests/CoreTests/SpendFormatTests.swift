@@ -36,7 +36,7 @@ struct SpendFormatTests {
     func pricedLine() {
         let line = SpendFormat.pricedOn(ModelPrices.measuredOn)
         #expect(line.contains("2026"))
-        #expect(line.contains("11"))
-        #expect(!line.contains("10 "))
+        #expect(line.contains("24"))
+        #expect(!line.contains("21"))
     }
 }

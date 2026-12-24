@@ -171,6 +171,12 @@ jobs:
       - name: Check a release or merge-back squash is told apart from a squashed fix
         run: zsh Tools/release/tests/merge-method.sh
 
+      - name: Check a pull request merged into a release or milestone branch closes only the issues of this repository it names
+        run: zsh Tools/release/tests/closing-issues.sh
+
+      - name: Check the changelog and the docs name the repository the app names
+        run: zsh Tools/release/tests/cliff-remote.sh
+
       - name: Check the compile queue, the job limit and the background priority
         run: zsh Tools/tests/build-queue.sh
 
@@ -396,6 +402,32 @@ jobs:
         with:
           name: form-footer-probe
           path: ${{ runner.temp }}/form-footer-probe
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Check the window's floor and when the sidebar folds
+        timeout-minutes: 5
+        run: ./Tools/window-fold-probe.sh "$RUNNER_TEMP/window-fold-probe"
+
+      - name: Keep the folded window photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: window-fold-probe
+          path: ${{ runner.temp }}/window-fold-probe
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Check the setting up mark follows the terminal
+        timeout-minutes: 6
+        run: ./Tools/start-hold-probe.sh "$RUNNER_TEMP/start-hold-probe"
+
+      - name: Keep the setting up photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: start-hold-probe
+          path: ${{ runner.temp }}/start-hold-probe
           if-no-files-found: ignore
           retention-days: 14
 

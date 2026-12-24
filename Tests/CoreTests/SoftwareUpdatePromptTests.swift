@@ -7,14 +7,14 @@ struct SoftwareUpdatePromptTests {
     private static let releaseJSON = """
     {
       "tag_name": "v1.5.0",
-      "html_url": "https://github.com/akira-foundation/unified-dev-swift/releases/tag/v1.5.0",
+      "html_url": "https://github.com/akira-foundation/unified-dev/releases/tag/v1.5.0",
       "body": "### Features\\n\\n- Something new",
       "prerelease": false,
       "draft": false,
       "assets": [
         {
           "name": "unified_dev_1.5.0_aarch64.zip",
-          "browser_download_url": "https://github.com/akira-foundation/unified-dev-swift/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.zip",
+          "browser_download_url": "https://github.com/akira-foundation/unified-dev/releases/download/v1.5.0/unified_dev_1.5.0_aarch64.zip",
           "size": 4096,
           "digest": null
         }

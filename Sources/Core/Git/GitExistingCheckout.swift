@@ -10,26 +10,23 @@ public extension Git {
         try await check(["worktree", "add", "--detach", "--", path, revision], in: repo)
     }
 
-    static func addTrackingWorktree(
-        repo: String, path: String, branch: String, remote: String? = nil
-    ) async throws {
+    static func createBranch(_ branch: String, at start: String, in repo: String) async throws {
         try validate(branch: branch)
-        try validate(ref: path, label: "worktree path")
+        try validate(ref: start, label: "base branch")
+        try await check(["branch", "--", branch, start], in: repo)
+    }
+
+    static func createTrackingBranch(_ branch: String, in repo: String, remote: String? = nil) async throws {
+        try validate(branch: branch)
         let destination: String?
         if let remote { destination = remote } else {
             destination = try await repositoryContext(in: repo, branch: branch).publishRemote
         }
         guard let remote = destination else {
-            throw error(["worktree", "add"], 1, "No remote is configured for \(branch).", "")
+            throw error(["branch", "--track"], 1, "No remote is configured for \(branch).", "")
         }
         try validate(ref: remote, label: "remote")
-
-        let parent = (path as NSString).deletingLastPathComponent
-        try FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
-        try await check(
-            ["worktree", "add", "--track", "-b", branch, "--", path, "\(remote)/\(branch)"],
-            in: repo
-        )
+        try await check(["branch", "--track", "--", branch, "\(remote)/\(branch)"], in: repo)
     }
 
     static func remoteBranches(of repo: String) async throws -> [String] {

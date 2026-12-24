@@ -9,10 +9,12 @@ public enum LaunchRefusal: Sendable, Equatable {
     case unavailable(String)
     case overAllowance(String, retry: LaunchRetry)
     case failed(String)
+    case setupChanged(WorkSuggestionRefusal)
 
     public var sentence: String {
         switch self {
         case .unavailable(let sentence), .overAllowance(let sentence, _), .failed(let sentence): sentence
+        case .setupChanged: WorkSuggestionWording.folderSetupChanged
         }
     }
 }
@@ -62,6 +64,8 @@ public struct AgentWorkspaceLaunch: Sendable {
 
         do {
             return .started(try await start(order, project, identity, origin))
+        } catch let changed as FolderSetupChanged {
+            return .refused(.setupChanged(changed.refusal))
         } catch {
             let trouble = await WorkspaceStartTrouble.diagnose(
                 error,

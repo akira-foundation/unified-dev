@@ -36,8 +36,8 @@ struct ArchiveLateCommitTests {
         #expect(try await manager.store.workspace(id: workspace.id)?.state == .archived)
     }
 
-    @Test("a commit made after the report and before the archive keeps the branch")
-    func aCommitBetweenTheReportAndTheArchiveKeepsTheBranch() async throws {
+    @Test("a commit made after the report and before the archive stops it and asks again")
+    func aCommitBetweenTheReportAndTheArchiveAsksAgain() async throws {
         let repo = try await TempRepo()
         defer { repo.cleanUp() }
         let manager = WorkspaceManager(store: try makeTestStore("late-commit"))
@@ -50,11 +50,18 @@ struct ArchiveLateCommitTests {
         try await worktree.commit("late commit")
         let late = try await Git.headSHA(of: workspace.path)
 
-        try await manager.archive(
-            workspace: workspace, repo: registered, deleteBranch: true, force: true,
-            measuredTip: report.branchTip
-        )
+        let failure = await #expect(throws: WorkspaceError.self) {
+            try await manager.archive(
+                workspace: workspace, repo: registered, deleteBranch: true, force: true, shown: report
+            )
+        }
 
+        guard case .unsafeToArchive(let fresh)? = failure else {
+            Issue.record("the archive did not ask again")
+            return
+        }
+        #expect(fresh.unpushedSHAs == [late])
+        #expect(FileManager.default.fileExists(atPath: workspace.path))
         let tip = try await Shell.check("git", ["rev-parse", "refs/heads/\(workspace.branch)"], cwd: repo.path)
         #expect(tip.trimmed == late)
     }
@@ -82,22 +89,5 @@ struct ArchiveLateCommitTests {
         try await manager.archive(workspace: workspace, repo: registered, deleteBranch: true, force: true)
 
         #expect(await Git.branchExists(workspace.branch, in: repo.path) == false)
-    }
-
-    @Test("a forced deletion goes ahead only for what was measured after the script and accepted")
-    func forcedDeletionFollowsWhatWasMeasured() {
-        #expect(ArchiveBranchDeletion.forcesDeletion(lostNow: 0, acceptedLoss: 0))
-        #expect(ArchiveBranchDeletion.forcesDeletion(lostNow: 3, acceptedLoss: 3))
-        #expect(ArchiveBranchDeletion.forcesDeletion(lostNow: 1, acceptedLoss: 0) == false)
-        #expect(ArchiveBranchDeletion.forcesDeletion(lostNow: 4, acceptedLoss: 3) == false)
-        #expect(ArchiveBranchDeletion.forcesDeletion(lostNow: nil, acceptedLoss: 3) == false)
-    }
-
-    @Test("only a confirmed archive of an unmoved branch accepts the loss it measured")
-    func acceptedLossNeedsConfirmationAndAnUnmovedTip() {
-        #expect(ArchiveBranchDeletion.acceptedLoss(force: true, tipUnchanged: true, lostAtStart: 2) == 2)
-        #expect(ArchiveBranchDeletion.acceptedLoss(force: true, tipUnchanged: false, lostAtStart: 2) == 0)
-        #expect(ArchiveBranchDeletion.acceptedLoss(force: false, tipUnchanged: true, lostAtStart: 2) == 0)
-        #expect(ArchiveBranchDeletion.acceptedLoss(force: true, tipUnchanged: true, lostAtStart: nil) == 0)
     }
 }

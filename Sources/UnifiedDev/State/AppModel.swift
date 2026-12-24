@@ -7,6 +7,9 @@ struct AppAlert: Identifiable {
     var title: String
     var message: String
     var retry: (@MainActor () -> Void)?
+    var retryLabel = "Try Again"
+    var alternative: (@MainActor () -> Void)?
+    var alternativeLabel = ""
 }
 
 @MainActor
@@ -187,6 +190,24 @@ final class AppModel {
         startHold.release(id)
     }
 
+    @ObservationIgnored private var launchWatches = TerminalLaunchWatches()
+
+    func followStart(_ id: WorkspaceID, launchedIn pane: String?) {
+        guard startHold.contains(id), let pane else {
+            endStart(id)
+            return
+        }
+        launchWatches.watch(id, launchedIn: pane)
+    }
+
+    private func followTerminalLaunches() {
+        TerminalSessionStore.shared.watchedLaunches = { [weak self] in self?.launchWatches.panes ?? [] }
+        TerminalSessionStore.shared.onLaunchReadings = { [weak self] readings, readAt in
+            guard let self else { return }
+            for id in launchWatches.takeOver(after: readings, at: readAt) { endStart(id) }
+        }
+    }
+
     private var refreshTask: Task<Void, Never>?
     @ObservationIgnored var pullRequestTrackTask: Task<Void, Never>?
     @ObservationIgnored private var lastDiffRefresh: [WorkspaceID: Date] = [:]
@@ -207,6 +228,7 @@ final class AppModel {
     private(set) var workspaceMessagesRevision = 0
     private(set) var workSuggestionsRevision = 0
     private(set) var undecidedSuggestionCounts: [WorkspaceID: Int] = [:]
+    var suggestionQuestions: [WorkSuggestionID: RepositorySetupQuestion] = [:]
     var seaDiscoveries = SeaDiscoveries()
     private var workSuggestionObservationTask: Task<Void, Never>?
     private var quotaPollTask: Task<Void, Never>?
@@ -264,6 +286,7 @@ final class AppModel {
                 self?.noteAgentTurnsChanged()
                 self?.settleMergeWaitsAfterTerminalActivity()
             }
+            followTerminalLaunches()
             TerminalSessionStore.shared.onAgentTurnFinished = { [weak self] workspaceID in
                 guard let self else { return }
                 try? await store.touch(workspaceID: workspaceID, unread: self.selection.workspaceID != workspaceID)

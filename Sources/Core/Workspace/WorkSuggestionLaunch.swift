@@ -2,9 +2,11 @@ import Foundation
 
 public struct WorkSuggestionRefusal: Error, Sendable, Equatable {
     public let sentence: String
+    public let question: RepositorySetupQuestion?
 
-    public init(_ sentence: String) {
+    public init(_ sentence: String, question: RepositorySetupQuestion? = nil) {
         self.sentence = sentence
+        self.question = question
     }
 }
 
@@ -19,6 +21,12 @@ public struct WorkSuggestionLaunch: Sendable {
     public enum Outcome: Sendable, Equatable {
         case started(WorkSuggestion)
         case refused(String)
+        case asks(RepositorySetupQuestion)
+
+        public var question: RepositorySetupQuestion? {
+            guard case .asks(let question) = self else { return nil }
+            return question
+        }
     }
 
     private let workspaces: AgentWorkspaceLaunch
@@ -81,11 +89,12 @@ public struct WorkSuggestionLaunch: Sendable {
     }
 
     private func release(_ id: WorkSuggestionID, refusal: WorkSuggestionRefusal, store: Store) async -> Outcome {
+        let sentence = SettingSecrets.withoutCredentials(refusal.sentence)
         do {
-            try await store.releaseWorkSuggestion(id: id, failure: refusal.sentence)
-            return .refused(refusal.sentence)
+            try await store.releaseWorkSuggestion(id: id, failure: sentence)
+            return refusal.question.map(Outcome.asks) ?? .refused(sentence)
         } catch {
-            try? await store.releaseWorkSuggestion(id: id, failure: refusal.sentence)
+            try? await store.releaseWorkSuggestion(id: id, failure: sentence)
             return .refused(Self.unrecorded(error))
         }
     }
@@ -107,15 +116,12 @@ public struct WorkSuggestionLaunch: Sendable {
             prompt: WorkSuggestionBrief.task(from: suggestion.prompt),
             name: WorkspaceName.given(suggestion.title)
         )
-        let spawnID = order.spawnID(suggestion: suggestion.id)
         let origin: WorkspaceOrigin
         let identity: BridgeIdentity
-        if let parent = suggestion.workspaceID {
-            origin = .agent(parentWorkspaceID: parent, spawnToolUseID: spawnID)
-            identity = BridgeIdentity(sessionID: suggestion.sessionID, workspaceID: parent, role: .workspace)
-        } else {
-            origin = .ownerClient(spawnToolUseID: spawnID)
-            identity = BridgeIdentity(ownerSession: suggestion.sessionID)
+        do {
+            (origin, identity) = try await Self.owner(of: suggestion, spawnID: order.spawnID(suggestion: suggestion.id), store: store)
+        } catch {
+            return .failure(WorkSuggestionRefusal("Unified Dev could not read the workspace this suggestion came from: \(error.readableMessage)"))
         }
 
         switch await workspaces.launch(order, in: project, as: identity, origin: origin, store: store, now: now) {
@@ -125,8 +131,32 @@ public struct WorkSuggestionLaunch: Sendable {
             }
             return .success(.startedWorkspace(summary.workspaceID, name: summary.name))
         case .alreadyStarted(let existing): return .success(.startedWorkspace(existing.id, name: existing.name))
+        case .refused(.setupChanged(let refusal)):
+            guard case .folder = suggestion.target else {
+                return .failure(WorkSuggestionRefusal(WorkSuggestionWording.folderSetupChanged))
+            }
+            do {
+                try await Self.withdraw(project, from: store)
+                return .failure(refusal)
+            } catch {
+                return .failure(WorkSuggestionRefusal(
+                    "Unified Dev could not take \(project.name) out of its projects again: \(error.readableMessage)"
+                ))
+            }
         case .refused(let refusal): return .failure(WorkSuggestionRefusal(WorkSuggestionWording.sentence(for: refusal)))
         }
+    }
+
+    static func owner(
+        of suggestion: WorkSuggestion, spawnID: String, store: Store
+    ) async throws -> (WorkspaceOrigin, BridgeIdentity) {
+        let owners = (WorkspaceOrigin.ownerClient(spawnToolUseID: spawnID), BridgeIdentity(ownerSession: suggestion.sessionID))
+        guard let parent = suggestion.workspaceID else { return owners }
+        guard try await store.workspace(id: parent)?.origin.isAgentSpawned != true else { return owners }
+        return (
+            .agent(parentWorkspaceID: parent, spawnToolUseID: spawnID),
+            BridgeIdentity(sessionID: suggestion.sessionID, workspaceID: parent, role: .workspace)
+        )
     }
 
     private func here(

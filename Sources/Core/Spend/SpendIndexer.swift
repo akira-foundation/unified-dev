@@ -23,7 +23,7 @@ public actor SpendIndexer {
         defer { isRunning = false }
 
         var outcome = SpendIndexOutcome()
-        outcome.rebuilt = try await rebuildIfRepriced()
+        outcome.repriced = try await store.repriceSpendTurns(pricedOn: ModelPrices.measuredOn)
         try await store.pruneSpend(before: SpendRetention.oldestKept(from: now, calendar: calendar))
 
         var census = SpendCensus()
@@ -76,6 +76,7 @@ public actor SpendIndexer {
     }
 
     public func read(account home: AgentAccountHome, calendar: Calendar = .current) async throws -> [String] {
+        _ = try await store.repriceSpendTurns(pricedOn: ModelPrices.measuredOn)
         let others = try await SpendRoster.homes(store: store, defaults: SpendAccounts.defaultHomes(home: self.home))
             .filter { $0.id != home.id }
         var unread: [String] = []
@@ -166,18 +167,6 @@ public actor SpendIndexer {
         }
     }
 
-    private func rebuildIfRepriced() async throws -> Bool {
-        let stored = try await store.setting(SpendRetention.pricedOnKey)
-        guard SpendRetention.mustRebuild(storedPricedOn: stored, table: ModelPrices.measuredOn) else {
-            return false
-        }
-        if stored != nil { try await store.forgetEverySpendTurn() }
-        try await store.setSetting(
-            SpendRetention.pricedOnKey, SpendRetention.stamp(of: ModelPrices.measuredOn)
-        )
-        return stored != nil
-    }
-
     private func save(_ census: SpendCensus) async throws {
         let encoded = try JSONEncoder().encode(census)
         try await store.setSetting(SpendCensus.settingKey, String(decoding: encoded, as: UTF8.self))
@@ -191,7 +180,7 @@ public struct SpendIndexOutcome: Sendable, Hashable {
     public var finished: Bool
     public var abandonedLines: Int
     public var unreadable: Int
-    public var rebuilt: Bool
+    public var repriced: Bool
 
     public init(
         filesRead: Int = 0,
@@ -200,7 +189,7 @@ public struct SpendIndexOutcome: Sendable, Hashable {
         finished: Bool = true,
         abandonedLines: Int = 0,
         unreadable: Int = 0,
-        rebuilt: Bool = false
+        repriced: Bool = false
     ) {
         self.filesRead = filesRead
         self.bytesRead = bytesRead
@@ -208,6 +197,6 @@ public struct SpendIndexOutcome: Sendable, Hashable {
         self.finished = finished
         self.abandonedLines = abandonedLines
         self.unreadable = unreadable
-        self.rebuilt = rebuilt
+        self.repriced = repriced
     }
 }

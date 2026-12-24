@@ -213,6 +213,8 @@ final class WorkspaceModel {
     private var setupTask: Task<Void, Never>?
     var pendingCLILaunches: Set<SessionID> = []
     private(set) var pendingCLIPrompts: [SessionID: String] = [:]
+    private(set) var refusedCLILaunches: [SessionID: AgentAccountRefusal] = [:]
+    @ObservationIgnored private var refusedCLIDeliveries: [SessionID: DeliveryID] = [:]
     @ObservationIgnored private var setupRunTask: Task<Bool, Never>?
     @ObservationIgnored private var setupWasStopped = false
 
@@ -464,6 +466,8 @@ final class WorkspaceModel {
             pendingCLILaunches.remove(session.id)
             pendingCLIPrompts[session.id] = nil
         }
+        refusedCLILaunches[session.id] = nil
+        refusedCLIDeliveries[session.id] = nil
         transcripts[session.id]?.teardown()
         transcripts[session.id] = nil
         forgetSideConversation(of: session.id)
@@ -871,7 +875,7 @@ final class WorkspaceModel {
         if let cliSession, let prompt, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             cliDelivery = try? await store?.enqueueDelivery(Delivery(targetSessionID: cliSession.id, body: prompt))
             if let terminal = CenterTabStore.shared.terminal(for: cliSession.id, in: workspace.id),
-               let command = await prepareCLICommand(for: cliSession, prompt: prompt) {
+               let command = try? await cliCommand(for: cliSession, prompt: prompt) {
                 try? await store?.setSetting(TerminalCommandMemory.key(paneID: terminal.id), command)
             }
         } else {
@@ -884,11 +888,10 @@ final class WorkspaceModel {
         let generation = setupGeneration
         let workspaceID = workspace.id
         setupTask = Task { [weak self, weak app = self.app] in
-            await self?.runSetupThenSend(repo: repo, cliSession: cliSession, cliPrompt: prompt)
-            if let self {
-                self.releaseStartHold(afterCLILaunch: cliSession != nil)
-            } else {
-                app?.endStart(workspaceID)
+            let pane = await self?.runSetupThenSend(repo: repo, cliSession: cliSession, cliPrompt: prompt)
+            app?.followStart(workspaceID, launchedIn: pane)
+            if let cliDelivery, let self, self.refusedCLILaunches[cliDelivery.targetSessionID] != nil {
+                self.refusedCLIDeliveries[cliDelivery.targetSessionID] = cliDelivery.id
             }
             if let cliDelivery, let self, !Task.isCancelled,
                !self.pendingCLILaunches.contains(cliDelivery.targetSessionID),
@@ -897,18 +900,6 @@ final class WorkspaceModel {
             }
             guard let self, self.setupGeneration == generation else { return }
             self.setupTask = nil
-        }
-    }
-
-    private func releaseStartHold(afterCLILaunch: Bool) {
-        let id = workspace.id
-        guard let delay = WorkspaceStartHold.releaseDelay(afterCLILaunch: afterCLILaunch) else {
-            app.endStart(id)
-            return
-        }
-        Task { [weak app = self.app] in
-            try? await Task.sleep(for: delay)
-            app?.endStart(id)
         }
     }
 
@@ -922,8 +913,8 @@ final class WorkspaceModel {
         await transcript(for: session).refreshQueue()
     }
 
-    func runSetupThenSend(repo: Repo, cliSession: Session? = nil, cliPrompt: String? = nil) async {
-        guard let manager = app.manager else { return }
+    private func runSetupThenSend(repo: Repo, cliSession: Session?, cliPrompt: String?) async -> String? {
+        guard let manager = app.manager else { return nil }
 
         let repoPath = repo.path
         let settings = await Task.detached(priority: .userInitiated) {
@@ -933,7 +924,7 @@ final class WorkspaceModel {
         if workspace.setupState == .pending, settings.setupScript != nil || Git.hasSubmodules(in: workspace.path) {
             let succeeded = await stream(setupIn: repo, through: manager)
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return nil }
 
             if succeeded {
                 Task { [weak self] in
@@ -942,34 +933,41 @@ final class WorkspaceModel {
                 }
             }
 
-            if !succeeded, !setupWasStopped {
-                app.alert = AppAlert(
-                    title: "Setup failed for \(workspace.name)",
-                    message: SetupFailure.instruction
-                )
-                NotificationService.shared.setupFailed(workspace: workspace)
-            }
+            if !succeeded, !setupWasStopped { reportUnfinishedSetup() }
         }
 
         await reloadSessions()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return nil }
         if let cliSession {
-            await launchCLI(cliSession, prompt: cliPrompt ?? "", repo: repo)
+            let pane = await launchCLI(cliSession, prompt: cliPrompt ?? "", repo: repo)
             await wakeQueuedCanvasComments()
-            return
+            return pane
         }
         if let session = activeSession, CenterTabStore.shared.terminal(for: session.id, in: workspace.id) == nil {
             await transcript(for: session).drain()
         }
         await wakeQueuedCanvasComments()
+        return nil
     }
 
-    private func launchCLI(_ cliSession: Session, prompt: String, repo: Repo) async {
+    private func reportUnfinishedSetup() {
+        NotificationService.shared.setupFailed(workspace: workspace)
+        guard !WorkspaceManager.setupWaitsForApproval(log: setupOutput) else {
+            return SetupRunAlert.shared.ask(self)
+        }
+        app.alert = AppAlert(
+            title: "Setup failed for \(workspace.name)",
+            message: SetupFailure.instruction
+        )
+    }
+
+    @discardableResult
+    private func launchCLI(_ cliSession: Session, prompt: String, repo: Repo) async -> String? {
         let port = await ensurePort()
         guard !Task.isCancelled,
               let terminal = CenterTabStore.shared.terminal(for: cliSession.id, in: workspace.id),
               sessions.contains(where: { $0.id == cliSession.id }),
-              let command = await prepareCLICommand(for: cliSession, prompt: prompt) else { return }
+              let command = await prepareCLICommand(for: cliSession, prompt: prompt) else { return nil }
         try? FileManager.default.removeItem(at: AgentKind.interactiveStatusURL(sessionID: cliSession.id))
         let terminals = TerminalSessionStore.shared
         terminals.useStore(store)
@@ -980,26 +978,47 @@ final class WorkspaceModel {
         )
         pendingCLILaunches.remove(cliSession.id)
         pendingCLIPrompts[cliSession.id] = nil
+        return terminal.id
+    }
+
+    func relaunchRefusedCLIs(under resolution: AgentAccountResolution) async {
+        guard let repo = app.repo(for: workspace) else { return }
+        for id in TerminalChatRelaunch.due(refusedCLILaunches, under: resolution) {
+            guard refusedCLILaunches.removeValue(forKey: id) != nil,
+                  let session = sessions.first(where: { $0.id == id }) else { continue }
+            await launchCLI(session, prompt: pendingCLIPrompts[id] ?? "", repo: repo)
+            guard !pendingCLILaunches.contains(id), let delivery = refusedCLIDeliveries.removeValue(forKey: id) else { continue }
+            _ = try? await store?.markDelivered(id: delivery)
+        }
     }
 
     private func prepareCLICommand(for session: Session, prompt: String) async -> String? {
         do {
-            let account = try await app.account(
-                for: session.agentKind, in: AccountScope(workspaceID: workspace.id, repoID: workspace.repoID)
-            )
-            let orchestrates = await app.store?.orchestratesAtLaunch(workspaceID: workspace.id) ?? workspace.isOrchestrator
-            let chrome = await ClaudeChrome.launches(in: app.store, orchestrates: orchestrates)
-            return try session.agentKind.prepareInteractiveCommand(
-                directory: workspace.path, prompt: prompt, sessionID: session.id,
-                model: session.model, effort: session.effort, permissionMode: session.permissionMode,
-                account: account,
-                orchestrates: orchestrates,
-                chrome: chrome
-            )
+            let command = try await cliCommand(for: session, prompt: prompt)
+            refusedCLILaunches[session.id] = nil
+            return command
+        } catch let refusal as AgentAccountRefusal {
+            refusedCLILaunches[session.id] = refusal
+            return nil
         } catch {
             app.alert = AppAlert(title: "Could not launch the agent", message: error.readableMessage)
             return nil
         }
+    }
+
+    private func cliCommand(for session: Session, prompt: String) async throws -> String? {
+        let account = try await app.account(
+            for: session.agentKind, in: AccountScope(workspaceID: workspace.id, repoID: workspace.repoID)
+        )
+        let orchestrates = await app.store?.orchestratesAtLaunch(workspaceID: workspace.id) ?? workspace.isOrchestrator
+        let chrome = await ClaudeChrome.launches(in: app.store, orchestrates: orchestrates)
+        return try session.agentKind.prepareInteractiveCommand(
+            directory: workspace.path, prompt: prompt, sessionID: session.id,
+            model: session.model, effort: session.effort, permissionMode: session.permissionMode,
+            account: account,
+            orchestrates: orchestrates,
+            chrome: chrome
+        )
     }
 
     func browserAddress(readingWhatTheScriptsWrote: Bool = true) async -> String {
@@ -1141,7 +1160,19 @@ final class WorkspaceModel {
         SetupRunOffer.hasRunSetup(setupState: workspace.setupState, log: setupOutput)
     }
 
-    func runSetupAgain() {
+    func setupScriptQuestion() async -> ProjectScriptQuestion? {
+        guard let repo, let manager = app.manager else { return nil }
+        return await manager.setupQuestion(workspace: workspace, repo: repo)
+    }
+
+    func refuseSetupScript(_ scripts: ProjectScriptQuestion) {
+        app.alert = AppAlert(
+            title: "This setup script cannot be approved here",
+            message: SetupRunConfirmation.cannotBeApproved(scripts)
+        )
+    }
+
+    func runSetupAgain(approving scripts: ProjectScriptQuestion? = nil) {
         guard !app.isArchiving(workspace.id), !HistoryWorkspaceGate.shared.holds(workspace.id),
               canRunSetup, let repo, let manager = app.manager,
               let lease = WorkspaceOperationLease.acquire(in: workspace.path, operation: .setup) else { return }
@@ -1151,6 +1182,7 @@ final class WorkspaceModel {
         let generation = setupGeneration
         setupTask = Task { [weak self] in
             guard let self else { lease.release(); return }
+            if let scripts { try? await manager.approve(scripts, for: repo) }
             await self.stream(setupIn: repo, through: manager, operationLease: lease)
             guard self.setupGeneration == generation else { return }
             self.setupTask = nil

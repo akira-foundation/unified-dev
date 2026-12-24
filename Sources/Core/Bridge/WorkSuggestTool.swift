@@ -17,8 +17,8 @@ public struct WorkSuggestTool: BridgeToolHandling {
             this chat, below your message, with your title, your reason and the whole prompt, and \
             the owner decides with one click whether it starts and where: as a new workspace of its \
             own, or here, as a subagent of this chat. Nothing starts until the owner presses a button. \
-            In a workspace another agent started, the card cannot start a new workspace, and the \
-            answer says what the owner has to do instead.
+            In a workspace another agent started, the card still starts the work with one press: \
+            the workspace it creates is the owner's own, while workspace_start stays refused to you.
 
             Use it for work you found outside what you were asked to do: a defect in another part \
             of the code, a fix that belongs in another repository, a follow-up that deserves its \
@@ -162,18 +162,16 @@ public struct WorkSuggestTool: BridgeToolHandling {
     }
 
     static func cardFromAgentWorkspace(_ target: WorkSuggestion.Target) -> String? {
-        let opening = "An agent started this workspace, so the card cannot start a new workspace with one click."
-        let honest = "Do not tell the owner the card starts a new workspace with a click."
-        let draft = "press \(WorkSuggestionCard.openAsDraftTitle), which opens the New Workspace composer with your prompt"
+        let opening = "An agent started this workspace, so you cannot start a workspace yourself with "
+            + "workspace_start, but the card can: one press of the owner's starts the work with your prompt, "
+            + "as a workspace of the owner's own."
+        let draft = "\(WorkSuggestionCard.openAsDraftTitle) is there too, for an owner who wants to edit the prompt first."
         switch target {
-        case .project:
-            return "\(opening) The owner has to \(draft), and start it from there. \(honest)"
-        case .sameProject:
-            return "\(opening) The card offers Here, a subagent of this chat, unless this chat is itself a "
-                + "subagent; for a workspace of its own the owner has to \(draft). \(honest)"
+        case .project, .sameProject:
+            return "\(opening) The owner presses New Workspace. \(draft) Tell the owner the card is waiting for that press."
         case .folder:
-            return "\(opening) It cannot add the folder either: the owner has to add it with Add Project "
-                + "and start the work from there. \(honest)"
+            return "\(opening) The owner presses Add Project and Start, which adds the folder as a project first. "
+                + "Tell the owner the card is waiting for that press."
         case .remote, .orchestrator:
             return nil
         }
