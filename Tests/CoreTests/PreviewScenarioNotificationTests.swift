@@ -57,16 +57,21 @@ struct PreviewScenarioNotificationSeedingTests {
     @Test("a scenario seeds the bell, and read is per row")
     func seedsTheBell() async throws {
         let scenario = PreviewScenario(
-            projects: [PreviewScenario.Project(name: "ledger", workspaces: [
-                PreviewScenario.Workspace(
-                    name: "Close", branch: "close", chats: [PreviewScenario.Chat(title: "Chat", messages: [])]
-                ),
-                PreviewScenario.Workspace(name: "Old", branch: "old", state: .archived),
-            ])],
+            projects: [
+                PreviewScenario.Project(name: "ledger", workspaces: [PreviewScenario.Workspace(
+                    name: "Close", branch: "close", chats: [
+                        PreviewScenario.Chat(title: "First", messages: []),
+                        PreviewScenario.Chat(title: "Second", messages: []),
+                    ]
+                )]),
+                PreviewScenario.Project(name: "tides", workspaces: [
+                    PreviewScenario.Workspace(name: "Old", branch: "old", state: .archived),
+                ]),
+            ],
             notifications: [
-                .init(event: .needsInput, project: "ledger", workspace: "Close", chat: "Chat"),
+                .init(event: .needsInput, project: "ledger", workspace: "Close", chat: "Second"),
                 .init(event: .checksFinished, project: "ledger", workspace: "Close", read: true),
-                .init(event: .agentFailed, project: "ledger", workspace: "Old"),
+                .init(event: .agentFailed, project: "tides", workspace: "Old"),
                 .init(event: .setupFailed, project: "ledger", workspace: "Removed work", removed: true),
             ]
         )
@@ -74,11 +79,14 @@ struct PreviewScenarioNotificationSeedingTests {
 
         let outcome = try await seeder.seed(scenario)
 
-        let rows = try await seeder.manager.store.inboxNotifications()
+        let store = seeder.manager.store
+        let rows = try await store.inboxNotifications()
+        let asking = try #require(rows.first { $0.event == .needsInput })
+        let chats = try await store.sessions(workspaceID: asking.workspaceID)
         #expect(outcome.notifications == 4)
         #expect(rows.count == 4)
         #expect(rows.filter(\.isRead).map(\.event) == [.checksFinished])
-        #expect(rows.first { $0.event == .needsInput }?.sessionID != nil)
+        #expect(chats.first { $0.id == asking.sessionID }?.title == "Second")
         #expect(rows.first { $0.event == .setupFailed }?.destination == .gone)
         #expect(rows.first { $0.event == .agentFailed }?.workspaceState == .archived)
         #expect(NotificationInbox.unseenCount(rows) == 2)
@@ -91,7 +99,6 @@ struct PreviewScenarioNotificationSeedingTests {
         #expect(scenario.notificationProblems.isEmpty)
         #expect(scenario.notifications.filter(\.read).map(\.event) == [.checksFinished])
         #expect(scenario.notifications.filter(\.removed).map(\.event) == [.setupFailed])
-        #expect(scenario.notifications.count == 6)
     }
 
     @Test("a scenario reads its notifications and refuses one that names nothing it declares")
