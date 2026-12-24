@@ -79,4 +79,9 @@ extension WorkspaceManager {
     public static func setupWaitsForApproval(log: String) -> Bool {
         log.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(setupChangedNote)
     }
+
+    static func setupDidNotRun(log: String) -> Bool {
+        let ending = log.suffix(1_000)
+        return [scriptsSkippedNote, setupChangedNote, approvalUnreadNote, scriptMissingNote].contains { ending.contains($0) }
+    }
 }
