@@ -19,7 +19,7 @@ struct WindowColumnsTests {
         reservesInspectorRoom: Bool = false,
         hidesSidebar: Bool = false,
         hidesInspector: Bool = false,
-        availableWidth: CGFloat = WindowColumnsTests.wide
+        windowWidth: CGFloat? = WindowColumnsTests.wide
     ) -> WindowColumns {
         WindowColumns.resolve(
             selection: selection,
@@ -28,7 +28,7 @@ struct WindowColumnsTests {
             hidesSidebar: hidesSidebar,
             hidesInspector: hidesInspector,
             widths: Self.widths,
-            availableWidth: availableWidth
+            windowWidth: windowWidth
         )
     }
 
@@ -53,7 +53,7 @@ struct WindowColumnsTests {
 
     @Test("an archived selection in a window too narrow for the sidebar still draws the centre column")
     func archivedInANarrowWindow() {
-        let resolved = columns(.archived(WorkspaceID("gone")), availableWidth: Self.narrow)
+        let resolved = columns(.archived(WorkspaceID("gone")), windowWidth: Self.narrow)
         #expect(!resolved.drawsSidebar)
         #expect(resolved.reach == .withoutSidebar)
         #expect(!resolved.drawsInspector)
@@ -73,7 +73,7 @@ struct WindowColumnsTests {
                                 hasInspectorSubject: hasSubject,
                                 reservesInspectorRoom: reserves,
                                 hidesSidebar: hides,
-                                availableWidth: width
+                                windowWidth: width
                             )
                             #expect(resolved.reach.showsCentre)
                             #expect(resolved.drawsSidebar == (resolved.fitsSidebar && !hides))
@@ -88,11 +88,11 @@ struct WindowColumnsTests {
     func theInspectorRoomIsTheWindowsToReserve() {
         let reserved = columns(
             .workspace(WorkspaceID("live")), hasInspectorSubject: true,
-            reservesInspectorRoom: true, availableWidth: 800
+            reservesInspectorRoom: true, windowWidth: 800
         )
         let unreserved = columns(
             .workspace(WorkspaceID("live")), hasInspectorSubject: true,
-            reservesInspectorRoom: false, availableWidth: 800
+            reservesInspectorRoom: false, windowWidth: 800
         )
 
         #expect(!reserved.fitsSidebar)
@@ -105,7 +105,7 @@ struct WindowColumnsTests {
 
     @Test("a sidebar with no room to be drawn is not one the owner hid")
     func noRoomIsNotTheOwnersDoing() {
-        let tight = columns(.home, availableWidth: Self.narrow)
+        let tight = columns(.home, windowWidth: Self.narrow)
         let hidden = columns(.home, hidesSidebar: true)
 
         #expect(!tight.fitsSidebar)
@@ -137,7 +137,7 @@ struct WindowColumnsTests {
     func profileMark() {
         #expect(!columns(.home).collapsesProfileSwitcher)
         #expect(columns(.home, hidesSidebar: true).collapsesProfileSwitcher)
-        #expect(columns(.home, availableWidth: Self.narrow).collapsesProfileSwitcher)
+        #expect(columns(.home, windowWidth: Self.narrow).collapsesProfileSwitcher)
     }
 
     @Test("the sidebar ceiling is the room the window has for it")
@@ -145,21 +145,21 @@ struct WindowColumnsTests {
         #expect(columns(.home).sidebarCeiling == Self.widths.sidebar)
         let shared = columns(
             .workspace(WorkspaceID("live")), hasInspectorSubject: true, reservesInspectorRoom: true,
-            availableWidth: 1_200
+            windowWidth: 1_200
         )
         #expect(shared.sidebarCeiling == 318)
-        #expect(columns(.home, availableWidth: Self.narrow).sidebarCeiling == Self.widths.sidebarMinimum)
+        #expect(columns(.home, windowWidth: Self.narrow).sidebarCeiling == Self.widths.sidebarMinimum)
     }
 
     @Test("an archived selection is given the room a workspace would have asked the inspector for")
     func archivedDoesNotReserveInspectorRoom() {
         let archived = columns(
             .archived(WorkspaceID("gone")), hasInspectorSubject: true, reservesInspectorRoom: false,
-            availableWidth: 1_000
+            windowWidth: 1_000
         )
         let live = columns(
             .workspace(WorkspaceID("live")), hasInspectorSubject: true, reservesInspectorRoom: true,
-            availableWidth: 1_000
+            windowWidth: 1_000
         )
         #expect(archived.drawsSidebar)
         #expect(archived.sidebarCeiling == Self.widths.sidebar)
@@ -179,11 +179,11 @@ struct WindowColumnsTests {
     func hidingTheInspectorFreesItsRoom() {
         let shown = columns(
             .workspace(WorkspaceID("live")), hasInspectorSubject: true,
-            reservesInspectorRoom: true, availableWidth: 1_000
+            reservesInspectorRoom: true, windowWidth: 1_000
         )
         let hidden = columns(
             .workspace(WorkspaceID("live")), hasInspectorSubject: true,
-            reservesInspectorRoom: true, hidesInspector: true, availableWidth: 1_000
+            reservesInspectorRoom: true, hidesInspector: true, windowWidth: 1_000
         )
         #expect(!shown.fitsSidebar)
         #expect(hidden.fitsSidebar)
@@ -224,6 +224,52 @@ struct WindowColumnsTests {
                     }
                 }
             }
+        }
+    }
+
+    @Test("a window whose width is not known yet keeps the sidebar")
+    func anUnmeasuredWindowDoesNotFold() {
+        let resolved = columns(.home, windowWidth: nil)
+        #expect(resolved.drawsSidebar)
+        #expect(resolved.sidebarCeiling == Self.widths.sidebar)
+    }
+
+    @Test("a sidebar the split view shows or hides by itself is the owner's decision")
+    func aChangeNobodyAskedForIsTheOwners() {
+        #expect(WindowColumns.sidebarHidden(whenShowing: false, asked: .all) == true)
+        #expect(WindowColumns.sidebarHidden(whenShowing: true, asked: .withoutSidebar) == false)
+    }
+
+    @Test("a change the window asked for says nothing about the owner")
+    func anEchoIsNotTheOwners() {
+        #expect(WindowColumns.sidebarHidden(whenShowing: true, asked: .all) == nil)
+        #expect(WindowColumns.sidebarHidden(whenShowing: false, asked: .withoutSidebar) == nil)
+    }
+
+    @Test("a window at its floor with the sidebar hidden gives the whole width to the other columns")
+    func theFloorOfAHiddenSidebarStillDrawsTheRest() {
+        for showsInspector in [true, false] {
+            let floor = Self.widths.minimum(withInspector: showsInspector, hidesSidebar: true)
+            let resolved = columns(
+                .workspace(WorkspaceID("live")), hasInspectorSubject: true, reservesInspectorRoom: true,
+                hidesSidebar: true, hidesInspector: !showsInspector, windowWidth: floor
+            )
+            #expect(floor == Self.widths.detailHalf(withInspector: showsInspector))
+            #expect(!resolved.drawsSidebar)
+            #expect(resolved.drawsInspector == showsInspector)
+        }
+    }
+
+    @Test("bringing the sidebar back raises the floor to a width that fits it")
+    func theFloorOfAShownSidebarFitsIt() {
+        for showsInspector in [true, false] {
+            let floor = Self.widths.minimum(withInspector: showsInspector, hidesSidebar: false)
+            let resolved = columns(
+                .workspace(WorkspaceID("live")), hasInspectorSubject: true, reservesInspectorRoom: true,
+                hidesInspector: !showsInspector, windowWidth: floor
+            )
+            #expect(resolved.drawsSidebar)
+            #expect(resolved.sidebarCeiling == Self.widths.sidebar)
         }
     }
 }

@@ -36,8 +36,9 @@ public struct WindowWidths: Equatable, Sendable {
         )
     }
 
-    public func minimum(withInspector: Bool) -> CGFloat {
-        sidebar + divider + detailHalf(withInspector: withInspector)
+    public func minimum(withInspector: Bool, hidesSidebar: Bool = false) -> CGFloat {
+        let half = detailHalf(withInspector: withInspector)
+        return hidesSidebar ? half : sidebar + divider + half
     }
 
     public func detailHalf(withInspector: Bool) -> CGFloat {
