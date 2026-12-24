@@ -88,48 +88,48 @@ struct AppCommands: Commands {
             MenuCommand(.newCanvas) {
                 model.newCanvas()
             }
-            .disabled(model.selectedWorkspace == nil)
+            .disabled(model.commandedWorkspace == nil)
 
             MenuCommand(.searchFiles) {
                 SearchPanelModel.shared.openFiles(app: model)
             }
-            .disabled(model.selectedWorkspace == nil)
+            .disabled(model.commandedWorkspace == nil)
 
             MenuCommand(.newSession) {
                 if model.selection == .ask {
                     Task { await model.ask.newConversation() }
                     return
                 }
-                guard let workspace = model.selectedModel else { return }
+                guard let workspace = model.commandedModel else { return }
                 Task { await workspace.createSession() }
             }
-            .disabled(model.selectedModel == nil && model.selection != .ask)
+            .disabled(model.commandedModel == nil && model.selection != .ask)
 
             Divider()
 
             MenuCommand(.newTerminalTab) { openPane(.terminal) }
-                .disabled(model.selectedModel == nil)
+                .disabled(model.commandedModel == nil)
 
             MenuCommand(.newBrowserTab) { openBrowserPane() }
-                .disabled(model.selectedModel == nil)
+                .disabled(model.commandedModel == nil)
 
             MenuCommand(.showChanges) {
-                guard let workspace = model.selectedModel else { return }
+                guard let workspace = model.commandedModel else { return }
                 FileReview.toggle(in: workspace)
             }
-            .disabled(model.selectedModel == nil)
+            .disabled(model.commandedModel == nil)
 
             MenuCommand(.reviewAllFiles) {
-                guard let workspace = model.selectedModel else { return }
+                guard let workspace = model.commandedModel else { return }
                 FileReview.openAll(in: workspace)
             }
-            .disabled(model.selectedModel == nil)
+            .disabled(model.commandedModel == nil)
 
             MenuCommand(.showNotes) {
-                guard let workspace = model.selectedModel else { return }
+                guard let workspace = model.commandedModel else { return }
                 WorkspaceNotes.open(in: workspace)
             }
-            .disabled(model.selectedModel == nil)
+            .disabled(model.commandedModel == nil)
 
             Divider()
 
@@ -180,7 +180,7 @@ struct AppCommands: Commands {
             splitMenu(.splitDown, axis: .vertical, symbol: PaneSymbol.splitDown)
 
             MenuCommand(.closePane, symbol: PaneSymbol.closePane) { closeCentrePane() }
-                .disabled(model.selectedModel == nil)
+                .disabled(model.commandedModel == nil)
 
             MenuCommand(.zoomPane, symbol: PaneSymbol.zoomIn) { terminalPane(.toggleZoom) }
                 .disabled(!canCommandTerminalPane)
@@ -209,7 +209,7 @@ struct AppCommands: Commands {
                     focusedBrowser.run(.back)
                     return
                 }
-                guard let workspace = model.selectedModel else { return }
+                guard let workspace = model.commandedModel else { return }
                 SourceNavigation.shared.move(-1, in: workspace)
             }
             .disabled(focusedBrowser.map { !$0.paneState.isEnabled(.back) } ?? (fileHistory?.canGoBack != true))
@@ -219,7 +219,7 @@ struct AppCommands: Commands {
                     focusedBrowser.run(.forward)
                     return
                 }
-                guard let workspace = model.selectedModel else { return }
+                guard let workspace = model.commandedModel else { return }
                 SourceNavigation.shared.move(1, in: workspace)
             }
             .disabled(focusedBrowser.map { !$0.paneState.isEnabled(.forward) } ?? (fileHistory?.canGoForward != true))
@@ -404,7 +404,7 @@ struct AppCommands: Commands {
 
     @ViewBuilder
     private var setupItem: some View {
-        if let workspace = model.selectedModel, let offer = workspace.setupRunOffer {
+        if let workspace = model.commandedModel, let offer = workspace.setupRunOffer {
             Button(offer.title) { SetupRunAlert.shared.ask(workspace) }
                 .disabled(!offer.isEnabled)
         }
@@ -412,7 +412,7 @@ struct AppCommands: Commands {
 
     @ViewBuilder
     private var runScriptsMenu: some View {
-        if let workspace = model.selectedModel, !workspace.settings.runScripts.isEmpty {
+        if let workspace = model.commandedModel, !workspace.settings.runScripts.isEmpty {
             MenuCommandGroup(.runScripts) {
                 ForEach(workspace.settings.runScripts) { script in
                     Button(script.name) { RunScriptLauncher.shared.pick(script, in: workspace) }
@@ -430,7 +430,7 @@ struct AppCommands: Commands {
                 splitRow(action, axis: axis, kind: kind)
             }
         }
-        .disabled(model.selectedModel == nil)
+        .disabled(model.commandedModel == nil)
     }
 
     @ViewBuilder
@@ -446,7 +446,7 @@ struct AppCommands: Commands {
     }
 
     private var sameAgainKind: PaneKind? {
-        guard let workspace = model.selectedModel else { return nil }
+        guard let workspace = model.commandedModel else { return nil }
         let tabs = WorkspaceTabsStore.shared
         guard let tab = tabs.selectedTab(in: workspace) else { return nil }
         return PaneDuplicate.sameAgainKind(
@@ -455,7 +455,7 @@ struct AppCommands: Commands {
     }
 
     private func splitCentre(_ axis: SplitAxis, opening kind: PaneKind) {
-        guard let workspace = model.selectedModel else { return }
+        guard let workspace = model.commandedModel else { return }
         let tabs = WorkspaceTabsStore.shared
         guard let tab = tabs.selectedTab(in: workspace) else { return }
         let pane = tabs.focusedPane(of: tab)
@@ -466,7 +466,7 @@ struct AppCommands: Commands {
     }
 
     private var terminalOwnerID: String? {
-        guard let workspace = model.selectedModel else { return nil }
+        guard let workspace = model.commandedModel else { return nil }
         let tabs = WorkspaceTabsStore.shared
         guard let tab = tabs.selectedTab(in: workspace),
               case .tool(let id) = tabs.content(of: tabs.focusedPane(of: tab), in: tab),
@@ -476,7 +476,7 @@ struct AppCommands: Commands {
     }
 
     private var focusedBrowser: BrowserSession? {
-        guard isMainWindowFocused == true, let workspace = model.selectedModel else { return nil }
+        guard isMainWindowFocused == true, let workspace = model.commandedModel else { return nil }
         let tabs = WorkspaceTabsStore.shared
         guard let tab = tabs.selectedTab(in: workspace),
               case .tool(let id) = tabs.content(of: tabs.focusedPane(of: tab), in: tab),
@@ -505,7 +505,7 @@ struct AppCommands: Commands {
 
     private var canCycleCentreTabs: Bool {
         if model.selection == .ask { return model.ask.sessions.count > 1 }
-        guard let workspace = model.selectedModel else { return false }
+        guard let workspace = model.commandedModel else { return false }
         return WorkspaceTabsStore.shared.entries(in: workspace).count > 1
     }
 
@@ -529,7 +529,7 @@ struct AppCommands: Commands {
                 }
             }
         }
-        if model.selection != .ask, let workspace = model.selectedModel {
+        if model.selection != .ask, let workspace = model.commandedModel {
             let entries = WorkspaceTabsStore.shared.entries(in: workspace)
             MenuCommandGroup(.goToTab) {
                 ForEach(TabCycle.numbered(entries), id: \.tab) { entry in
@@ -553,7 +553,7 @@ struct AppCommands: Commands {
     }
 
     private var closableTab: PaneContent? {
-        guard let workspace = model.selectedModel else { return nil }
+        guard let workspace = model.commandedModel else { return nil }
         let tabs = WorkspaceTabsStore.shared
         guard let tab = tabs.selectedTab(in: workspace) else { return nil }
         return TabClosure.target(
@@ -563,7 +563,7 @@ struct AppCommands: Commands {
     }
 
     private var renamableTab: PaneContent? {
-        guard let workspace = model.selectedModel else { return nil }
+        guard let workspace = model.commandedModel else { return nil }
         let tabs = WorkspaceTabsStore.shared
         guard let selected = tabs.selectedTab(in: workspace) else { return nil }
         let kind = CenterTabStore.shared.tabs(for: workspace.workspace.id)
@@ -583,7 +583,7 @@ struct AppCommands: Commands {
             model.ask.requestClose(id)
             return
         }
-        guard let workspace = model.selectedModel, let target = closableTab else { return }
+        guard let workspace = model.commandedModel, let target = closableTab else { return }
         switch target {
         case .chat(let id):
             guard let session = workspace.sessions.first(where: { $0.id == id }) else { return }
@@ -596,7 +596,7 @@ struct AppCommands: Commands {
     }
 
     private var fileHistory: SourceHistory? {
-        guard let workspace = model.selectedModel,
+        guard let workspace = model.commandedModel,
               let tab = WorkspaceTabsStore.shared.selectedTab(in: workspace),
               case let .tool(id) = WorkspaceTabsStore.shared.content(
                 of: WorkspaceTabsStore.shared.focusedPane(of: tab), in: tab),
@@ -606,19 +606,19 @@ struct AppCommands: Commands {
     }
 
     private var canStepChangedFiles: Bool {
-        guard let workspace = model.selectedModel, !workspace.changedFiles.isEmpty else {
+        guard let workspace = model.commandedModel, !workspace.changedFiles.isEmpty else {
             return false
         }
         return CenterTabStore.shared.review(for: workspace.workspace.id) != nil
     }
 
     private func stepChangedFile(_ delta: Int) {
-        guard let workspace = model.selectedModel else { return }
+        guard let workspace = model.commandedModel else { return }
         FileReview.step(delta, in: workspace)
     }
 
     private func closeCentrePane() {
-        guard let workspace = model.selectedModel else { return }
+        guard let workspace = model.commandedModel else { return }
         let tabs = WorkspaceTabsStore.shared
         guard let tab = tabs.selectedTab(in: workspace) else { return }
         tabs.close(
@@ -627,14 +627,14 @@ struct AppCommands: Commands {
     }
 
     private func openPane(_ kind: PaneKind) {
-        guard let workspace = model.selectedModel else { return }
+        guard let workspace = model.commandedModel else { return }
         NewPane.open(kind, in: workspace) {
             WorkspaceTabsStore.shared.select($0, in: workspace)
         }
     }
 
     private func openBrowserPane() {
-        guard let workspace = model.selectedModel else { return }
+        guard let workspace = model.commandedModel else { return }
         Task {
             let address = await workspace.browserAddress()
             NewPane.open(.browser, in: workspace, url: address) {
@@ -672,7 +672,9 @@ struct AppCommands: Commands {
     }
 
     private var subject: WorkspaceMenuSubject? {
-        WorkspaceMenuSubject.resolve(selection: model.selection, focusedRow: focusedRow?.row)
+        WorkspaceMenuSubject.resolve(
+            selection: model.selection, focusedRow: focusedRow?.row, archiving: model.archivingWorkspaceIDs
+        )
     }
 
     private func workspace(for action: WorkspaceMenuAction) -> Workspace? {

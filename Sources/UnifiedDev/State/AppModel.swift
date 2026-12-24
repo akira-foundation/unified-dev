@@ -142,7 +142,7 @@ final class AppModel {
 
     private(set) var askStatus: WorkspaceStatus?
 
-    private var archivingWorkspaceIDs: Set<WorkspaceID> = []
+    private(set) var archivingWorkspaceIDs: Set<WorkspaceID> = []
     @ObservationIgnored var missingWorktrees = MissingWorktreeWatch()
     var missingWorktreeIDs: Set<WorkspaceID> = []
 

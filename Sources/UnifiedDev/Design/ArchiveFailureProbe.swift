@@ -1,9 +1,10 @@
 import AppKit
 import Core
 
+#if DEBUG
 @MainActor
 enum ArchiveFailureProbe {
-    private static let harness = ProbeHarness(subject: "archive-failure")
+    static let harness = ProbeHarness(subject: "archive-failure")
     static var isRequested: Bool { harness.isRequested }
 
     static func schedule() { Task { @MainActor in await run() } }
@@ -51,13 +52,15 @@ enum ArchiveFailureProbe {
     }
 
     private static func run() async {
-        guard Bundle.main.bundleIdentifier?.hasPrefix("io.akira.unifieddev.typography-") == true else {
-            harness.fail("requires a disposable probe bundle")
+        guard Bundle.main.bundleIdentifier?.hasSuffix(".archive-failure-probe") == true,
+              ProcessInfo.processInfo.environment["UD_DB_PATH"]?.isEmpty == false else {
+            harness.fail("runs only in the bundle and against the database Tools/archive-failure-probe.sh makes")
         }
-        _ = await harness.window()
+        let window = await harness.columnsWindow()
         guard let app = AppModel.probeInstance, let store = app.store else {
             harness.fail("no app store")
         }
+        for _ in 0..<200 where !app.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
         do {
             let root = FileManager.default.temporaryDirectory
                 .appendingPathComponent("unifieddev-archive-probe-\(UUID().uuidString)")
@@ -88,22 +91,21 @@ enum ArchiveFailureProbe {
             if !pending.isEmpty { failures.append("archive queued a new prompt") }
             app.restoreToSidebar(workspace)
             var observations = 0
-            var lateDepartures = 0
-            var returnsAfterRefusal = 0
+            var departures = 0
             for _ in 0..<5 {
                 app.selection = .workspace(workspace.id)
                 await app.archive(workspace, deleteBranch: false, alwaysConfirm: true)
                 guard let request = app.pendingArchive else { harness.fail("no refusal confirmation") }
                 let archive = Task { await app.confirmArchive(request) }
                 while !app.isArchiving(workspace.id) { await Task.yield() }
-                if app.selection == .workspace(workspace.id) { lateDepartures += 1 }
                 for _ in 0..<100 {
                     observations += 1
-                    if app.selection == .workspace(workspace.id) { returnsAfterRefusal += 1 }
+                    if app.selection != .workspace(workspace.id) { departures += 1 }
                     try? await Task.sleep(for: .milliseconds(2))
                 }
                 await archive.value
-                if app.selection == .workspace(workspace.id) { returnsAfterRefusal += 1 }
+                if app.selection != .workspace(workspace.id) { departures += 1 }
+                if transcript.draft != "Keep this draft" { failures.append("refused archive lost the draft") }
                 if model.existingTranscript(for: session.id) !== transcript {
                     failures.append("refused archive discarded its transcript model")
                 }
@@ -113,8 +115,7 @@ enum ArchiveFailureProbe {
                     failures.append("refused archive threw away its workspace model")
                 }
             }
-            if lateDepartures > 0 { failures.append("archive left the workspace on screen") }
-            if returnsAfterRefusal > 0 { failures.append("refusal took the window back to the workspace") }
+            if departures > 0 { failures.append("a refused archive moved the window off its workspace") }
             await app.archive(workspace, deleteBranch: false, alwaysConfirm: true)
             guard let request = app.pendingArchive else { harness.fail("no second refusal") }
             let navigation = Task { await app.confirmArchive(request) }
@@ -127,13 +128,16 @@ enum ArchiveFailureProbe {
             if try Data(contentsOf: marker) != Data("keep this work".utf8) {
                 failures.append("refused archive changed the folder")
             }
+            app.alert = nil
             failures += try await checkBridge(app: app, store: store, root: root)
+            failures += try await checkQuestions(app: app, store: store, root: root, window: window)
             harness.write(.object([
                 "passed": .bool(failures.isEmpty), "failures": .strings(failures),
-                "observations": .integer(observations), "lateDepartures": .integer(lateDepartures),
-                "returnsAfterRefusal": .integer(returnsAfterRefusal), "fixture": .string(root.path),
-            ]))
+                "observations": .integer(observations), "departures": .integer(departures),
+                "fixture": .string(root.path),
+            ]), echo: true)
             exit(failures.isEmpty ? 0 : 1)
         } catch { harness.fail(error.localizedDescription) }
     }
 }
+#endif

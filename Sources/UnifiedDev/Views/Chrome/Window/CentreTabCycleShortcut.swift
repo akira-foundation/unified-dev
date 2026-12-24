@@ -33,7 +33,7 @@ enum CentreTabCycleShortcut {
             Task { await app.ask.select(next) }
             return true
         }
-        guard let workspace = app.selectedModel else { return false }
+        guard let workspace = app.commandedModel else { return false }
         return WorkspaceTabsStore.shared.selectNextTab(offset: offset, in: workspace)
     }
 
