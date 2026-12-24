@@ -207,6 +207,7 @@ final class AppModel {
     private(set) var workspaceMessagesRevision = 0
     private(set) var workSuggestionsRevision = 0
     private(set) var undecidedSuggestionCounts: [WorkspaceID: Int] = [:]
+    var suggestionQuestions: [WorkSuggestionID: RepositorySetupQuestion] = [:]
     var seaDiscoveries = SeaDiscoveries()
     private var workSuggestionObservationTask: Task<Void, Never>?
     private var quotaPollTask: Task<Void, Never>?

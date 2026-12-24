@@ -7,6 +7,7 @@ public enum WorkSuggestionCard {
         case newWorkspace
         case here
         case addProjectAndStart
+        case addAnyway
         case startOrchestrator
         case openAsDraft
         case dismiss
@@ -14,6 +15,7 @@ public enum WorkSuggestionCard {
         public var press: Press {
             switch self {
             case .newWorkspace, .addProjectAndStart, .startOrchestrator: .start(.newWorkspace)
+            case .addAnyway: .startAsShown
             case .here: .start(.here)
             case .openAsDraft: .openDraft
             case .dismiss: .dismiss
@@ -23,6 +25,7 @@ public enum WorkSuggestionCard {
 
     public enum Press: Sendable, Hashable {
         case start(WorkSuggestionLaunch.Choice)
+        case startAsShown
         case openDraft
         case dismiss
     }
@@ -43,6 +46,7 @@ public enum WorkSuggestionCard {
         public var chatIsSubagent: Bool
         public var workspaceWasStartedByAnAgent: Bool
         public var projectIsInUnifiedDev: Bool
+        public var question: RepositorySetupQuestion?
 
         public init(
             projectName: String,
@@ -50,7 +54,8 @@ public enum WorkSuggestionCard {
             projectIsHidden: Bool = false,
             chatIsSubagent: Bool = false,
             workspaceWasStartedByAnAgent: Bool = false,
-            projectIsInUnifiedDev: Bool = true
+            projectIsInUnifiedDev: Bool = true,
+            question: RepositorySetupQuestion? = nil
         ) {
             self.projectName = projectName
             self.workspaceName = workspaceName
@@ -58,6 +63,7 @@ public enum WorkSuggestionCard {
             self.chatIsSubagent = chatIsSubagent
             self.workspaceWasStartedByAnAgent = workspaceWasStartedByAnAgent
             self.projectIsInUnifiedDev = projectIsInUnifiedDev
+            self.question = question
         }
     }
 
@@ -93,6 +99,15 @@ public enum WorkSuggestionCard {
                 ))
             }
             return offers + [dismiss]
+        case .folder where question(for: suggestion, in: context) != nil:
+            return [
+                Offer(
+                    action: .addAnyway, title: "Add Anyway",
+                    accessibilityLabel: "Add \(context.projectName) as a project with the settings and hooks listed, and start a new workspace in it",
+                    isProminent: false
+                ),
+                dismiss,
+            ]
         case .folder:
             return [
                 Offer(
@@ -145,6 +160,15 @@ public enum WorkSuggestionCard {
         case .orchestrator:
             WorkSuggestionWording.awaitsOrchestrator(context.projectName)
         }
+    }
+
+    public static func question(for suggestion: WorkSuggestion, in context: Context) -> RepositorySetupQuestion? {
+        guard suggestion.state == .pending, case .folder = suggestion.target else { return nil }
+        return context.question
+    }
+
+    public static func statusLine(for suggestion: WorkSuggestion, in context: Context) -> String? {
+        question(for: suggestion, in: context) == nil ? statusLine(for: suggestion) : nil
     }
 
     public static func statusLine(for suggestion: WorkSuggestion) -> String? {

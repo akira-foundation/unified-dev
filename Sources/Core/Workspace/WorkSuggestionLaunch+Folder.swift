@@ -2,7 +2,8 @@ import Foundation
 
 extension WorkSuggestionLaunch {
     public static func admit(
-        _ path: String, filedAs id: WorkSuggestionID, active: ProfileID, with manager: WorkspaceManager
+        _ path: String, filedAs id: WorkSuggestionID, active: ProfileID,
+        approving approval: RepositorySetupApproval? = nil, with manager: WorkspaceManager
     ) async -> Result<Repo, WorkSuggestionRefusal> {
         do {
             guard let suggestion = try await manager.store.workSuggestion(id: id) else {
@@ -12,24 +13,26 @@ extension WorkSuggestionLaunch {
             guard let profile = WorkSuggestionProfile.profile(admitting: source, active: active) else {
                 return .failure(WorkSuggestionRefusal(WorkSuggestionWording.anotherProfile))
             }
-            return await admit(path, profileID: profile, with: manager)
+            return await admit(path, profileID: profile, approving: approval, with: manager)
         } catch {
             return .failure(WorkSuggestionRefusal("Unified Dev could not read this suggestion: \(error.readableMessage)"))
         }
     }
 
     public static func admit(
-        _ path: String, profileID: ProfileID, with manager: WorkspaceManager
+        _ path: String, profileID: ProfileID,
+        approving approval: RepositorySetupApproval? = nil, with manager: WorkspaceManager
     ) async -> Result<Repo, WorkSuggestionRefusal> {
         switch FolderVerdict.of(await RepositoryStarter.inspect(path)) {
         case .alreadyRepository(let root):
             guard FolderPath.sameFolder(root, path) else {
                 return .failure(WorkSuggestionRefusal(WorkSuggestionWording.insideRepository(path, root: root)))
             }
-            if let setup = await Git.ownSetup(of: root) {
-                return .failure(WorkSuggestionRefusal(WorkSuggestionWording.ownSetup(root, setup)))
-            }
             do {
+                if try await manager.store.repo(path: root) == nil,
+                   let refusal = await Git.ownSetup(of: root).refusal(approving: approval) {
+                    return .failure(refusal)
+                }
                 let project = try await manager.addRepository(at: root, profileID: profileID)
                 guard project.profileID == profileID else {
                     return .failure(WorkSuggestionRefusal(BridgeProfileScope.belongsElsewhere(path: root)))

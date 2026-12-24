@@ -2,9 +2,11 @@ import Foundation
 
 public struct WorkSuggestionRefusal: Error, Sendable, Equatable {
     public let sentence: String
+    public let question: RepositorySetupQuestion?
 
-    public init(_ sentence: String) {
+    public init(_ sentence: String, question: RepositorySetupQuestion? = nil) {
         self.sentence = sentence
+        self.question = question
     }
 }
 
@@ -19,6 +21,12 @@ public struct WorkSuggestionLaunch: Sendable {
     public enum Outcome: Sendable, Equatable {
         case started(WorkSuggestion)
         case refused(String)
+        case asks(RepositorySetupQuestion)
+
+        public var question: RepositorySetupQuestion? {
+            guard case .asks(let question) = self else { return nil }
+            return question
+        }
     }
 
     private let workspaces: AgentWorkspaceLaunch
@@ -81,11 +89,12 @@ public struct WorkSuggestionLaunch: Sendable {
     }
 
     private func release(_ id: WorkSuggestionID, refusal: WorkSuggestionRefusal, store: Store) async -> Outcome {
+        let sentence = SettingSecrets.withoutCredentials(refusal.sentence)
         do {
-            try await store.releaseWorkSuggestion(id: id, failure: refusal.sentence)
-            return .refused(refusal.sentence)
+            try await store.releaseWorkSuggestion(id: id, failure: sentence)
+            return refusal.question.map(Outcome.asks) ?? .refused(sentence)
         } catch {
-            try? await store.releaseWorkSuggestion(id: id, failure: refusal.sentence)
+            try? await store.releaseWorkSuggestion(id: id, failure: sentence)
             return .refused(Self.unrecorded(error))
         }
     }
