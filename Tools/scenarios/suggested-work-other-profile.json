@@ -1,0 +1,119 @@
+{
+  "welcome": false,
+  "activeProfile": "Unified",
+  "reachableProfiles": [
+    "Unified",
+    "Orchard"
+  ],
+  "profiles": [
+    {
+      "name": "Orchard",
+      "colour": "4C8DF6",
+      "symbol": "leaf",
+      "accounts": "inherits"
+    },
+    {
+      "name": "Harbour",
+      "colour": "E06C2A",
+      "symbol": "sailboat",
+      "accounts": "inherits"
+    }
+  ],
+  "looseRepositories": [
+    "tidewater"
+  ],
+  "projects": [
+    {
+      "name": "lantern",
+      "profile": "Unified",
+      "files": {
+        "README.md": "# lantern\n\nReads files other projects write.\n"
+      },
+      "commits": [
+        "Start lantern"
+      ],
+      "workspaces": [
+        {
+          "name": "Importer",
+          "branch": "importer",
+          "chats": [
+            {
+              "title": "Import",
+              "suggestions": [
+                {
+                  "title": "Keep the last row of every import",
+                  "why": "The parser in tidewater drops the last row of every file this importer reads.",
+                  "prompt": "Make the parser keep the last row, with a test that fails without the fix.",
+                  "looseRepository": "tidewater"
+                },
+                {
+                  "title": "Write the header the importer expects",
+                  "why": "The exporter in pressing leaves out the header.",
+                  "prompt": "Write the header row, with a test.",
+                  "project": "pressing"
+                },
+                {
+                  "title": "Accept a file with no trailing newline",
+                  "why": "The reader in moorings rejects one, and this importer writes them.",
+                  "prompt": "Accept a file that ends without a newline, with a test.",
+                  "project": "moorings"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pressing",
+      "profile": "Orchard",
+      "files": {
+        "README.md": "# pressing\n\nA project in Orchard, which is reachable.\n"
+      },
+      "commits": [
+        "Start pressing"
+      ],
+      "workspaces": []
+    },
+    {
+      "name": "moorings",
+      "profile": "Harbour",
+      "files": {
+        "README.md": "# moorings\n\nA project in Harbour, which is not reachable.\n"
+      },
+      "commits": [
+        "Start moorings"
+      ],
+      "workspaces": []
+    },
+    {
+      "name": "cider",
+      "profile": "Harbour",
+      "files": {
+        "README.md": "# cider\n\nA chat whose own profile is not reachable.\n"
+      },
+      "commits": [
+        "Start cider"
+      ],
+      "workspaces": [
+        {
+          "name": "Labels",
+          "branch": "labels",
+          "chats": [
+            {
+              "title": "Labels",
+              "suggestions": [
+                {
+                  "title": "Print the batch number",
+                  "why": "The label printer in pressing leaves out the batch number.",
+                  "prompt": "Print the batch number on every label, with a test.",
+                  "project": "pressing"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

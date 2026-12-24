@@ -6,6 +6,7 @@ struct PermissionAskRowView: View {
     var decision: String?
     var note: String
     var projectName: String?
+    var sessionID: SessionID?
     var onAnswer: (PermissionDecision) -> Void = { _ in }
 
     @State private var isWritingReason = false
@@ -28,6 +29,7 @@ struct PermissionAskRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: TranscriptLayout.cardInset) {
             header
+            if let sessionID { WorkSuggestionApprovalLine(ask: ask, sessionID: sessionID) }
             command
             if isOpen {
                 if isWritingReason {

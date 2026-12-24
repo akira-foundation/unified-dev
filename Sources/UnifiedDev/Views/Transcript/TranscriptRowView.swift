@@ -17,6 +17,7 @@ struct TranscriptRowView: View, Equatable {
             && lhs.subagentActions == rhs.subagentActions
             && lhs.subagentHasRun == rhs.subagentHasRun
             && lhs.home == rhs.home
+            && lhs.sessionID == rhs.sessionID
             && lhs.row.permissionDecision == rhs.row.permissionDecision
             && lhs.row.permissionNote == rhs.row.permissionNote
             && lhs.row.permissionAnswers == rhs.row.permissionAnswers
@@ -28,6 +29,7 @@ struct TranscriptRowView: View, Equatable {
 
     var row: TranscriptRow
     var home: TranscriptHome
+    var sessionID: SessionID?
     var suggestion: WorkSuggestion?
     var chatIsSubagent = false
     var isExpanded = false
@@ -160,6 +162,7 @@ struct TranscriptRowView: View, Equatable {
                         decision: row.permissionDecision,
                         note: row.permissionNote,
                         projectName: projectName,
+                        sessionID: sessionID,
                         onAnswer: { onAnswer(ask.requestID, $0) }
                     )
                 }

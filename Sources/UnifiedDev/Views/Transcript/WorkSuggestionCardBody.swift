@@ -5,8 +5,11 @@ struct WorkSuggestionCardBody: View {
     var suggestion: WorkSuggestion
     var context: WorkSuggestionCard.Context
     var isPressing: Bool
+    var openingFailure: String?
     var onPress: (WorkSuggestionCard.Action) -> Void
     var onOpenStarted: () -> Void
+    var onChooseProfile: (ProfileID) -> Void = { _ in }
+    var onOpenProfile: (Profile) -> Void = { _ in }
 
     @State private var showsPrompt = false
 
@@ -33,6 +36,11 @@ struct WorkSuggestionCardBody: View {
                     .foregroundStyle(Palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            WorkSuggestionDestinationRows(
+                suggestion: suggestion, context: context, isPressing: isPressing, openingFailure: openingFailure,
+                onChooseProfile: onChooseProfile, onOpenProfile: onOpenProfile
+            )
 
             DisclosureGroup(isExpanded: $showsPrompt) {
                 Text(suggestion.prompt)
