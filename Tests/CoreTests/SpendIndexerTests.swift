@@ -96,7 +96,7 @@ struct SpendIndexerTests {
         #expect(haiku.first { $0.tier == .longPrompt }?.turns == 2)
         let codex = days.filter { $0.model == "gpt-6.2-sol" }
         #expect(codex.first { $0.tier == .base }?.usage.freshInput == 272_000)
-        #expect(codex.first { $0.tier == .unpriced }?.usage.freshInput == 272_001)
+        #expect(codex.first { $0.tier == .longPrompt }?.usage.freshInput == 272_001)
         #expect(days.first { $0.model == "claude-unpublished" }?.tier == .unpriced)
     }
 

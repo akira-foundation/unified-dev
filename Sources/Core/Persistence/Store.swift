@@ -3527,13 +3527,20 @@ public actor Store {
         try db.run(SpendColumns.prune, [.double(day.timeIntervalSince1970)])
     }
 
-    public func repriceSpendTurns() throws {
+    public func repriceSpendTurns(pricedOn table: Date) throws -> Bool {
         try db.transaction {
+            let stored = try setting(SpendRetention.pricedOnKey)
+            guard SpendRetention.mustReprice(storedPricedOn: stored, table: table) else { return false }
+            if SpendRetention.countsCacheWritesAsInput(storedPricedOn: stored) {
+                try db.run(SpendColumns.takeCacheWritesOutOfInput, [.text(AgentKind.codex.rawValue)])
+            }
             for row in try db.query(SpendColumns.models) {
                 guard let provider = row.string("provider").flatMap(AgentKind.init(rawValue:)),
                       let model = row.string("model") else { continue }
                 try db.run(SpendColumns.reprice, SpendColumns.repricing(model, provider: provider))
             }
+            try setSetting(SpendRetention.pricedOnKey, SpendRetention.stamp(of: table))
+            return true
         }
     }
 
