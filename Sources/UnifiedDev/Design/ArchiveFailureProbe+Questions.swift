@@ -26,7 +26,7 @@ extension ArchiveFailureProbe {
 
     static func checkQuestions(app: AppModel, store: Store, root: URL, window: NSWindow) async throws -> [String] {
         var failures: [String] = []
-        let repo = try await makeProject(app: app, store: store, root: root)
+        let repo = try await makeProject(named: "Harbour", archiving: leavesAFile, store: store, root: root)
         let workspace = try await ArchivedColumnsProbe.worktree(
             "Harbour", branch: "harbour", in: repo, at: root, store: store
         )
@@ -39,12 +39,12 @@ extension ArchiveFailureProbe {
         guard let model = app.existingModel(for: workspace.id) else { harness.fail("no model to archive") }
         await model.reloadSessions()
         WorkspaceTabsStore.shared.select(.chat(second.id), in: model)
-        model.transcript(for: second).draft = draft
-        try? await Task.sleep(for: .milliseconds(500))
+        if await !write(draft, in: model.transcript(for: second)) { failures.append("the draft could not be written") }
 
         func place() -> Place { Place(app: app, model: model, chat: second.id, window: window) }
         let before = place()
         if before.tab != .chat(second.id) { failures.append("the second chat's tab could not be opened") }
+        if before.draft != draft { failures.append("the second chat holds no draft to keep") }
         harness.photograph(window, named: "01-before-archiving")
 
         func settle(_ name: String, until holds: () -> Bool) async {
@@ -119,15 +119,24 @@ extension ArchiveFailureProbe {
         return failures
     }
 
-    private static func makeProject(app: AppModel, store: Store, root: URL) async throws -> Repo {
-        let path = root.appendingPathComponent("harbour-project").path
+    static func write(_ draft: String, in transcript: TranscriptModel) async -> Bool {
+        for _ in 0..<20 {
+            if transcript.draft != draft { transcript.draft = draft }
+            try? await Task.sleep(for: .milliseconds(400))
+            if transcript.draft == draft { return true }
+        }
+        return false
+    }
+
+    static func makeProject(named name: String, archiving script: String, store: Store, root: URL) async throws -> Repo {
+        let path = root.appendingPathComponent("\(name)-project").path
         try FileManager.default.createDirectory(atPath: path + "/.conductor", withIntermediateDirectories: true)
-        try Data("[scripts]\narchive = '\(leavesAFile)'\n".utf8)
+        try Data("[scripts]\narchive = '\(script)'\n".utf8)
             .write(to: URL(filePath: path + "/.conductor/settings.toml"))
         try await Shell.check("git", ["init", "-q", "-b", "main"], cwd: path)
         try await Shell.check("git", ["add", "-A"], cwd: path)
         try await Shell.check("git", ArchivedColumnsProbe.author + ["commit", "-qm", "Chart the harbour"], cwd: path)
-        return try await store.upsert(Repo(name: "Harbour project", path: path))
+        return try await store.upsert(Repo(name: "\(name) project", path: path))
     }
 
     private static func shields(in view: NSView?) -> Int {
@@ -137,6 +146,7 @@ extension ArchiveFailureProbe {
 
     private static func enabledItem(_ title: String) -> (menu: NSMenu, index: Int)? {
         for menu in (NSApp.mainMenu?.items ?? []).compactMap(\.submenu) {
+            menu.delegate?.menuNeedsUpdate?(menu)
             menu.update()
             if let index = menu.items.firstIndex(where: { $0.title == title && $0.isEnabled }) { return (menu, index) }
         }

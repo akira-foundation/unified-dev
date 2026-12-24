@@ -64,17 +64,12 @@ enum ArchiveFailureProbe {
         do {
             let root = FileManager.default.temporaryDirectory
                 .appendingPathComponent("unifieddev-archive-probe-\(UUID().uuidString)")
-            let folder = root.appendingPathComponent("unrecognised-worktree")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let marker = folder.appendingPathComponent("keep.txt")
-            try Data("keep this work".utf8).write(to: marker)
-            let repo = Repo(name: "Archive refusal probe", path: root.path)
-            let workspace = Workspace(
-                repoID: repo.id, name: "Unrecognised checkout", branch: "probe",
-                path: folder.path, baseBranch: "main"
+            let repo = try await makeProject(named: "Refusal", archiving: "sleep 0.3; exit 3", store: store, root: root)
+            let workspace = try await ArchivedColumnsProbe.worktree(
+                "Breakwater", branch: "breakwater", in: repo, at: root, store: store
             )
-            try await store.upsert(repo)
-            try await store.upsert(workspace)
+            let marker = URL(filePath: workspace.path).appendingPathComponent("keep.txt")
+            try Data("keep this work".utf8).write(to: marker)
             let session = Session(workspaceID: workspace.id, title: "Archive probe")
             try await store.upsert(session)
             await app.reload()
@@ -83,7 +78,7 @@ enum ArchiveFailureProbe {
             var failures: [String] = []
             guard let model = app.existingModel(for: workspace.id) else { harness.fail("no workspace model") }
             let transcript = model.transcript(for: session)
-            transcript.draft = "Keep this draft"
+            if await !write("Keep this draft", in: transcript) { failures.append("the draft could not be written") }
             app.hideFromSidebar(workspace.id)
             await transcript.submit("Do not start a real agent")
             if transcript.draft != "Keep this draft" { failures.append("archive accepted a new prompt") }
