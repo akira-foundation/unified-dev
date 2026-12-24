@@ -13,7 +13,7 @@ public struct WorkspaceSayTool: BridgeToolHandling {
 
     public static let maximumLength = 20_000
 
-    private let deliver: WorkspaceMessageDelivering
+    let deliver: WorkspaceMessageDelivering
 
     public init(_ deliver: @escaping WorkspaceMessageDelivering) {
         self.deliver = deliver
@@ -86,6 +86,7 @@ public struct WorkspaceSayTool: BridgeToolHandling {
                     ),
                 ]),
                 BridgeProfileReach.argument: BridgeProfileReach.schemaProperty,
+                WorkSuggestionLink.argument: WorkSuggestionLink.schemaProperty,
                 "message": .object([
                     "type": .string("string"),
                     "description": .string(
@@ -115,6 +116,9 @@ public struct WorkspaceSayTool: BridgeToolHandling {
         }
         guard text.count <= Self.maximumLength else {
             return .failure(WorkspaceSayTrouble.tooLong(count: text.count).sentence)
+        }
+        if let suggestion = AgentStartTool.text(request.stringParam(WorkSuggestionLink.argument)) {
+            return await say(text, along: suggestion, request: request, as: identity, store: store)
         }
         let given = AgentStartTool.text(request.stringParam("workspace"))
         let project = AgentStartTool.text(request.stringParam("project"))
@@ -279,7 +283,7 @@ public struct WorkspaceSayTool: BridgeToolHandling {
         return .object(fields)
     }
 
-    private static func noticeLine(for message: WorkspaceMessage, requested: Bool, crossing: Bool) -> String {
+    static func noticeLine(for message: WorkspaceMessage, requested: Bool, crossing: Bool) -> String {
         if message.notifyWhenDone {
             return " Unified Dev will tell this chat once, by itself, when the turn this message "
                 + "causes there comes to rest: finished, failed, or waiting on the owner."

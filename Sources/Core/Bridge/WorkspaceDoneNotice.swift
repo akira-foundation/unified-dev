@@ -45,7 +45,7 @@ public enum WorkspaceDoneNotice {
             return "The agent in \(site) has finished \(caused), and is idle. "
                 + lastWords(lastMessage) + "\n" + once
                 + " To ask it for anything else, use workspace_say"
-                + (watch.target.profile == nil ? "." : " with its profile.")
+                + followUp(watch.target)
 
         case .stoppedByOwner:
             return "The owner stopped the agent in \(site) before it finished \(caused), so it may "
@@ -75,7 +75,15 @@ public enum WorkspaceDoneNotice {
         }
     }
 
+    private static func followUp(_ target: WorkspaceMessageEnd) -> String {
+        if let suggestionID = target.suggestionID { return " with suggestion \"\(suggestionID.rawValue)\"." }
+        return target.profile == nil ? "." : " with its profile."
+    }
+
     private static func place(of target: WorkspaceMessageEnd) -> String {
+        if let suggestionID = target.suggestionID {
+            return "the workspace the owner linked to this chat with the suggestion \(suggestionID.rawValue)"
+        }
         if let profile = target.profile {
             let id = target.workspaceID?.rawValue ?? "unknown"
             return "the workspace with the id \(id), in the profile \"\(WorkspaceMessage.oneLine(profile))\", "

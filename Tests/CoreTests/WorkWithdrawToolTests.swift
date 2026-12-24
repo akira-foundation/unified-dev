@@ -74,14 +74,31 @@ struct WorkWithdrawToolTests {
     func startedIsTheOwners() async throws {
         let f = try await fixture("withdraw-started")
         _ = try await f.store.claimWorkSuggestion(id: f.suggestion.id)
+        let born = try await f.store.upsert(Workspace(
+            repoID: f.workspace.repoID, name: "Keep the last row", branch: "feature/last-row",
+            path: TestScratch.unique("born"), baseBranch: "main"
+        ))
         try await f.store.settleWorkSuggestion(
-            id: f.suggestion.id, as: .startedWorkspace(WorkspaceID("w-born"), name: "Keep the last row")
+            id: f.suggestion.id, as: .startedWorkspace(born.id, name: born.name)
         )
 
         let result = await WorkWithdrawTool().call(withdrawing(f.suggestion.id.rawValue), as: f.identity(), store: f.store)
 
         #expect(result.isError)
         #expect(result.text.contains("\"Keep the last row\""))
+    }
+
+    @Test("one started in a workspace that has gone does not name it")
+    func startedAndGone() async throws {
+        let f = try await fixture("withdraw-gone")
+        _ = try await f.store.claimWorkSuggestion(id: f.suggestion.id)
+        try await f.store.settleWorkSuggestion(
+            id: f.suggestion.id, as: .startedWorkspace(WorkspaceID("w-gone"), name: "Keep the last row")
+        )
+
+        let result = await WorkWithdrawTool().call(withdrawing(f.suggestion.id.rawValue), as: f.identity(), store: f.store)
+
+        #expect(result.text == WorkSuggestTrouble.startedOutOfReach.sentence)
     }
 
     @Test("withdrawing twice is not an error the second time")

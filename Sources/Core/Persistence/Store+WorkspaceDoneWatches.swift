@@ -26,6 +26,9 @@ extension Store {
         for stored in try unspentWorkspaceDoneWatches(targetWorkspaceID: workspaceID) {
             var watch = stored
             watch.target.profile = try crossedProfileName(of: workspaceID, from: watch.watcherSessionID)
+            if watch.target.profile != nil {
+                watch.target.suggestionID = try linkedSuggestion(of: watch.watcherSessionID, with: workspaceID)
+            }
             switch watch.verdict(on: ending, in: sessionID, isSubagentChat: isSubagentChat) {
             case .ignore:
                 continue
@@ -54,6 +57,14 @@ extension Store {
               targetRepo.profileID != watcherRepo.profileID
         else { return nil }
         return try profile(id: targetRepo.profileID)?.name ?? ""
+    }
+
+    public func startedOutsideItsProfile(_ suggestion: WorkSuggestion) throws -> Bool {
+        guard case .startedWorkspace(let startedID, _) = suggestion.state else { return false }
+        guard case .workspace(let home) = try workSuggestionSource(suggestion) else { return false }
+        guard let home, let started = try workspace(id: startedID), let project = try repo(id: started.repoID)
+        else { return true }
+        return project.profileID != home
     }
 
     private func liveWatcher(_ id: SessionID) throws -> Session? {

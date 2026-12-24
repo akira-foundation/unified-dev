@@ -17,6 +17,8 @@ public enum WorkspaceSayTrouble: Error, Sendable, Equatable {
     case unknownProject(given: String)
     case noChatForCard
     case cardsFull(undecided: Int)
+    case suggestionAlone
+    case suggestionUnreachable
     case unexplained(String)
 
     public var sentence: String {
@@ -112,6 +114,16 @@ public enum WorkspaceSayTrouble: Error, Sendable, Equatable {
                 That project has no orchestrator, and the owner already has \(undecided) cards from here \
                 waiting for a decision, so Unified Dev did not add another. Wait for the owner, or \
                 withdraw one with work_withdraw.
+                """
+
+        case .suggestionAlone:
+            return "Pass suggestion on its own: it already says which workspace the message goes to."
+
+        case .suggestionUnreachable:
+            return """
+                That suggestion opens no way to another workspace from this chat right now, so nothing was \
+                sent. Unified Dev does not say why. Carry on with your own work, and tell the owner if you \
+                need an answer.
                 """
 
         case .unexplained(let message):

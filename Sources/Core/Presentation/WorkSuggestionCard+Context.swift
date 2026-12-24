@@ -6,7 +6,9 @@ extension WorkSuggestionCard.Context {
         workspaces: [Workspace],
         repos: [Repo],
         chatIsSubagent: Bool,
-        question: RepositorySetupQuestion? = nil
+        question: RepositorySetupQuestion? = nil,
+        destination: WorkSuggestionDestination? = nil,
+        profiles: [Profile] = []
     ) -> Self {
         let workspace = suggestion.workspaceID.flatMap { id in workspaces.first { $0.id == id } }
         let project = WorkSuggestionCard.project(of: suggestion, workspaces: workspaces, repos: repos)
@@ -24,8 +26,26 @@ extension WorkSuggestionCard.Context {
             chatIsSubagent: chatIsSubagent,
             workspaceWasStartedByAnAgent: workspace?.origin.isAgentSpawned ?? false,
             projectIsInUnifiedDev: project != nil,
-            question: question
+            question: question,
+            destination: destination,
+            startedInProfile: startedInProfile(suggestion, workspaces: workspaces, repos: repos, profiles: profiles)
         )
+    }
+
+    private static func startedInProfile(
+        _ suggestion: WorkSuggestion, workspaces: [Workspace], repos: [Repo], profiles: [Profile]
+    ) -> String? {
+        guard case .startedWorkspace(let startedID, _) = suggestion.state,
+              let landed = profileID(of: startedID, workspaces: workspaces, repos: repos),
+              let home = suggestion.workspaceID.flatMap({ profileID(of: $0, workspaces: workspaces, repos: repos) }),
+              landed != home
+        else { return nil }
+        return profiles.first { $0.id == landed }?.name
+    }
+
+    private static func profileID(of id: WorkspaceID, workspaces: [Workspace], repos: [Repo]) -> ProfileID? {
+        guard let repoID = workspaces.first(where: { $0.id == id })?.repoID else { return nil }
+        return repos.first { $0.id == repoID }?.profileID
     }
 }
 

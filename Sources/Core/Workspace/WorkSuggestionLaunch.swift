@@ -31,7 +31,7 @@ public struct WorkSuggestionLaunch: Sendable {
 
     private let workspaces: AgentWorkspaceLaunch
     private let startCrew: CrewStarting
-    private let admit: ProjectAdmitting
+    let admit: ProjectAdmitting
     private let orchestrate: OrchestratorRequestLaunch?
 
     public init(
@@ -47,7 +47,8 @@ public struct WorkSuggestionLaunch: Sendable {
     }
 
     public func launch(
-        _ id: WorkSuggestionID, as choice: Choice, store: Store, now: Date = Date()
+        _ id: WorkSuggestionID, as choice: Choice, toward plan: WorkSuggestionDestination.Plan? = nil,
+        store: Store, now: Date = Date()
     ) async -> Outcome {
         let suggestion: WorkSuggestion
         do {
@@ -60,26 +61,33 @@ public struct WorkSuggestionLaunch: Sendable {
             return .refused("Unified Dev could not read this suggestion: \(error.readableMessage)")
         }
 
+        var linked = false
         let result: Result<WorkSuggestion.State, WorkSuggestionRefusal>
         switch (suggestion.target, choice) {
         case (.orchestrator(let repoID), _):
             result = await orchestrate?.launch(suggestion, for: repoID, store: store)
                 ?? .failure(WorkSuggestionRefusal(WorkSuggestionWording.gone))
-        case (_, .newWorkspace): result = await newWorkspace(for: suggestion, store: store, now: now)
+        case (_, .newWorkspace):
+            switch await landing(for: suggestion, toward: plan, store: store) {
+            case .failure(let refusal): result = .failure(refusal)
+            case .success(let landing):
+                linked = landing.isLinked
+                result = await newWorkspace(for: suggestion, in: landing, store: store, now: now)
+            }
         case (_, .here): result = await here(for: suggestion, store: store)
         }
 
         switch result {
-        case .success(let state): return await settle(id, as: state, store: store, now: now)
+        case .success(let state): return await settle(id, as: state, linked: linked, store: store, now: now)
         case .failure(let refusal): return await release(id, refusal: refusal, store: store)
         }
     }
 
     private func settle(
-        _ id: WorkSuggestionID, as state: WorkSuggestion.State, store: Store, now: Date
+        _ id: WorkSuggestionID, as state: WorkSuggestion.State, linked: Bool, store: Store, now: Date
     ) async -> Outcome {
         do {
-            guard let settled = try await store.settleWorkSuggestion(id: id, as: state, at: now) else {
+            guard let settled = try await store.settleWorkSuggestion(id: id, as: state, linked: linked, at: now) else {
                 return .refused(WorkSuggestionWording.gone)
             }
             return .started(settled)
@@ -104,29 +112,29 @@ public struct WorkSuggestionLaunch: Sendable {
     }
 
     private func newWorkspace(
-        for suggestion: WorkSuggestion, store: Store, now: Date
+        for suggestion: WorkSuggestion, in landing: Landing, store: Store, now: Date
     ) async -> Result<WorkSuggestion.State, WorkSuggestionRefusal> {
-        let project: Repo
-        switch await repository(for: suggestion, store: store) {
-        case .failure(let refusal): return .failure(refusal)
-        case .success(let found): project = found
-        }
-
+        let task = WorkSuggestionBrief.task(from: suggestion.prompt)
+        let name = WorkspaceName.given(suggestion.title)
+        let spawnID = AgentWorkspaceOrder(prompt: task, name: name).spawnID(suggestion: suggestion.id)
         let order = AgentWorkspaceOrder(
-            prompt: WorkSuggestionBrief.task(from: suggestion.prompt),
-            name: WorkspaceName.given(suggestion.title)
+            prompt: landing.crosses
+                ? WorkSuggestionBrief.crossing(task, from: suggestion.id, linked: landing.isLinked) : task,
+            name: name
         )
         let origin: WorkspaceOrigin
         let identity: BridgeIdentity
         do {
-            (origin, identity) = try await Self.owner(of: suggestion, spawnID: order.spawnID(suggestion: suggestion.id), store: store)
+            (origin, identity) = try await Self.owner(
+                of: suggestion, spawnID: spawnID, crossing: landing.crosses, store: store
+            )
         } catch {
             return .failure(WorkSuggestionRefusal("Unified Dev could not read the workspace this suggestion came from: \(error.readableMessage)"))
         }
 
-        switch await workspaces.launch(order, in: project, as: identity, origin: origin, store: store, now: now) {
+        switch await workspaces.launch(order, in: landing.project, as: identity, origin: origin, store: store, now: now) {
         case .started(let summary):
-            if suggestion.workspaceID != nil {
+            if suggestion.workspaceID != nil, landing.isLinked || !landing.crosses {
                 try? await store.watchFirstTurn(of: summary, for: suggestion.sessionID)
             }
             return .success(.startedWorkspace(summary.workspaceID, name: summary.name))
@@ -136,11 +144,11 @@ public struct WorkSuggestionLaunch: Sendable {
                 return .failure(WorkSuggestionRefusal(WorkSuggestionWording.folderSetupChanged))
             }
             do {
-                try await Self.withdraw(project, from: store)
+                try await Self.withdraw(landing.project, from: store)
                 return .failure(refusal)
             } catch {
                 return .failure(WorkSuggestionRefusal(
-                    "Unified Dev could not take \(project.name) out of its projects again: \(error.readableMessage)"
+                    "Unified Dev could not take \(landing.project.name) out of its projects again: \(error.readableMessage)"
                 ))
             }
         case .refused(let refusal): return .failure(WorkSuggestionRefusal(WorkSuggestionWording.sentence(for: refusal)))
@@ -148,10 +156,10 @@ public struct WorkSuggestionLaunch: Sendable {
     }
 
     static func owner(
-        of suggestion: WorkSuggestion, spawnID: String, store: Store
+        of suggestion: WorkSuggestion, spawnID: String, crossing: Bool = false, store: Store
     ) async throws -> (WorkspaceOrigin, BridgeIdentity) {
         let owners = (WorkspaceOrigin.ownerClient(spawnToolUseID: spawnID), BridgeIdentity(ownerSession: suggestion.sessionID))
-        guard let parent = suggestion.workspaceID else { return owners }
+        guard !crossing, let parent = suggestion.workspaceID else { return owners }
         guard try await store.workspace(id: parent)?.origin.isAgentSpawned != true else { return owners }
         return (
             .agent(parentWorkspaceID: parent, spawnToolUseID: spawnID),
@@ -187,7 +195,7 @@ public struct WorkSuggestionLaunch: Sendable {
         }
     }
 
-    private func repository(
+    func repository(
         for suggestion: WorkSuggestion, store: Store
     ) async -> Result<Repo, WorkSuggestionRefusal> {
         do {

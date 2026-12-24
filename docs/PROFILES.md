@@ -244,12 +244,12 @@ names the profile, and leaves the window where it is. Anything in another profil
 `project_add` name the profile they landed in. The scope and its exceptions are in
 [BRIDGE.md](BRIDGE.md), under "The profile a caller is limited to".
 
-### Connected to other profiles
+### Reachable from other profiles
 
-Profile Settings carries a switch, **Connected to other profiles**, off by default. Turned on, whatever
+Profile Settings carries a switch, **Reachable from other profiles**, off by default. Turned on, whatever
 comes from outside the profile goes through the orchestrator of the project it is for. Any workspace,
 subagents included, can list that profile's projects and their orchestrators and send one of those
-orchestrators a message, if its own profile is on too and its chat, on Claude Code, was launched in Accept
+orchestrators a message, if its chat, on Claude Code, was launched in Accept
 edits, where the owner approves every such call; a chat launched in any other mode is told it cannot. A message to
 another of its workspaces is refused and pointed at the orchestrator. A project's orchestrator can also
 read the profile's chats and changes and write to any of its workspaces, and an ordinary workspace that
@@ -265,6 +265,15 @@ from another profile says where it came from and does not carry the owner's auth
 turn it wakes runs on the destination project's account. A chat cannot be answered across profiles except by
 a caller that may cross, so what comes back to anyone else is the end of that turn, if `notify_when_done`
 asked for it. [BRIDGE.md](BRIDGE.md) has the rules, under "Reaching another profile".
+
+### Suggested work in another profile
+
+A Suggested work card for a folder that is not a project yet lets the owner choose the profile it is added
+to, and one for a folder that is a project in another profile starts there, on that profile's accounts. When
+both profiles are reachable the chat and the new workspace can write to each other, and the owner approves
+each message. When either is not, the card says which and what will not work, with a button that makes it
+reachable and another that starts without messages. The agent chooses none of this and is not told.
+[BRIDGE.md](BRIDGE.md) has the rules, under "A suggestion that lands in another profile".
 
 ## In a preview scenario
 

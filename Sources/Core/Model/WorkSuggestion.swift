@@ -7,6 +7,11 @@ public struct WorkSuggestion: Identifiable, Sendable, Hashable {
         case folder(String)
         case remote(String)
         case orchestrator(RepoID)
+
+        var isFolder: Bool {
+            if case .folder = self { return true }
+            return false
+        }
     }
 
     public enum State: Sendable, Hashable {
@@ -39,6 +44,7 @@ public struct WorkSuggestion: Identifiable, Sendable, Hashable {
     public let failure: String?
     public let createdAt: Date
     public let decidedAt: Date?
+    public let isLinked: Bool
 
     public init(
         id: WorkSuggestionID = .new(),
@@ -69,7 +75,8 @@ public struct WorkSuggestion: Identifiable, Sendable, Hashable {
         state: State,
         failure: String?,
         createdAt: Date,
-        decidedAt: Date?
+        decidedAt: Date?,
+        isLinked: Bool = false
     ) {
         self.id = id
         self.workspaceID = workspaceID
@@ -83,13 +90,14 @@ public struct WorkSuggestion: Identifiable, Sendable, Hashable {
         self.failure = failure
         self.createdAt = createdAt
         self.decidedAt = decidedAt
+        self.isLinked = isLinked
     }
 
     func anchored(at seq: Int) -> WorkSuggestion {
         WorkSuggestion(
             stored: id, workspaceID: workspaceID, sessionID: sessionID, anchorSeq: seq,
             title: title, why: why, prompt: prompt, target: target, state: state,
-            failure: failure, createdAt: createdAt, decidedAt: decidedAt
+            failure: failure, createdAt: createdAt, decidedAt: decidedAt, isLinked: isLinked
         )
     }
 }

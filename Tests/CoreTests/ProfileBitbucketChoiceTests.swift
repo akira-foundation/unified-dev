@@ -127,7 +127,7 @@ struct ProfileBitbucketChoiceTests {
         let raw = try SQLiteDatabase(path: first.path)
         let version = try raw.readUserVersion()
         try raw.execute("ALTER TABLE profiles DROP COLUMN \(ProfileBitbucketColumn.column);")
-        try raw.setUserVersion(version - 1)
+        try raw.setUserVersion(version - 2)
 
         let reopened = try Store(path: first.path)
         #expect(reopened.gitHubLogins().source(of: own.id, on: .bitbucket) == .own)

@@ -9,13 +9,14 @@ public enum WorkSuggestionCard {
         case addProjectAndStart
         case addAnyway
         case addWithoutScripts
+        case startWithoutMessages
         case startOrchestrator
         case openAsDraft
         case dismiss
 
         public var press: Press {
             switch self {
-            case .newWorkspace, .addProjectAndStart, .startOrchestrator: .start(.newWorkspace)
+            case .newWorkspace, .addProjectAndStart, .startOrchestrator, .startWithoutMessages: .start(.newWorkspace)
             case .addAnyway: .startAsShown
             case .addWithoutScripts: .startWithoutScripts
             case .here: .start(.here)
@@ -50,6 +51,8 @@ public enum WorkSuggestionCard {
         public var workspaceWasStartedByAnAgent: Bool
         public var projectIsInUnifiedDev: Bool
         public var question: RepositorySetupQuestion?
+        public var destination: WorkSuggestionDestination?
+        public var startedInProfile: String?
 
         public init(
             projectName: String,
@@ -58,7 +61,9 @@ public enum WorkSuggestionCard {
             chatIsSubagent: Bool = false,
             workspaceWasStartedByAnAgent: Bool = false,
             projectIsInUnifiedDev: Bool = true,
-            question: RepositorySetupQuestion? = nil
+            question: RepositorySetupQuestion? = nil,
+            destination: WorkSuggestionDestination? = nil,
+            startedInProfile: String? = nil
         ) {
             self.projectName = projectName
             self.workspaceName = workspaceName
@@ -67,6 +72,8 @@ public enum WorkSuggestionCard {
             self.workspaceWasStartedByAnAgent = workspaceWasStartedByAnAgent
             self.projectIsInUnifiedDev = projectIsInUnifiedDev
             self.question = question
+            self.destination = destination
+            self.startedInProfile = startedInProfile
         }
     }
 
@@ -81,6 +88,12 @@ public enum WorkSuggestionCard {
             action: .dismiss, title: "Dismiss",
             accessibilityLabel: "Dismiss the suggestion \(suggestion.title)", isProminent: false
         )
+        if question(for: suggestion, in: context) == nil, let destination = context.destination,
+           destination.project != nil || destination.reach != nil,
+           suggestion.target.isFolder || destination.reach?.origin != nil,
+           let offers = offers(for: suggestion, toward: destination, in: context) {
+            return offers + [dismiss]
+        }
         switch suggestion.target {
         case .sameProject, .project:
             var offers = [Offer(
@@ -149,11 +162,14 @@ public enum WorkSuggestionCard {
     }
 
     public static func opensAsDraft(_ suggestion: WorkSuggestion, in context: Context) -> Bool {
-        opensAsDraft(suggestion) && context.projectIsInUnifiedDev
+        opensAsDraft(suggestion) && context.projectIsInUnifiedDev && context.destination?.reach?.origin == nil
     }
 
     public static func targetLine(for suggestion: WorkSuggestion, in context: Context) -> String? {
-        switch suggestion.target {
+        if let destination = destination(for: suggestion, in: context), let line = targetLine(toward: destination) {
+            return line
+        }
+        return switch suggestion.target {
         case .sameProject:
             context.projectIsHidden
                 ? "In \(context.projectName), which is hidden from the sidebar. A new workspace brings the project back."
@@ -177,7 +193,9 @@ public enum WorkSuggestionCard {
     }
 
     public static func statusLine(for suggestion: WorkSuggestion, in context: Context) -> String? {
-        question(for: suggestion, in: context) == nil ? statusLine(for: suggestion) : nil
+        guard question(for: suggestion, in: context) == nil, let line = statusLine(for: suggestion) else { return nil }
+        guard case .startedWorkspace = suggestion.state, let profile = context.startedInProfile else { return line }
+        return "\(line) in \(profile)"
     }
 
     public static func statusLine(for suggestion: WorkSuggestion) -> String? {

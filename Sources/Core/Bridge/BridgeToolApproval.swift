@@ -56,11 +56,13 @@ public enum BridgeToolApproval {
     }
 
     public static func crossesProfile(toolName: String, input: JSONValue) -> Bool {
-        toolName == toolPrefix + ProfileListTool.name || (toolName.hasPrefix(toolPrefix) && namesProfile(input))
+        toolName == toolPrefix + ProfileListTool.name
+            || (toolName == toolPrefix + WorkspaceSayTool.name && names(WorkSuggestionLink.argument, in: input))
+            || (toolName.hasPrefix(toolPrefix) && names(BridgeProfileReach.argument, in: input))
     }
 
-    private static func namesProfile(_ input: JSONValue) -> Bool {
-        guard let given = input[BridgeProfileReach.argument], given != .null else { return false }
+    private static func names(_ argument: String, in input: JSONValue) -> Bool {
+        guard let given = input[argument], given != .null else { return false }
         guard let text = given.stringValue else { return true }
         return AgentStartTool.text(text) != nil
     }
