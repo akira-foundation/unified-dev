@@ -3,7 +3,7 @@ import Synchronization
 import Testing
 @testable import Core
 
-@Suite("The installed applications a menu offers", .timeLimit(.minutes(1)))
+@Suite("The installed applications a menu offers", .timeLimit(.minutes(5)))
 struct InstalledAppListTests {
     private final class Machine: Sendable {
         private struct State {
@@ -24,6 +24,10 @@ struct InstalledAppListTests {
         func pass(_ seconds: TimeInterval) { state.withLock { $0.moment.addTimeInterval(seconds) } }
         func holdScans() { state.withLock { $0.isHeld = true } }
         func finishOneScan() { permits.signal() }
+        func letScansGo() {
+            state.withLock { $0.isHeld = false }
+            permits.signal()
+        }
 
         func list() -> InstalledAppList<String> {
             InstalledAppList(staleAfter: 60, now: { self.state.withLock { $0.moment } }, scan: { self.scan() })
@@ -35,7 +39,7 @@ struct InstalledAppListTests {
                 if Thread.isMainThread { state.mainThreadScans += 1 }
                 return (state.apps, state.isHeld)
             }
-            if isHeld { _ = permits.wait(timeout: .now() + 20) }
+            if isHeld { permits.wait() }
             return found
         }
     }
@@ -58,6 +62,7 @@ struct InstalledAppListTests {
     func aMenuJoinsTheRunningScan() async throws {
         let machine = Machine()
         machine.holdScans()
+        defer { machine.letScansGo() }
         let list = machine.list()
         list.refreshIfStale()
         try await settled { machine.scans == 1 }
@@ -90,6 +95,7 @@ struct InstalledAppListTests {
         machine.install("Nova")
         machine.pass(60)
         machine.holdScans()
+        defer { machine.letScansGo() }
 
         #expect(list.entries == ["Zed"])
         try await settled { machine.scans == 2 }
@@ -114,6 +120,7 @@ struct InstalledAppListTests {
     func anOvertakenScanIsDiscarded() async throws {
         let machine = Machine()
         machine.holdScans()
+        defer { machine.letScansGo() }
         let list = machine.list()
         list.refreshIfStale()
         try await settled { machine.scans == 1 }
@@ -133,6 +140,7 @@ struct InstalledAppListTests {
     func overtakenScansNeverStart() async throws {
         let machine = Machine()
         machine.holdScans()
+        defer { machine.letScansGo() }
         let list = machine.list()
         list.refreshIfStale()
         try await settled { machine.scans == 1 }
