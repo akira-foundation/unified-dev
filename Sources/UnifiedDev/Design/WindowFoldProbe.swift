@@ -52,11 +52,7 @@ enum WindowFoldProbe {
         guard ProcessInfo.processInfo.environment["UD_DB_PATH"]?.isEmpty == false else {
             harness.fail("runs only against a database of its own, named in UD_DB_PATH")
         }
-        _ = await harness.window()
-        WelcomeWindow.close()
-        guard let window = NSApp.windows.first(where: { $0.contentView?.mainSplitView() != nil }) else {
-            harness.fail("no window with columns")
-        }
+        let window = await harness.columnsWindow()
         guard let app = ProbeHarness.appModel, let store = app.store else { harness.fail("no app store") }
         for _ in 0..<200 where !app.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
 
