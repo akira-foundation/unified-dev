@@ -93,6 +93,9 @@ struct ComposerSurface: View {
                 intent: send.intent,
                 project: place.project,
                 onAttach: actions.attach,
+                onDictate: { heard, isFinal in
+                    actions.dictate(isFinal ? DictationTidy.tidy(heard) : heard, isFinal)
+                },
                 onQuickPrompt: { fire($0, insert: actions.insert) },
                 projectQuickPrompts: place.projectQuickPrompts,
                 onOpenQuickPrompts: place.onOpenQuickPrompts,

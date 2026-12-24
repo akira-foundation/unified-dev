@@ -59,10 +59,11 @@ Settings show the account as unavailable before anything is sent. A chat in the 
 no transcript to say it in, so its pane shows the refusal in place of the terminal, with "Choose an
 account" opening the project's Agents settings, and the CLI starts in that pane by itself once an
 account is chosen for the project or the profile. `TerminalChatPane` decides what the pane shows and
-`TerminalChatRelaunch` which refused chats start again. A CLI that has no default account
-at all is the exception, and Grok is the one today: there is nothing to refuse the fall back to, so
-the turn runs under this Mac's own login in every profile, and Settings says so rather than
-promising a refusal that would not happen. The work of one organisation therefore
+`TerminalChatRelaunch` which refused chats start again. Grok is refused the same way,
+although it has no default account listed: a profile can sign in to Grok accounts of its own, so an
+unchosen one is a missing account rather than a reason to run this Mac's login. An agent that cannot
+hold accounts at all, Antigravity, Cursor and OpenCode, runs under this Mac's own login in every
+profile, and Settings says so rather than promising a refusal that would not happen. The work of one organisation therefore
 cannot run, or be billed, under the login of another. A project of such a profile that holds a
 choice of this Mac's own login, made on purpose, runs it. `ProfileAccounts` decides what a profile
 holds, lists and reaches, and `AgentAccountLaunch` decides whether a choice may start an agent at all.
@@ -156,9 +157,11 @@ is read from this Mac's login.
 
 ## Bitbucket
 
-A profile's Bitbucket sign-in follows its GitHub choice: a profile using Unified's GitHub login uses this
-Mac's `bkt` configuration and Keychain, and a profile with its own GitHub login has its own Bitbucket one,
-in `BitbucketLogins/<profile id>` beside `GitHubLogins/`. bkt keys its Keychain item by host alone, so the
+A profile chooses its Bitbucket sign-in apart from its GitHub one: a profile using Unified's uses this
+Mac's `bkt` configuration and Keychain, and a profile with its own has one in `BitbucketLogins/<profile id>`
+beside `GitHubLogins/`. A database from before the choice was split gives each profile the Bitbucket choice
+its GitHub one was. Settings, Git Hosting shows this Mac's GitHub and Bitbucket accounts with Sign In and
+Sign Out, and every profile's choice for each host. bkt keys its Keychain item by host alone, so the
 profile's token lives in bkt's encrypted file store in that folder instead. Profile Settings shows it in a
 Bitbucket section, with the browser and an API token as the two ways to sign in, for this Mac's sign-in or
 the profile's own, whichever the profile uses. Repository and workspace access tokens are not

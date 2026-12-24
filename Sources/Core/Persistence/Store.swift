@@ -46,10 +46,13 @@ public actor Store {
         try Self.migrate(database)
         try database.transaction { try Self.seedOceans(database) }
         let sources = try ProfileGitHubColumn.sources { try database.query($0) }
+        let bitbucket = try ProfileBitbucketColumn.sources { try database.query($0) }
         let support = URL(filePath: path).deletingLastPathComponent()
         self.path = path
         self.db = database
-        self.gitHubLoginBook = Mutex(ProfileGitHubLogins(sources: sources, root: ProfileGitHubLogins.root(support: support)))
+        self.gitHubLoginBook = Mutex(ProfileGitHubLogins(
+            sources: sources, bitbucketSources: bitbucket, root: ProfileGitHubLogins.root(support: support)
+        ))
     }
 
     private nonisolated static func seedOceans(_ db: SQLiteDatabase) throws {
@@ -697,6 +700,7 @@ public actor Store {
             ProfileGitHubColumn.migrate,
             QuotaAccountColumn.migrate,
             sql(TranscriptChapterColumns.createTable),
+            ProfileBitbucketColumn.migrate,
         ]
 
         guard current >= 0, current <= migrations.count else {
@@ -942,11 +946,19 @@ public actor Store {
 
     func refreshGitHubLogins() throws {
         let sources = try ProfileGitHubColumn.sources { try db.query($0) }
-        gitHubLoginBook.withLock { $0 = ProfileGitHubLogins(sources: sources, root: $0.root) }
+        let bitbucket = try ProfileBitbucketColumn.sources { try db.query($0) }
+        gitHubLoginBook.withLock {
+            $0 = ProfileGitHubLogins(sources: sources, bitbucketSources: bitbucket, root: $0.root)
+        }
     }
 
     func writeGitHubSource(_ source: ProfileGitHubSource, for profile: ProfileID) throws {
         try db.run(ProfileGitHubColumn.setSource, [.text(source.rawValue), .text(profile)])
+        try refreshGitHubLogins()
+    }
+
+    func writeBitbucketSource(_ source: ProfileGitHubSource, for profile: ProfileID) throws {
+        try db.run(ProfileBitbucketColumn.setSource, [.text(source.rawValue), .text(profile)])
         try refreshGitHubLogins()
     }
 
@@ -2115,6 +2127,47 @@ public actor Store {
             "SELECT * FROM messages WHERE session_id = ? AND seq > ? ORDER BY seq LIMIT ?",
             [.text(sessionID), .int(Int64(afterSeq)), .int(Int64(limit))]
         ).map(Self.message(from:))
+    }
+
+    public func toolUseAndHandoffMessages(workspaceID: WorkspaceID, afterID: Int64 = 0) throws -> [Message] {
+        try db.query(
+            """
+            SELECT messages.* FROM messages JOIN sessions ON sessions.id = messages.session_id
+            WHERE messages.id > ? AND sessions.workspace_id = ? AND messages.kind IN (?, ?)
+            ORDER BY messages.id
+            """,
+            [
+                .int(afterID), .text(workspaceID), .text(MessageKind.toolUse.rawValue),
+                .text(MessageKind.handoff.rawValue),
+            ]
+        ).map(Self.message(from:))
+    }
+
+    public func toolResults(sessionID: SessionID, toolUseIDs: [String]) throws -> [Message] {
+        guard !toolUseIDs.isEmpty else { return [] }
+        let placeholders = toolUseIDs.map { _ in "?" }.joined(separator: ", ")
+        return try db.query(
+            """
+            SELECT * FROM messages WHERE session_id = ? AND ref_id IN (\(placeholders)) AND kind = ?
+            ORDER BY id
+            """,
+            [.text(sessionID)] + toolUseIDs.map { SQLValue.text($0) } + [.text(MessageKind.toolResult.rawValue)]
+        ).map(Self.message(from:))
+    }
+
+    public func existingMessageIDs(_ ids: Set<Int64>) throws -> Set<Int64> {
+        guard !ids.isEmpty else { return [] }
+        let placeholders = ids.map { _ in "?" }.joined(separator: ", ")
+        return Set(try db.query(
+            "SELECT id FROM messages WHERE id IN (\(placeholders))", ids.map { SQLValue.int($0) }
+        ).compactMap { $0.int("id") })
+    }
+
+    public func sessionsIncludingArchived(workspaceID: WorkspaceID) throws -> [Session] {
+        try db.query(
+            "SELECT * FROM sessions WHERE workspace_id = ? ORDER BY sort_order, created_at",
+            [.text(workspaceID)]
+        ).map(Self.session(from:))
     }
 
     public func messageCount(sessionID: SessionID) throws -> Int {

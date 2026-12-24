@@ -125,6 +125,7 @@ public struct WorkspaceManager: Sendable {
         prompt: String,
         name: String? = nil,
         branch: String? = nil,
+        branchNamedAfter: String? = nil,
         baseBranch: String? = nil,
         origin: WorkspaceOrigin = .user,
         checkout: WorkspaceCheckout? = nil,
@@ -146,7 +147,7 @@ public struct WorkspaceManager: Sendable {
             }
             let created = try await cut(
                 id: id, repo: repo, prompt: prompt, name: name, branch: branch,
-                baseBranch: baseBranch, origin: origin, setupPolicy: setupPolicy,
+                branchNamedAfter: branchNamedAfter, baseBranch: baseBranch, origin: origin, setupPolicy: setupPolicy,
                 acceptsStaleBase: acceptsStaleBase, gate: gate, settling: settling
             )
             try await settleFolderStart(of: repo)
@@ -160,6 +161,7 @@ public struct WorkspaceManager: Sendable {
         prompt: String,
         name: String?,
         branch: String?,
+        branchNamedAfter: String?,
         baseBranch: String?,
         origin: WorkspaceOrigin,
         setupPolicy: WorkspaceSetupPolicy,
@@ -179,7 +181,9 @@ public struct WorkspaceManager: Sendable {
         let repository = try await Git.repositoryContext(
             in: repo.path, baseBranch: base, baseIsBranchName: namesABranch
         )
-        let stem = Git.branchStem(prompt: prompt, prefix: settings.branchPrefix, branch: branch)
+        let stem = Git.branchStem(
+            prompt: prompt, prefix: settings.branchPrefix, branch: branch, name: branchNamedAfter
+        )
         let finalBranch = Git.uniqueBranch(stem, taken: existingBranches)
 
         let profileFolder = try await profileFolder(of: repo)

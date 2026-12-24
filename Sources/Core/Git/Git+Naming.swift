@@ -10,19 +10,35 @@ extension Git {
         "should", "would", "could", "make", "let", "lets",
     ]
 
+    private static let fallbackSlug = "workspace"
+
+    private static let branchCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789")
+
+    private static let transliteratedLength = 200
+
+    static func branchWords(in text: String) -> [String] {
+        let head = String(text.prefix(transliteratedLength))
+        return (head.applyingTransform(StringTransform("Any-Latin; Latin-ASCII"), reverse: false) ?? head)
+            .filter { $0 != "'" && $0 != "\"" }
+            .lowercased()
+            .components(separatedBy: branchCharacters.inverted)
+            .filter { !$0.isEmpty }
+    }
+
     public static func slug(from prompt: String, maxWords: Int = 5) -> String {
+        wordSlug(from: prompt, maxWords: maxWords) ?? fallbackSlug
+    }
+
+    static func wordSlug(from prompt: String, maxWords: Int = 5) -> String? {
         let firstLine = prompt
             .components(separatedBy: "\n")
             .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? prompt
 
-        let words = firstLine
-            .lowercased()
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
+        let words = branchWords(in: firstLine)
 
-        var kept = words.filter { !stopWords.contains($0) && $0.count > 1 }
+        var kept = words.filter { !stopWords.contains($0) && ($0.count > 1 || $0.allSatisfy(\.isNumber)) }
         if kept.isEmpty { kept = words }
-        if kept.isEmpty { return "workspace" }
+        if kept.isEmpty { return nil }
 
         var parts = Array(kept.prefix(maxWords))
 
@@ -46,11 +62,7 @@ extension Git {
                 && ext.allSatisfy(\.isLetter) && stem.count >= 3
             guard looksLikePath || looksLikeFile else { continue }
 
-            let cleaned = stem
-                .lowercased()
-                .components(separatedBy: CharacterSet.alphanumerics.inverted)
-                .filter { !$0.isEmpty }
-                .joined(separator: "-")
+            let cleaned = branchWords(in: stem).joined(separator: "-")
             if cleaned.count >= 2 { return cleaned }
         }
         return nil
@@ -76,9 +88,9 @@ extension Git {
         return title.prefix(1).uppercased() + title.dropFirst()
     }
 
-    public static func branchStem(prompt: String, prefix: String?, branch: String? = nil) -> String {
+    public static func branchStem(prompt: String, prefix: String?, branch: String? = nil, name: String? = nil) -> String {
         if let branch, !branch.isEmpty { return branch }
-        return prefixed(Self.slug(from: prompt), with: prefix)
+        return prefixed(name.flatMap { wordSlug(from: $0) } ?? slug(from: prompt), with: prefix)
     }
 
     public static func prefixed(_ slug: String, with prefix: String?) -> String {

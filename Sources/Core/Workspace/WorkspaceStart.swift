@@ -117,6 +117,7 @@ extension WorkspaceManager {
             prompt: request.prompt,
             name: request.name ?? placeholder,
             branch: request.branch,
+            branchNamedAfter: request.name,
             baseBranch: request.baseBranch,
             origin: request.origin,
             checkout: request.checkout,

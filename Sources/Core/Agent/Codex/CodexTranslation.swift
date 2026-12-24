@@ -213,6 +213,11 @@ public struct CodexTranslation: Sendable {
         }
     }
 
+    static func exitedWithFailure(_ item: CodexItem) -> Bool {
+        guard case .commandExecution(let run) = item, let code = run.exitCode else { return false }
+        return code != 0
+    }
+
     static func assistantLine(
         blocks: [JSONValue],
         messageID: String,
@@ -450,7 +455,7 @@ public struct CodexTranslation: Sendable {
 
         default:
             let status = Self.status(of: completed.item)
-            let isError = status == .failed || status == .declined
+            let isError = status == .failed || status == .declined || Self.exitedWithFailure(completed.item)
             let refusalKind = status == .declined ? "user-rejected" : nil
             let text = Self.resultText(for: completed.item)
             return [.toolResult(AgentToolResult(

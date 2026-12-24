@@ -124,8 +124,7 @@ public enum WorkspaceNaming {
             unprefixed = firstLine
         }
 
-        let slug = Git.slug(from: unprefixed)
-        guard !slug.isEmpty, slug != "workspace" else { return nil }
+        guard let slug = Git.wordSlug(from: unprefixed) else { return nil }
 
         return prefixedBranch(slug, prefix: prefix)
     }
