@@ -55,6 +55,7 @@ struct OrchestratorUnaskedReachTests {
         #expect(handlers.allSatisfy { handler in owner.identities.contains { handler.roles.contains($0.role) } })
         #expect(await log.started > 0)
         #expect(try await store.workSuggestions(sessionID: owner.session.id).contains { $0.title == owner.key })
+        #expect(try await store.workSuggestions(sessionID: owner.session.id).allSatisfy { !$0.isLinked })
     }
 
     @Test("every settings file an agent can write, read by every path that reads one, leaves it off", .tags(.subprocess))

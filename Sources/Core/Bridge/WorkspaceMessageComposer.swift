@@ -6,6 +6,7 @@ enum WorkspaceMessageComposer {
         to target: Workspace,
         crossingTo destination: Profile?,
         originKnown: Bool = true,
+        along link: WorkSuggestionLink.Route? = nil,
         notify: Bool,
         as identity: BridgeIdentity,
         store: Store
@@ -18,6 +19,7 @@ enum WorkspaceMessageComposer {
         var sendEnd = sender.end
         if destination != nil {
             sendEnd.profile = originKnown ? try await originName(of: identity, store: store) : Self.unknown
+            sendEnd.suggestionID = link?.suggestionID
             sendEnd.profileID = originKnown ? try await BridgeProfileScope.profile(of: identity, store: store) : nil
         }
         let projectName = try await store.repo(id: target.repoID)?.name ?? ""
@@ -27,7 +29,7 @@ enum WorkspaceMessageComposer {
             target: WorkspaceMessageEnd(
                 workspaceID: target.id, workspace: target.name, project: projectName, profile: destination?.name
             ),
-            replySessionID: heard?.source.sessionID,
+            replySessionID: link?.chat ?? heard?.source.sessionID,
             text: text,
             notifyWhenDone: notify && sendEnd.sessionID != nil && comesHome
         )

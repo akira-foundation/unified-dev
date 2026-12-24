@@ -2,12 +2,18 @@ import Foundation
 
 extension WorkSuggestionLaunch {
     public static func admit(
-        _ path: String, filedAs id: WorkSuggestionID, active: ProfileID,
+        _ path: String, filedAs id: WorkSuggestionID, active: ProfileID, into chosen: ProfileID? = nil,
         approving approval: RepositorySetupApproval? = nil, with manager: WorkspaceManager
     ) async -> Result<Repo, WorkSuggestionRefusal> {
         do {
             guard let suggestion = try await manager.store.workSuggestion(id: id) else {
                 return .failure(WorkSuggestionRefusal(WorkSuggestionWording.gone))
+            }
+            if let chosen {
+                guard try await manager.store.profile(id: chosen) != nil else {
+                    return .failure(WorkSuggestionRefusal(WorkSuggestionWording.profileGone))
+                }
+                return await admit(path, profileID: chosen, approving: approval, with: manager)
             }
             let source = try await manager.store.workSuggestionSource(suggestion)
             guard let profile = WorkSuggestionProfile.profile(admitting: source, active: active) else {

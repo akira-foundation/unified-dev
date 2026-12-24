@@ -123,6 +123,15 @@ enum AgentAccountProbe {
         options(.profile, stored: [.claudeCode: "work", .grok: "side"], outsideProfile: true)
     }
 
+    static var twoAgentProfileOptions: AgentAccountOptions {
+        AgentAccountOptions.make(
+            scope: .profile,
+            choices: AgentAccountChoices(profile: [.claudeCode: AgentAccountID("work")]),
+            standings: standings.filter { $0.home.provider != .grok },
+            outsideProfile: true
+        )
+    }
+
     private static func form(_ options: AgentAccountOptions, failure: String? = nil) -> AnyView {
         AnyView(
             Form { AgentAccountRows(options: options, failure: failure, onPick: { _, _ in }, onAddAccount: {}) }

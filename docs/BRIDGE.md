@@ -196,11 +196,12 @@ The one exception is `project_add`, which only the owner has. Given the path of 
 under another profile, it refuses with a sentence saying it belongs to another profile, without naming
 that profile or returning its row, because the alternative is a second registration of one repository.
 
-A card stays inside the profile of the workspace that filed it. A `.remote` card is adopted only by a
-project in that profile, and `WorkSuggestionLaunch` refuses to start a card whose project is in any other,
-including one moved after the card was filed and a `.folder` that `WorkSuggestionLaunch.admit` resolves
-elsewhere. `WorkSuggestionProfile` holds that decision. A card from an Ask chat has no workspace and so
-no such limit.
+A card is filed inside the profile of the workspace that filed it, and only the owner's press takes it
+out, which is [A suggestion that lands in another profile](#a-suggestion-that-lands-in-another-profile).
+A `.remote` card is adopted only by a project in that profile. A press that carries no destination, which is
+every press while there is one profile, is refused by `WorkSuggestionLaunch` when the project is in any other
+profile, including one moved after the card was filed. `WorkSuggestionProfile` holds that decision. A card
+from an Ask chat has no workspace and so no such limit.
 
 The scope is for answering a caller, not for running the app. `BridgeServer` reads every workspace
 when it places the owner's token, since a shim inside a workspace of any profile is refused. The
@@ -227,7 +228,7 @@ was open is still kept, as below.
 | --- | --- | --- |
 | A top level chat of a project's orchestrator workspace, on Claude Code or Grok | The destination is open, and the owner approves the call | The same |
 | The owner's own clients: an Ask chat and the standalone token | The destination is open | The destination is open |
-| Any other workspace chat on Claude Code, a subagent included, launched in Accept edits | The destination is open, and the owner approves the call, and only to an orchestrator | Never |
+| Any other workspace chat on Claude Code, a subagent included, launched in Accept edits | The destination is open, and the owner approves the call, and only to an orchestrator, or, from a top level chat, along a suggestion the owner linked | Never |
 | Any other workspace chat on Claude Code launched in Auto, Plan or Bypass permissions | Never, and it is told why | Never |
 | Any other workspace chat on Grok, Cursor or OpenCode | Never | Never |
 | A chat running on Codex | Never | Never |
@@ -325,7 +326,8 @@ chat may leave its profile to talk, and answers exactly as an unknown tool other
 **The switch.** One per profile, in Profile Settings, titled Reachable from other profiles, under the key
 `ProfileBridgeSwitch.key(profile:)`, off by default and read on every call. It decides whether other
 profiles can reach this one, and nothing about where this one's chats can reach. It is held to the rule of who may write the orchestrator's unasked switch: it lives
-in the app's `settings` table, only its settings section writes it (and a seeded preview), and
+in the app's `settings` table, only two buttons of the owner's write it (its settings section, and **Make
+Reachable** on a suggestion card) and a seeded preview, which `make lint` checks, and
 `OrchestratorUnaskedReachTests` reads it back after calling every bridge tool in every role.
 
 **Naming a target.** The tools above take an optional `profile`, an id or a name no other reachable profile
@@ -368,7 +370,8 @@ the turn does not start and the chat says why.
 naming the other profile, and a watch made before a switch is turned off is still kept. An Ask chat has no chat
 to be told in, so it is not offered one. Answering with `workspace_say` follows the rule
 above: an orchestrator can answer any sender, and an ordinary workspace on the receiving side can answer
-only a sender that is an orchestrator, and the envelope says so. The announcement to a project's orchestrator is per project, so it never crosses a profile.
+only a sender that is an orchestrator, and the envelope says so. The one exception is the pair a suggestion
+links, below. The announcement to a project's orchestrator is per project, so it never crosses a profile.
 
 **What this does not hold.** The scope is the bridge's. An agent runs as this user, and anything it can run
 outside the bridge is limited by what that user can read, as section 2 says of the token.
@@ -392,7 +395,7 @@ places: the listing, the dispatch and the gate.
 | `workspace_rename` | Give a workspace the name the work in it turned out to be about. Its own, or one it started (by name or id), for a workspace agent; any of them, named out loud, for the owner | ✓ | ✓ |
 | `workspace_archive` | Archive a workspace through normal safety checks, keeping its branch and history. For a workspace agent, its own once the turn asking for it has ended, or one it started, by id and at once; any of them, named out loud and at once, for the owner. The project's orchestrator is refused until it stops being one | ✓ | ✓ |
 | `workspace_merge` | Ask a workspace's own agent to merge its pull request | | ✓ |
-| `workspace_say` | Put a message in another workspace's chat, with the owner's authority unless it crosses a profile, headed with the workspace, project and chat it came from. Cancellable from either end until the agent there starts reading it. Refused past thirty messages to one workspace in ten minutes, or for the same words twice in that window, except from the owner's own client. With notify_when_done, Unified Dev tells the calling chat once when the turn it caused finishes, fails or blocks on the owner | ✓ | ✓ |
+| `workspace_say` | Put a message in another workspace's chat, with the owner's authority unless it crosses a profile, headed with the workspace, project and chat it came from. Cancellable from either end until the agent there starts reading it. With `suggestion` it goes along the link the owner made by starting a suggestion in another profile. Refused past thirty messages to one workspace in ten minutes, or for the same words twice in that window, except from the owner's own client. With notify_when_done, Unified Dev tells the calling chat once when the turn it caused finishes, fails or blocks on the owner | ✓ | ✓ |
 | `reveal` | Point Unified Dev's window at one workspace, or at Home narrowed by project, scope and search. Navigation and nothing else: it creates nothing and archives nothing | | ✓ |
 | `pane_open` | Open a chat, a terminal or a browser in a new tab of the caller's own workspace. A browser opens behind the tab in front and fetches nothing until somebody looks at it | ✓ | |
 | `pane_split` | Add a pane inside the calling chat's tab, defaulting to a new chat on its right. A browser pane opens blank | ✓ | |
@@ -961,6 +964,53 @@ the form enforces by disabling Save. A call that names no field at all is refuse
 answered with "nothing changed", because the next call a model makes after those two answers is a
 different call.
 
+### A suggestion that lands in another profile
+
+With more than one profile, the card for a folder that is not a project yet carries an **Add to profile**
+menu, on the profile of the chat that suggested it (the active one for an Ask chat). When the folder is
+already a project in another profile, the card names the project and the profile and offers **Start in** that
+profile. `WorkSuggestionDestination` works out where the work lands and `WorkSuggestionReach` what will reach
+across; the card draws both and decides nothing.
+
+**The press carries what the card showed.** `WorkSuggestionDestination.Plan` holds the profile, the project
+found there and whether messages were promised, and `confirming` reads the rows again. A profile deleted, a
+folder that became a project elsewhere, or a profile closed in between is refused with nothing started, and
+the card is drawn again.
+
+**The new workspace is the owner's.** Across profiles its origin is `.ownerClient`, it names no suggesting
+workspace as its parent, and it runs on the accounts of the destination project. Its prompt opens by saying
+that an agent in another profile wrote the task, without naming that profile.
+
+**The link.** When both profiles are reachable, the press links that chat and that workspace, in the `linked`
+column of the suggestion's row. Along it, and only along it, an ordinary workspace writes across profiles to
+a workspace that is not an orchestrator: `workspace_say` with `suggestion`, the id of the card, in place of
+`workspace`, `project` and `profile`. `WorkSuggestionLink.route` decides it on every call:
+
+- the caller is the top level chat that suggested the work, or a top level chat of the workspace started from it;
+- the caller may cross at all, under the table in [Reaching another profile](#reaching-another-profile), so a
+  chat not launched in Accept edits is told why and does not cross;
+- the receiving profile is reachable now, not only when the link was made;
+- the owner approves the message, with no "always allow". `WorkSuggestionLink.approvalLine` names the
+  workspace, project and profile on the permission card, which only the owner reads.
+
+Any other case is one refusal, `suggestionUnreachable`, for an invented id, somebody else's suggestion, a
+card started without messages, a profile closed since, or a workspace archived. A linked message arrives in
+the envelope of a crossing, without the owner's authority, and counts towards the same thirty in ten minutes.
+
+**A closed profile is said before anything starts.** The card says which profile is closed and what will not
+work: with the destination closed the chat cannot write to the new workspace, with the chat's own closed the
+replies do not come back, and with either the two are not linked and no finish notice comes. **Make Reachable** turns on that profile's own switch, for
+every other profile, and says so. **Add and Start Without Messages**, or **Start Without Messages**, starts
+the work with no link and no finish notice. The card also says when the chat's mode or agent will keep the
+two from writing; it changes neither.
+
+**The agent learns none of it.** `work_suggest` answers the same words whatever the profiles are, no argument
+of any tool names a destination, chooses a profile or makes a link, and `work_withdraw` on a card started
+elsewhere says only that it was started. The finish notice calls the workspace the one the owner linked to
+this chat, by the suggestion's id. It comes once, when the first turn finishes, fails
+or waits on the owner, and a finished one carries the agent's last message with no approval of its own, which
+the card says before the press.
+
 ### Suggesting work instead of starting it
 
 An agent that finds work outside what it was asked to do had two ways out, and neither was right:
@@ -997,7 +1047,8 @@ workspace the owner started from outside a chat, `.ownerClient`, rather than nam
 workspace as its parent: `created_by` reads `owner` in `whoami` and `workspace_list`, it counts
 against the owner's rate and not against the suggesting workspace's ceiling, and it may start
 workspaces of its own like any workspace the owner made. The suggesting chat is still told when
-its first turn ends. A card from a workspace the owner started keeps that workspace as the parent.
+its first turn ends. A card from a workspace the owner started keeps that workspace as the parent. Across
+profiles the origin is always `.ownerClient`, and the chat is told only when the two are linked.
 
 Open as Draft stays on that card as a secondary button, the same action as the entry in the context
 menu, for an owner who wants to edit the prompt before anything starts.
@@ -1119,7 +1170,7 @@ A card the owner starts as a new workspace carries the same promise `notify_when
 chat that suggested the work is told once when that workspace's first turn comes to rest, through
 the same `workspace_done_watches` row, written by `WorkSuggestionLaunch` rather than by a tool. A
 card from an Ask chat leaves none, because the Ask is not a workspace chat there is a report to
-drain into, and a press that finds the workspace already made writes no second one.
+drain into, a card started in another profile leaves one only when the two are linked, and a press that finds the workspace already made writes no second one.
 
 ### The browser pane, and what it does and does not hand over
 

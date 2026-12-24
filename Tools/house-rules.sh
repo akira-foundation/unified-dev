@@ -711,10 +711,14 @@ if [ -f "$app_toolbox" ]; then
   done < <(grep -oE '\b[A-Z][A-Za-z]*Tool\b' "$app_toolbox" | sort -u)
 fi
 
-echo "==> only the profile's settings section turns a profile's bridge switch"
-if hits="$(git grep --untracked -n -I -e 'ProfileBridgeSwitch\.save' -e 'ProfileBridgeSwitch\.key' -e 'reachableFromOtherProfiles' -- 'Sources' ':!Sources/Core/Workspace/ProfileBridgeSwitch.swift' ':!Sources/UnifiedDev/Views/Chrome/Settings/ProfileBridgeSection.swift' ':!Sources/Core/Preview/PreviewScenarioSeeder+Profiles.swift' || true)" && [ -n "$hits" ]; then
+echo "==> only the owner's own buttons turn a profile's bridge switch"
+if hits="$(git grep --untracked -n -I -e 'ProfileBridgeSwitch\.save' -e 'ProfileBridgeSwitch\.key' -e 'reachableFromOtherProfiles' -- 'Sources' ':!Sources/Core/Workspace/ProfileBridgeSwitch.swift' ':!Sources/UnifiedDev/Views/Chrome/Settings/ProfileBridgeSection.swift' ':!Sources/UnifiedDev/State/AppModel+OpeningProfiles.swift' ':!Sources/Core/Preview/PreviewScenarioSeeder+Profiles.swift' || true)" && [ -n "$hits" ]; then
   echo "$hits" | show
-  report "ProfileBridgeSwitch is saved from ProfileBridgeSection and, in a seeded preview, by the scenario seeder, and nowhere else."
+  report "ProfileBridgeSwitch is saved from ProfileBridgeSection, from AppModel+OpeningProfiles for the suggestion card and, in a seeded preview, by the scenario seeder, and nowhere else."
+fi
+if hits="$(git grep --untracked -n -I -e 'openProfileToOthers' -- 'Sources' ':!Sources/UnifiedDev/State/AppModel+OpeningProfiles.swift' ':!Sources/UnifiedDev/Views/Transcript/WorkSuggestionCardView.swift' || true)" && [ -n "$hits" ]; then
+  echo "$hits" | show
+  report "openProfileToOthers is called from the suggestion card's button and nowhere else, so nothing an agent reaches can open a profile."
 fi
 
 echo "==> no async closure literal is a default argument in the core"

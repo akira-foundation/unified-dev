@@ -70,7 +70,7 @@ enum FormFooterProbe {
                 onSave: {}
             ) {
                 AgentAccountRows(
-                    options: AgentAccountProbe.profileOptions, failure: notes.shown.failure,
+                    options: AgentAccountProbe.twoAgentProfileOptions, failure: notes.shown.failure,
                     onPick: { _, _ in }, onAddAccount: nil
                 )
                 ProfileBridgeRows(isOn: .constant(true), isEnabled: true, failure: nil)

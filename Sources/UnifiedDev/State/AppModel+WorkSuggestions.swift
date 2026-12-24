@@ -11,7 +11,8 @@ extension AppModel {
     }
 
     func startSuggestion(
-        _ id: WorkSuggestionID, as choice: WorkSuggestionLaunch.Choice, approving approval: RepositorySetupApproval? = nil
+        _ id: WorkSuggestionID, as choice: WorkSuggestionLaunch.Choice,
+        toward plan: WorkSuggestionDestination.Plan? = nil, approving approval: RepositorySetupApproval? = nil
     ) async {
         guard let store, let manager else { return }
         let active = activeProfileID
@@ -25,7 +26,9 @@ extension AppModel {
                 return await self.startCrewForBridge(order, from: sessionID, in: workspaceID)
             },
             admit: { path in
-                await WorkSuggestionLaunch.admit(path, filedAs: id, active: active, approving: approval, with: manager)
+                await WorkSuggestionLaunch.admit(
+                    path, filedAs: id, active: active, into: plan?.profileID, approving: approval, with: manager
+                )
             },
             orchestrate: OrchestratorRequestLaunch(
                 start: { [weak self] project in
@@ -40,7 +43,7 @@ extension AppModel {
                 }
             )
         )
-        suggestionQuestions[id] = await launch.launch(id, as: choice, store: store).question
+        suggestionQuestions[id] = await launch.launch(id, as: choice, toward: plan, store: store).question
         await reload()
     }
 

@@ -701,6 +701,7 @@ public actor Store {
             QuotaAccountColumn.migrate,
             sql(TranscriptChapterColumns.createTable),
             ProfileBitbucketColumn.migrate,
+            WorkSuggestionColumns.addLink,
         ]
 
         guard current >= 0, current <= migrations.count else {
@@ -3073,18 +3074,26 @@ public actor Store {
 
     @discardableResult
     public func settleWorkSuggestion(
-        id: WorkSuggestionID, as state: WorkSuggestion.State, at date: Date = Date()
+        id: WorkSuggestionID, as state: WorkSuggestion.State, linked: Bool = false, at date: Date = Date()
     ) throws -> WorkSuggestion? {
         let encoded = WorkSuggestionColumns.encode(state)
         try db.run(
             """
             UPDATE work_suggestions
-            SET state = ?, started_id = ?, started_name = ?, failure = NULL, decided_at = ?
+            SET state = ?, started_id = ?, started_name = ?, failure = NULL, decided_at = ?, linked = ?
             WHERE id = ? AND state = 'starting'
             """,
-            [.text(encoded.kind), encoded.id, encoded.name, .double(date.timeIntervalSince1970), .text(id)]
+            [
+                .text(encoded.kind), encoded.id, encoded.name, .double(date.timeIntervalSince1970),
+                .int(linked ? 1 : 0), .text(id),
+            ]
         )
         return try workSuggestion(id: id)
+    }
+
+    func linkedSuggestion(of chat: SessionID, with workspace: WorkspaceID) throws -> WorkSuggestionID? {
+        try db.query(WorkSuggestionColumns.linkBetween, [.text(chat), .text(workspace), .text(workspace)])
+            .first?.string("id").map(WorkSuggestionID.init)
     }
 
     public func releaseWorkSuggestion(id: WorkSuggestionID, failure: String) throws {

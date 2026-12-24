@@ -17,7 +17,8 @@ public struct WorkspaceSayRecord: Sendable, Hashable {
         self.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         target = WorkspaceMessageEnd(
             workspaceID: answer[WorkspaceSayTool.Key.workspaceID]?.stringValue.map(WorkspaceID.init),
-            workspace: answer[WorkspaceSayTool.Key.workspace]?.stringValue ?? "",
+            workspace: answer[WorkspaceSayTool.Key.workspace]?.stringValue
+                ?? (input[WorkSuggestionLink.argument] == nil ? "" : WorkSuggestionLink.farSide),
             project: answer[WorkspaceSayTool.Key.project]?.stringValue ?? "",
             chat: answer[WorkspaceSayTool.Key.chat]?.stringValue ?? "",
             profile: answer[WorkspaceSayTool.Key.profile]?.stringValue

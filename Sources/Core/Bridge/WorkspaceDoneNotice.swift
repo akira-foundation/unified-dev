@@ -31,7 +31,7 @@ public enum WorkspaceDoneNotice {
     }
 
     static func sentence(for ending: WorkspaceTurnEnding, watch: WorkspaceDoneWatch) -> String {
-        let site = place(of: watch.target)
+        let site = place(of: watch)
         let caused = switch watch.cause {
         case .message: "the turn your workspace_say message started"
         case .start: "the task it was started with"
@@ -44,8 +44,7 @@ public enum WorkspaceDoneNotice {
         case .finished(let lastMessage):
             return "The agent in \(site) has finished \(caused), and is idle. "
                 + lastWords(lastMessage) + "\n" + once
-                + " To ask it for anything else, use workspace_say"
-                + (watch.target.profile == nil ? "." : " with its profile.")
+                + followUp(watch)
 
         case .stoppedByOwner:
             return "The owner stopped the agent in \(site) before it finished \(caused), so it may "
@@ -75,7 +74,20 @@ public enum WorkspaceDoneNotice {
         }
     }
 
-    private static func place(of target: WorkspaceMessageEnd) -> String {
+    private static func followUp(_ watch: WorkspaceDoneWatch) -> String {
+        let target = watch.target
+        let ask = " To ask it for anything else, use workspace_say"
+        if let suggestionID = target.suggestionID { return ask + " with suggestion \"\(suggestionID.rawValue)\"." }
+        guard target.profile != nil else { return ask + "." }
+        return watch.cause == .start ? "" : ask + " with its profile."
+    }
+
+    private static func place(of watch: WorkspaceDoneWatch) -> String {
+        let target = watch.target
+        if let suggestionID = target.suggestionID {
+            return "the workspace the owner linked to this chat with the suggestion \(suggestionID.rawValue)"
+        }
+        if target.profile != nil, watch.cause == .start { return "a workspace started from this chat" }
         if let profile = target.profile {
             let id = target.workspaceID?.rawValue ?? "unknown"
             return "the workspace with the id \(id), in the profile \"\(WorkspaceMessage.oneLine(profile))\", "

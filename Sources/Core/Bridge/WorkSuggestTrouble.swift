@@ -15,6 +15,7 @@ public enum WorkSuggestTrouble: Error, Sendable, Equatable {
     case unknownSuggestion(String)
     case notYours
     case alreadyDecided(WorkSuggestion.State)
+    case startedOutOfReach
     case unexplained(tool: String, String)
 
     public var sentence: String {
@@ -71,6 +72,9 @@ public enum WorkSuggestTrouble: Error, Sendable, Equatable {
             return "That suggestion was made by another chat, and only the chat that made a suggestion may withdraw it."
         case .alreadyDecided(let state):
             return Self.decided(state)
+        case .startedOutOfReach:
+            return "The owner has already started that suggestion, so it cannot be withdrawn. If it is wrong, say so "
+                + "in this chat, where the owner will see it."
         case let .unexplained(tool, message):
             return "Unified Dev could not complete \(tool): \(message)"
         }

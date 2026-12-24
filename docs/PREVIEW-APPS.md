@@ -160,6 +160,12 @@ one dismissed and one withdrawn, so every record a card can end as is on screen.
 the Importer row carries the sidebar mark. A card started with Here runs as a subagent, which
 appears under its chat in the sidebar.
 
+`Tools/scenarios/suggested-work-other-profile.json` seeds three profiles, Unified and Orchard reachable and
+Harbour not. The Import chat of `lantern`, in Unified, holds a card for the loose repository `tidewater`,
+with the Add to profile menu, one for a project in Orchard, offered as Start in Orchard, and one for a
+project in Harbour, which offers Make Harbour Reachable and Start Without Messages. The Labels chat of
+`cider`, in Harbour, holds a card for Orchard, where the profile not reachable is the chat's own.
+
 `Tools/scenarios/suggested-work-from-github.json` seeds cards aimed at GitHub: one waiting for
 `octo/parsekit`, one waiting for `octo/tidereader` and one for `octo/parsekit` already dismissed,
 beside the loose repositories `parsekit` and `parsekit-mirror`. A scenario gives a loose repository

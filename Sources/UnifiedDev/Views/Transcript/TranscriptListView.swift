@@ -385,6 +385,7 @@ struct TranscriptListView: View {
                             TranscriptRowView(
                                 row: row,
                                 home: home,
+                                sessionID: sessionID,
                                 suggestion: suggestion,
                                 chatIsSubagent: chatIsSubagent,
                                 isExpanded: isExpanded,

@@ -25,6 +25,22 @@ enum WorkSuggestionColumns {
         CREATE INDEX IF NOT EXISTS work_suggestions_session ON work_suggestions(session_id);
         """
 
+    static func addLink(_ db: SQLiteDatabase) throws {
+        let columns = Set(try db.query("PRAGMA table_info(work_suggestions);").compactMap { $0.string("name") })
+        guard !columns.contains("linked") else { return }
+        try db.execute("ALTER TABLE work_suggestions ADD COLUMN linked INTEGER NOT NULL DEFAULT 0;")
+    }
+
+    static let linkBetween = """
+        SELECT work_suggestions.id AS id FROM work_suggestions
+        JOIN sessions ON sessions.id = ?
+        WHERE work_suggestions.linked = 1 AND (
+            (work_suggestions.session_id = sessions.id AND work_suggestions.started_id = ?)
+            OR (work_suggestions.started_id = sessions.workspace_id AND work_suggestions.workspace_id = ?)
+        )
+        ORDER BY work_suggestions.decided_at DESC LIMIT 1
+        """
+
     static let insert = """
         INSERT INTO work_suggestions
             (id, workspace_id, session_id, anchor_seq, title, why, prompt, target_kind, target_value,
@@ -108,7 +124,8 @@ enum WorkSuggestionColumns {
             ),
             failure: row.string("failure"),
             createdAt: row.date("created_at") ?? Date(),
-            decidedAt: row.date("decided_at")
+            decidedAt: row.date("decided_at"),
+            isLinked: row.bool("linked")
         )
     }
 

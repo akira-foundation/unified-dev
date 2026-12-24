@@ -49,6 +49,9 @@ public struct WorkWithdrawTool: BridgeToolHandling {
             case .alreadyDecided(let suggestion) where suggestion.state == .withdrawn:
                 return .json(Self.answer(suggestion, note: "It was already withdrawn. Nothing changed."))
             case .alreadyDecided(let suggestion):
+                guard try await !store.startedOutsideItsProfile(suggestion) else {
+                    return .failure(WorkSuggestTrouble.startedOutOfReach.sentence)
+                }
                 return .failure(WorkSuggestTrouble.alreadyDecided(suggestion.state).sentence)
             case .notYours:
                 return .failure(WorkSuggestTrouble.notYours.sentence)
