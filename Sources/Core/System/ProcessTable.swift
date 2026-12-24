@@ -200,6 +200,10 @@ public struct ProcessTable: Sendable, Equatable {
         return words
     }
 
+    public func hasChildInGroup(ofShell shell: Int32) -> Bool {
+        rows.contains { $0.parent == shell && $0.pid != shell && $0.group == shell }
+    }
+
     public func isBusy(shell: Int32) -> Bool? {
         guard shell > 0, let row = rows.first(where: { $0.pid == shell }) else { return nil }
         return row.terminalGroup > 0 && row.terminalGroup != shell

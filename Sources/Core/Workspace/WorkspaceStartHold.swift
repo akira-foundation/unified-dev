@@ -3,8 +3,6 @@ import Foundation
 public struct WorkspaceStartHold: Equatable, Sendable {
     public private(set) var ids: Set<WorkspaceID> = []
 
-    public static let cliLaunchGrace: Duration = .seconds(10)
-
     public init() {}
 
     public func contains(_ id: WorkspaceID) -> Bool {
@@ -21,9 +19,5 @@ public struct WorkspaceStartHold: Equatable, Sendable {
 
     public mutating func settle(running: Set<WorkspaceID>) {
         ids.subtract(running)
-    }
-
-    public static func releaseDelay(afterCLILaunch: Bool) -> Duration? {
-        afterCLILaunch ? cliLaunchGrace : nil
     }
 }

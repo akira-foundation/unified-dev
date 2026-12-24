@@ -38,10 +38,4 @@ struct WorkspaceStartHoldTests {
 
         #expect(hold.ids.isEmpty)
     }
-
-    @Test("a chat start lets go at once, and an agent in a terminal gets ten seconds to report")
-    func releaseDelay() {
-        #expect(WorkspaceStartHold.releaseDelay(afterCLILaunch: false) == nil)
-        #expect(WorkspaceStartHold.releaseDelay(afterCLILaunch: true) == .seconds(10))
-    }
 }

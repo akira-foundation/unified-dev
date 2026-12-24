@@ -888,12 +888,8 @@ final class WorkspaceModel {
         let generation = setupGeneration
         let workspaceID = workspace.id
         setupTask = Task { [weak self, weak app = self.app] in
-            await self?.runSetupThenSend(repo: repo, cliSession: cliSession, cliPrompt: prompt)
-            if let self {
-                self.releaseStartHold(afterCLILaunch: cliSession != nil)
-            } else {
-                app?.endStart(workspaceID)
-            }
+            let pane = await self?.runSetupThenSend(repo: repo, cliSession: cliSession, cliPrompt: prompt)
+            app?.followStart(workspaceID, launchedIn: pane)
             if let cliDelivery, let self, self.refusedCLILaunches[cliDelivery.targetSessionID] != nil {
                 self.refusedCLIDeliveries[cliDelivery.targetSessionID] = cliDelivery.id
             }
@@ -907,18 +903,6 @@ final class WorkspaceModel {
         }
     }
 
-    private func releaseStartHold(afterCLILaunch: Bool) {
-        let id = workspace.id
-        guard let delay = WorkspaceStartHold.releaseDelay(afterCLILaunch: afterCLILaunch) else {
-            app.endStart(id)
-            return
-        }
-        Task { [weak app = self.app] in
-            try? await Task.sleep(for: delay)
-            app?.endStart(id)
-        }
-    }
-
     private var setupGeneration = 0
 
     private func enqueueOpening(_ prompt: String?) async {
@@ -929,8 +913,8 @@ final class WorkspaceModel {
         await transcript(for: session).refreshQueue()
     }
 
-    func runSetupThenSend(repo: Repo, cliSession: Session? = nil, cliPrompt: String? = nil) async {
-        guard let manager = app.manager else { return }
+    private func runSetupThenSend(repo: Repo, cliSession: Session?, cliPrompt: String?) async -> String? {
+        guard let manager = app.manager else { return nil }
 
         let repoPath = repo.path
         let settings = await Task.detached(priority: .userInitiated) {
@@ -940,7 +924,7 @@ final class WorkspaceModel {
         if workspace.setupState == .pending, settings.setupScript != nil || Git.hasSubmodules(in: workspace.path) {
             let succeeded = await stream(setupIn: repo, through: manager)
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return nil }
 
             if succeeded {
                 Task { [weak self] in
@@ -959,24 +943,26 @@ final class WorkspaceModel {
         }
 
         await reloadSessions()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return nil }
         if let cliSession {
-            await launchCLI(cliSession, prompt: cliPrompt ?? "", repo: repo)
+            let pane = await launchCLI(cliSession, prompt: cliPrompt ?? "", repo: repo)
             await wakeQueuedCanvasComments()
-            return
+            return pane
         }
         if let session = activeSession, CenterTabStore.shared.terminal(for: session.id, in: workspace.id) == nil {
             await transcript(for: session).drain()
         }
         await wakeQueuedCanvasComments()
+        return nil
     }
 
-    private func launchCLI(_ cliSession: Session, prompt: String, repo: Repo) async {
+    @discardableResult
+    private func launchCLI(_ cliSession: Session, prompt: String, repo: Repo) async -> String? {
         let port = await ensurePort()
         guard !Task.isCancelled,
               let terminal = CenterTabStore.shared.terminal(for: cliSession.id, in: workspace.id),
               sessions.contains(where: { $0.id == cliSession.id }),
-              let command = await prepareCLICommand(for: cliSession, prompt: prompt) else { return }
+              let command = await prepareCLICommand(for: cliSession, prompt: prompt) else { return nil }
         try? FileManager.default.removeItem(at: AgentKind.interactiveStatusURL(sessionID: cliSession.id))
         let terminals = TerminalSessionStore.shared
         terminals.useStore(store)
@@ -987,6 +973,7 @@ final class WorkspaceModel {
         )
         pendingCLILaunches.remove(cliSession.id)
         pendingCLIPrompts[cliSession.id] = nil
+        return terminal.id
     }
 
     func relaunchRefusedCLIs(under resolution: AgentAccountResolution) async {
