@@ -31,6 +31,10 @@ public struct WindowColumns: Equatable, Sendable {
 
     public var inspectorToggleSection: ToolbarSection? { offersInspector ? trailingSection : nil }
 
+    public static func sidebarHidden(whenShowing showsSidebar: Bool, asked: Reach) -> Bool? {
+        showsSidebar == (asked == .all) ? nil : !showsSidebar
+    }
+
     public static func resolve(
         selection: SidebarSelection,
         hasInspectorSubject: Bool,
@@ -38,10 +42,10 @@ public struct WindowColumns: Equatable, Sendable {
         hidesSidebar: Bool,
         hidesInspector: Bool,
         widths: WindowWidths,
-        availableWidth: CGFloat
+        windowWidth: CGFloat?
     ) -> WindowColumns {
         let room = widths.sidebarMaximum(
-            sharing: availableWidth, withInspector: reservesInspectorRoom && !hidesInspector
+            sharing: windowWidth ?? .greatestFiniteMagnitude, withInspector: reservesInspectorRoom && !hidesInspector
         )
         let offers = hasInspectorSubject && selection.workspaceID != nil
         return WindowColumns(

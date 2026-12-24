@@ -23,7 +23,7 @@ public actor SpendIndexer {
         defer { isRunning = false }
 
         var outcome = SpendIndexOutcome()
-        outcome.repriced = try await repriceIfTableMoved()
+        outcome.repriced = try await store.repriceSpendTurns(pricedOn: ModelPrices.measuredOn)
         try await store.pruneSpend(before: SpendRetention.oldestKept(from: now, calendar: calendar))
 
         var census = SpendCensus()
@@ -76,6 +76,7 @@ public actor SpendIndexer {
     }
 
     public func read(account home: AgentAccountHome, calendar: Calendar = .current) async throws -> [String] {
+        _ = try await store.repriceSpendTurns(pricedOn: ModelPrices.measuredOn)
         let others = try await SpendRoster.homes(store: store, defaults: SpendAccounts.defaultHomes(home: self.home))
             .filter { $0.id != home.id }
         var unread: [String] = []
@@ -164,18 +165,6 @@ public actor SpendIndexer {
             if !moved { return (bytesRead, turns, abandoned, false) }
             if Task.isCancelled { return (bytesRead, turns, abandoned, false) }
         }
-    }
-
-    private func repriceIfTableMoved() async throws -> Bool {
-        let stored = try await store.setting(SpendRetention.pricedOnKey)
-        guard SpendRetention.mustReprice(storedPricedOn: stored, table: ModelPrices.measuredOn) else {
-            return false
-        }
-        try await store.repriceSpendTurns()
-        try await store.setSetting(
-            SpendRetention.pricedOnKey, SpendRetention.stamp(of: ModelPrices.measuredOn)
-        )
-        return true
     }
 
     private func save(_ census: SpendCensus) async throws {

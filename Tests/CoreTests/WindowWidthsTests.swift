@@ -11,6 +11,28 @@ import Testing
         #expect(widths.minimum(withInspector: false) == 841)
     }
 
+    @Test func aHiddenSidebarReservesNoWidth() {
+        #expect(widths.minimum(withInspector: true, hidesSidebar: true) == 701)
+        #expect(widths.minimum(withInspector: false, hidesSidebar: true) == 420)
+        #expect(widths.minimum(withInspector: true, hidesSidebar: false) == 1122)
+        #expect(widths.minimum(withInspector: false, hidesSidebar: false) == 841)
+    }
+
+    @Test func aWindowAboutToGrowIsJudgedByTheWidthItIsGrowingTo() {
+        let measured = WindowMeasure(width: 1000, floor: 841)
+        #expect(measured.width(askedFor: 1122) == 1122)
+        #expect(widths.sidebarMaximum(sharing: measured.width(askedFor: 1122), withInspector: true) == 420)
+    }
+
+    @Test func aWindowThatStayedUnderItsFloorIsJudgedByItsOwnWidth() {
+        #expect(WindowMeasure(width: 720, floor: 1122).width(askedFor: 1122) == 720)
+        #expect(WindowMeasure(width: 720, floor: 1122).width(askedFor: 420) == 720)
+    }
+
+    @Test func aWindowWiderThanItsNewFloorKeepsItsWidth() {
+        #expect(WindowMeasure(width: 1400, floor: 420).width(askedFor: 841) == 1400)
+    }
+
     @Test func openingTheInspectorCannotClip() {
         let step = widths.inspector + widths.divider
         let windowLandsExactly = widths.minimum(withInspector: false) + step == widths.minimum(withInspector: true)

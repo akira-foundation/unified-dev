@@ -72,6 +72,10 @@ struct SpendIndexerTests {
                     "long", model: "gpt-6.2-sol", usage: TokenUsage(freshInput: 272_001),
                     tier: .base, provider: .codex
                 ),
+                indexedTurn(
+                    "no long rate", model: "gpt-5.3-codex", usage: TokenUsage(freshInput: 272_001),
+                    tier: .base, provider: .codex
+                ),
                 indexedTurn("d", model: "claude-unpublished", usage: TokenUsage(freshInput: 10), tier: .base),
             ],
             reaching: TranscriptCursor(
@@ -86,7 +90,7 @@ struct SpendIndexerTests {
         #expect(first.repriced)
         #expect(!second.repriced)
         let days = try await store.spendDays(since: Date(timeIntervalSince1970: 0))
-        #expect(days.map(\.turns).reduce(0, +) == 7)
+        #expect(days.map(\.turns).reduce(0, +) == 8)
         let opus = try #require(days.first { $0.model == "claude-opus-5-6" })
         #expect(opus.spend.cost.total == 4)
         #expect(!opus.spend.hasUnpricedTokens)
@@ -96,7 +100,8 @@ struct SpendIndexerTests {
         #expect(haiku.first { $0.tier == .longPrompt }?.turns == 2)
         let codex = days.filter { $0.model == "gpt-6.2-sol" }
         #expect(codex.first { $0.tier == .base }?.usage.freshInput == 272_000)
-        #expect(codex.first { $0.tier == .unpriced }?.usage.freshInput == 272_001)
+        #expect(codex.first { $0.tier == .longPrompt }?.usage.freshInput == 272_001)
+        #expect(days.first { $0.model == "gpt-5.3-codex" }?.tier == .unpriced)
         #expect(days.first { $0.model == "claude-unpublished" }?.tier == .unpriced)
     }
 

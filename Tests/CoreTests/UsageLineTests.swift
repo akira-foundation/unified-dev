@@ -146,7 +146,7 @@ struct UsageLineTests {
         #expect(record.directory == "/Users/ada/api")
     }
 
-    @Test("a Codex cache write is counted in the five minute column")
+    @Test("a Codex cache write is counted in its own column and not as fresh input")
     func codexCacheWrite() throws {
         var carry = TranscriptCarry()
         let record = try #require(UsageLine.record(
@@ -157,7 +157,19 @@ struct UsageLineTests {
         #expect(record.usage.cacheWriteShort == 7)
         #expect(record.usage.cacheWriteLong == 0)
         #expect(record.usage.cacheRead == 40)
-        #expect(record.usage.freshInput == 60)
+        #expect(record.usage.freshInput == 53)
+        #expect(record.usage.prompt == 100)
+    }
+
+    @Test("a Codex count that reports more cache than input never goes below zero")
+    func codexCacheBeyondInput() throws {
+        var carry = TranscriptCarry()
+        let record = try #require(UsageLine.record(
+            inLine: codexCount(input: 100, cached: 80, write: 50, output: 5),
+            provider: .codex,
+            carry: &carry
+        ))
+        #expect(record.usage == TokenUsage(freshInput: 0, cacheRead: 80, cacheWriteShort: 20, output: 5))
     }
 
     @Test("a Codex count before any turn context carries no model")

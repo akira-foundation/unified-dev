@@ -70,6 +70,9 @@ struct UnifiedDevApp: App {
         if CommentFocusProbe.isRequested { CommentFocusProbe.schedule() }
         if MessageArrivalProbe.isRequested { MessageArrivalProbe.schedule() }
         if ArchiveFailureProbe.isRequested { ArchiveFailureProbe.schedule() }
+        #if DEBUG
+        if WindowFoldProbe.isRequested { WindowFoldProbe.schedule() }
+        #endif
         if ArchivedColumnsProbe.isRequested { ArchivedColumnsProbe.schedule() }
         if UnboundedHeightProbe.isRequested { UnboundedHeightProbe.schedule() }
         if ToolbarBandProbe.isRequested { ToolbarBandProbe.schedule() }
@@ -106,6 +109,10 @@ struct UnifiedDevApp: App {
         divider: 1
     )
 
+    static func windowFloor(for model: AppModel) -> CGFloat {
+        widths.minimum(withInspector: model.isInspectorPresented, hidesSidebar: model.isSidebarHidden)
+    }
+
     static let mainWindowID = "main"
 
     static let sidebarMaximumWidth: CGFloat = 420
@@ -117,7 +124,7 @@ struct UnifiedDevApp: App {
             RootView()
                 .environment(model)
                 .frame(
-                    minWidth: Self.widths.minimum(withInspector: model.isInspectorPresented),
+                    minWidth: Self.windowFloor(for: model),
                     minHeight: 620
                 )
                 .handlesAppURLs(using: model)

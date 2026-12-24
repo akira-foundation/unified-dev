@@ -10,6 +10,7 @@ public enum WorkspaceError: Error, CustomStringConvertible {
     case unsafeToArchive(WorkspaceSafetyReport)
     case archiveScriptFailed(status: Int32, output: String)
     case archiveScriptIncomplete(ShellFailure)
+    case archiveScriptNeedsApproval(ProjectScriptQuestion)
     case workspaceGone(String)
     case orchestratorRefused(String)
     case orchestratorHasLiveWork
@@ -28,6 +29,9 @@ public enum WorkspaceError: Error, CustomStringConvertible {
                 + output.trimmingCharacters(in: .whitespacesAndNewlines).suffix(500)
         case .archiveScriptIncomplete(let failure):
             "The archive script did not finish, so nothing was removed: \(failure.description)"
+        case .archiveScriptNeedsApproval:
+            "The archive script differs from what was approved when this project was added from a suggestion, "
+                + "so it did not run and nothing was removed."
         case .workspaceGone(let name): "\(name) is no longer in the database"
         case .orchestratorRefused(let sentence): sentence
         case .orchestratorHasLiveWork:
@@ -60,6 +64,16 @@ public struct WorkspaceManager: Sendable {
 
     @discardableResult
     public func addRepository(at path: String, profileID: ProfileID) async throws -> Repo {
+        try await addRepository(at: path, profileID: profileID, shown: nil)
+    }
+
+    public func trust(_ repo: Repo) async throws {
+        try await store.setFolderApproval(nil, for: repo.id)
+    }
+
+    func addRepository(
+        at path: String, profileID: ProfileID, shown record: FolderApprovalRecord?
+    ) async throws -> Repo {
         let expanded = (path as NSString).expandingTildeInPath
         switch await Git.repositoryAnswer(expanded) {
         case .repository: break
@@ -82,6 +96,7 @@ public struct WorkspaceManager: Sendable {
             iconSource: icon == nil ? .monogram : .detected,
             profileID: profileID
         )
+        if let record { try await store.setFolderApproval(record, for: repo.id) }
         let added = try await store.upsert(repo)
         await adoptRemoteSuggestions(for: added)
         return added
@@ -120,17 +135,22 @@ public struct WorkspaceManager: Sendable {
         let repositoryKey = Git.repositoryPaths(in: repo.path)?.commonDirectory
             ?? URL(fileURLWithPath: repo.path).resolvingSymlinksInPath().standardized.path
         return try await WorktreeCutQueue.shared.cut(in: repositoryKey) {
+            let gate = try await folderGate(for: repo, origin: origin, checkout: checkout)
             if let checkout {
-                return try await open(
+                let opened = try await open(
                     checkout, id: id, repo: repo, name: name, origin: origin, setupPolicy: setupPolicy,
                     settling: settling
                 )
+                try await settleFolderStart(of: repo)
+                return opened
             }
-            return try await cut(
+            let created = try await cut(
                 id: id, repo: repo, prompt: prompt, name: name, branch: branch,
                 baseBranch: baseBranch, origin: origin, setupPolicy: setupPolicy,
-                acceptsStaleBase: acceptsStaleBase, settling: settling
+                acceptsStaleBase: acceptsStaleBase, gate: gate, settling: settling
             )
+            try await settleFolderStart(of: repo)
+            return created
         }
     }
 
@@ -144,6 +164,7 @@ public struct WorkspaceManager: Sendable {
         origin: WorkspaceOrigin,
         setupPolicy: WorkspaceSetupPolicy,
         acceptsStaleBase: Bool,
+        gate: FolderStartGate?,
         settling: (Workspace) async throws -> Workspace
     ) async throws -> Workspace {
         let settings = SettingsLoader.load(repo: repo.path)
@@ -169,6 +190,7 @@ public struct WorkspaceManager: Sendable {
         ) { FileManager.default.fileExists(atPath: $0) }
 
         let startPoint = try await Self.startPoint(of: base, in: repo.path, acceptsStaleBase: acceptsStaleBase)
+        try await gate?.checkStart(at: startPoint)
         try await Git.createBranch(finalBranch, at: startPoint, in: repo.path)
         let fresh = await freshWorktree(of: repo, at: worktreePath, onCreated: finalBranch)
         return try await filling(fresh, of: repo) {
@@ -176,11 +198,13 @@ public struct WorkspaceManager: Sendable {
                 repo: repo.path,
                 path: worktreePath,
                 branch: finalBranch,
-                base: finalBranch
+                base: finalBranch,
+                configuration: gate == nil ? [] : FolderStartGate.withoutHooks
             )
             try await Git.recordBase(repository, for: finalBranch, in: worktreePath)
 
             try copyFiles(settings.filesToCopy, from: repo.path, to: worktreePath)
+            try await checkFilledWorktree(worktreePath, against: gate, of: repo)
 
             let workspace = Workspace(
                 id: id,
@@ -379,7 +403,33 @@ public struct WorkspaceManager: Sendable {
             }
         }
 
-        guard let launch else {
+        let decision: ProjectScriptDecision
+        do {
+            if launch != nil { await LoginShellPath.ready() }
+            decision = try await scriptDecision(.setup, launch: launch, workspace: workspace, repo: repo)
+        } catch {
+            await noteSetupDidNotRun(
+                "Unified Dev could not read what was approved for this project, so its setup script did not run.",
+                after: preparationLog, succeeded: false, in: workspace, onOutput: onOutput
+            )
+            return false
+        }
+        let approved: ScriptLaunch?
+        switch decision {
+        case .runs(let launch): approved = launch
+        case .skipped:
+            await noteSetupDidNotRun(
+                Self.scriptsSkippedNote, after: preparationLog, succeeded: true, in: workspace, onOutput: onOutput
+            )
+            return true
+        case .asks:
+            await noteSetupDidNotRun(
+                Self.setupChangedNote, after: preparationLog, succeeded: false, in: workspace, onOutput: onOutput
+            )
+            return false
+        }
+
+        guard let launch = approved else {
             let log = preparationLog
             _ = try? await store.update(workspaceID: workspace.id) {
                 $0.apply(hasSubmodules ? .runFinished(succeeded: true, log: log) : .runSkipped(note: nil))
@@ -401,8 +451,6 @@ public struct WorkspaceManager: Sendable {
         case .executable, .source:
             break
         }
-
-        await LoginShellPath.ready()
 
         _ = try? await store.update(workspaceID: workspace.id) { $0.apply(.runStarted) }
 
@@ -455,6 +503,21 @@ public struct WorkspaceManager: Sendable {
             $0.apply(.runFinished(succeeded: succeeded, log: printed))
         }
         return succeeded
+    }
+
+    static let scriptsSkippedNote = "[unifieddev] This project was added without its scripts, so its setup "
+        + "script did not run. Run Setup shows it and runs it."
+
+    static let setupChangedNote = "[unifieddev] The setup script differs from what was approved when this project "
+        + "was added from a suggestion, so it did not run. Run Setup shows it and asks."
+
+    private func noteSetupDidNotRun(
+        _ note: String, after log: String, succeeded: Bool, in workspace: Workspace, onOutput: @Sendable (String) -> Void
+    ) async {
+        onOutput(note)
+        _ = try? await store.update(workspaceID: workspace.id) {
+            $0.apply(log.isEmpty ? .runSkipped(note: note) : .runFinished(succeeded: succeeded, log: log + note))
+        }
     }
 
     public func safetyReport(
@@ -560,31 +623,21 @@ public struct WorkspaceManager: Sendable {
         let archiveLaunch = ScriptLaunch.resolve(
             text: settings.archiveScript, file: settings.scriptFiles[.archive], repo: repo.path
         )
-        let archiveRuns: Bool
+        var archiveRuns: Bool
         switch archiveLaunch {
         case .executable, .source: archiveRuns = !scriptHadRun
         case .missing, nil: archiveRuns = false
         }
-        if let archiveLaunch, archiveRuns,
+        if archiveLaunch != nil, archiveRuns,
            FileManager.default.fileExists(atPath: workspace.path) {
             await LoginShellPath.ready()
             try await keepPlans(scriptHasRun: false)
             let stored = try? await store.workspace(id: workspace.id)
             let env = environment(for: workspace, repo: repo, port: stored?.port ?? workspace.port)
-            let result: ShellResult
-            do {
-                result = try await Shell.run(
-                    archiveLaunch.executable, archiveLaunch.arguments,
-                    cwd: workspace.path, env: env, timeout: archiveScriptTimeout
-                )
-            } catch let failure as ShellFailure {
-                throw WorkspaceError.archiveScriptIncomplete(failure)
-            }
-            guard result.ok else {
-                throw WorkspaceError.archiveScriptFailed(
-                    status: result.status,
-                    output: result.stderr.isEmpty ? result.stdout : result.stderr
-                )
+            switch try await scriptDecision(.archive, launch: archiveLaunch, workspace: workspace, repo: repo) {
+            case .asks(let question): throw WorkspaceError.archiveScriptNeedsApproval(question)
+            case .skipped, .runs(nil), .runs(.missing): archiveRuns = false
+            case .runs(let launch?): try await runArchiveScript(launch, in: workspace, env: env, timeout: archiveScriptTimeout)
             }
         }
 
@@ -615,6 +668,25 @@ public struct WorkspaceManager: Sendable {
         try await store.update(workspaceID: workspace.id) { $0.archive() }
         try await store.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
         return keptBranch
+    }
+
+    private func runArchiveScript(
+        _ launch: ScriptLaunch, in workspace: Workspace, env: [String: String], timeout: Duration
+    ) async throws {
+        let result: ShellResult
+        do {
+            result = try await Shell.run(
+                launch.executable, launch.arguments, cwd: workspace.path, env: env, timeout: timeout
+            )
+        } catch let failure as ShellFailure {
+            throw WorkspaceError.archiveScriptIncomplete(failure)
+        }
+        guard result.ok else {
+            throw WorkspaceError.archiveScriptFailed(
+                status: result.status,
+                output: result.stderr.isEmpty ? result.stdout : result.stderr
+            )
+        }
     }
 
     private func deleteBranchAfterArchiving(

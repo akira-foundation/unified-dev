@@ -49,11 +49,11 @@ struct ClaudeAliasProbeIsolationTests {
         let answers = await realProbe(cli, inherited: ["PROBE_RECORD": record]).resolve(["opus"], account: probeAccount())
         let pid = try #require(Int32(String(contentsOfFile: record + "/pid", encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)))
-        let stillAlive = kill(pid, 0) == 0
-        if stillAlive { kill(pid, SIGKILL) }
+
+        await waitUntil("the killed process is gone", within: .seconds(30)) { kill(pid, 0) != 0 }
+        if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
 
         #expect(answers.probed == ["opus": "claude-opus-5-5"])
-        #expect(!stillAlive)
     }
 
     @Test("the address the CLI is given gets no answer and every proxy it is given refuses, while the CLI runs")

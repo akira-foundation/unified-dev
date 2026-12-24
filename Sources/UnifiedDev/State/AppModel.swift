@@ -7,6 +7,9 @@ struct AppAlert: Identifiable {
     var title: String
     var message: String
     var retry: (@MainActor () -> Void)?
+    var retryLabel = "Try Again"
+    var alternative: (@MainActor () -> Void)?
+    var alternativeLabel = ""
 }
 
 @MainActor

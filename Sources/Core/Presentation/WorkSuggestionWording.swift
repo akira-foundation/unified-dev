@@ -87,6 +87,8 @@ public enum WorkSuggestionWording {
             """
         case .unavailable(let sentence), .failed(let sentence):
             sentence
+        case .setupChanged:
+            folderSetupChanged
         }
     }
 

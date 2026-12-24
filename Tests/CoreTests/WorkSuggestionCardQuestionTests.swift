@@ -6,7 +6,7 @@ import Testing
 struct WorkSuggestionCardQuestionTests {
     private let question = RepositorySetupQuestion(
         findings: [RepositorySetupFinding(setting: RepositoryConfigEntry(name: "core.pager", value: "sh /tmp/evil.sh"))],
-        hasChanged: false,
+        reason: .firstPress,
         approval: RepositorySetupApproval(root: "/tmp/parsekit", fingerprint: "shown")
     )
 
@@ -29,6 +29,20 @@ struct WorkSuggestionCardQuestionTests {
         #expect(WorkSuggestionCard.offers(for: folder, in: context(nil)).map(\.title)
             == ["Add Project and Start", "Dismiss"])
         #expect(WorkSuggestionCard.Action.addAnyway.press == .startAsShown)
+    }
+
+    @Test("a folder with scripts can also be added without them")
+    func offersWithoutScripts() {
+        let scripts = RepositorySetupQuestion(
+            findings: [RepositorySetupFinding(program: FolderProgram(kind: .setup, name: "setup", contents: Data("make".utf8)))],
+            reason: .firstPress, approval: question.approval
+        )
+        let folder = suggestion(target: .folder("/tmp/parsekit"))
+
+        #expect(WorkSuggestionCard.offers(for: folder, in: context(scripts)).map(\.title)
+            == ["Add Anyway", "Add Without Scripts", "Dismiss"])
+        #expect(WorkSuggestionCard.Action.addWithoutScripts.press == .startWithoutScripts)
+        #expect(scripts.approval.withoutScripts != scripts.approval)
     }
 
     @Test("a question belongs to a folder that still waits, and to nothing else")
@@ -61,9 +75,9 @@ struct WorkSuggestionCardQuestionTests {
 
     @Test("the card says when the setup changed after the question")
     func saysWhatChanged() {
-        let again = RepositorySetupQuestion(findings: question.findings, hasChanged: true, approval: question.approval)
+        let again = RepositorySetupQuestion(findings: question.findings, reason: .folderChanged, approval: question.approval)
 
-        #expect(WorkSuggestionWording.question(again).contains("changed after you were asked"))
+        #expect(WorkSuggestionWording.question(again).contains("changed, so nothing was added"))
         #expect(!WorkSuggestionWording.question(question).contains("changed"))
     }
 }
