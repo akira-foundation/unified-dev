@@ -14,6 +14,8 @@ struct InstalledAppListTests {
             var isHeld = false
         }
 
+        private static let stuck: TimeInterval = 240
+
         private let state = Mutex(State())
         private let permits = DispatchSemaphore(value: 0)
 
@@ -39,7 +41,9 @@ struct InstalledAppListTests {
                 if Thread.isMainThread { state.mainThreadScans += 1 }
                 return (state.apps, state.isHeld)
             }
-            if isHeld { permits.wait() }
+            if isHeld, permits.wait(timeout: .now() + Self.stuck) == .timedOut {
+                Issue.record("the test never let this scan go, so a reader is waiting for it")
+            }
             return found
         }
     }
