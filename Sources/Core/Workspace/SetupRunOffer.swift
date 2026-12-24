@@ -34,7 +34,8 @@ public struct SetupRunOffer: Sendable, Hashable {
     }
 
     public static func hasRunSetup(setupState: SetupState, log: String) -> Bool {
-        setupState != .pending || !log.isEmpty
+        guard setupState != .skipped, !WorkspaceManager.setupDidNotRun(log: log) else { return false }
+        return setupState != .pending || !log.isEmpty
     }
 
     public static func menuOffer(

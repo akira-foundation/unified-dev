@@ -23,7 +23,9 @@ struct FolderPrograms: Sendable {
         guard let script = FolderProgram.script(kind, in: settings, repo: project) else { return ([], []) }
         let places = root == project ? [root] : [root, project]
         let named = places.map { FolderNamedFiles(namedBy: [script], in: $0) }
-        let files = named.flatMap(\.programs)
+        let files = named.flatMap(\.programs).reduce(into: [FolderProgram]()) { listed, file in
+            if !listed.contains(file) { listed.append(file) }
+        }
         let isTheFolders = FolderProgram.isTheFolders(kind, in: settings, repo: project)
         let unreadable = named.flatMap(\.unreadable)
         guard isTheFolders || !files.isEmpty || !unreadable.isEmpty else { return ([], []) }

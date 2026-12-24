@@ -143,6 +143,7 @@ final class TranscriptModel {
         set { chatStop = newValue ? .byOwner : .notStopped }
     }
     private var owesDrainAfterAgentFailure = false
+    @ObservationIgnored private(set) var isHeldBySetup = false
     private var editedDraftHoldsCanvasComments = false
     @ObservationIgnored private var drainState = DeliveryDrainState.idle
 
@@ -761,7 +762,10 @@ final class TranscriptModel {
         guard !isWorkspaceArchiving, !wasStoppedByHand, store != nil else { return }
         guard drainState.begin() else { return }
         var allowRepeat = true
-        defer { finishDrain(allowRepeat: allowRepeat) }
+        defer {
+            isHeldBySetup = allowRepeat && Delivery.waitsForSetup(in: pendingDeliveries, hold: deliveryHold)
+            finishDrain(allowRepeat: allowRepeat)
+        }
         owesDrainAfterAgentFailure = false
         if !isRunning { endCanvasCommentTurn() }
         await refreshQueue()

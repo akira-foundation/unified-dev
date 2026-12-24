@@ -57,4 +57,11 @@ struct WorkspaceSetupPolicyTests {
         let afterManualRun = try #require(try await store.workspace(id: stored.id))
         #expect(afterManualRun.setupState == .succeeded)
     }
+
+    @Test("setup runs as the workspace opens only when it is pending and there is one", arguments: SetupState.allCases)
+    func runsOnlyWhenPending(state: SetupState) {
+        #expect(state.runsAsTheWorkspaceOpens(hasScript: true, hasSubmodules: false) == (state == .pending))
+        #expect(state.runsAsTheWorkspaceOpens(hasScript: false, hasSubmodules: true) == (state == .pending))
+        #expect(!state.runsAsTheWorkspaceOpens(hasScript: false, hasSubmodules: false))
+    }
 }
