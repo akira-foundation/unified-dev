@@ -62,10 +62,10 @@ struct ModelPricesOpenAITests {
     @Test("a cache write costs a quarter more than input from GPT-5.6 on, and the same as input before it")
     func cacheWriteCharge() {
         let written = TokenUsage(cacheWriteShort: 200_000)
-        let charged = ModelPrices.spend(of: written, model: "gpt-5.6-sol", provider: .codex)
-        let uncharged = ModelPrices.spend(of: written, model: "gpt-5.5", provider: .codex)
-        #expect(charged.cost.total == 1.25)
-        #expect(uncharged.cost.total == 1)
+        let withPremium = ModelPrices.spend(of: written, model: "gpt-5.6-sol", provider: .codex)
+        let atInputRate = ModelPrices.spend(of: written, model: "gpt-5.5", provider: .codex)
+        #expect(withPremium.cost.total == 1.25)
+        #expect(atInputRate.cost.total == 1)
     }
 
     @Test("a long request is charged at the long rate for every token in it")
