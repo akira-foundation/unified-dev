@@ -27,19 +27,27 @@ extension WorkSuggestionWording {
         "The new workspace will use the accounts of \(profile)."
     }
 
-    public static let bothSidesWrite = "It and this chat can write to each other, and you approve each message."
+    public static let bothSidesWrite = """
+        It and this chat can write to each other, and you approve each message. This chat is also told once, \
+        when the first turn there finishes, fails or stops to wait for you, with the agent's last message if it finished.
+        """
 
     public static func destinationClosed(_ profile: String) -> String {
         "\(profile) does not accept messages from other profiles, so this chat cannot write to the new workspace."
     }
 
     public static func originClosed(_ profile: String) -> String {
-        "\(profile) does not accept messages from other profiles, so replies from the new workspace, and the "
-            + "notice when it finishes, will not come back to this chat."
+        "\(profile) does not accept messages from other profiles, so replies from the new workspace will not "
+            + "come back to this chat."
     }
 
+    public static let startsUnlinked = """
+        Started without messages, the two are not linked, and this chat is not told when the work finishes.
+        """
+
     public static func cannotWrite(_ obstacle: WorkSuggestionReach.Obstacle, chatLeadsProject: Bool) -> String {
-        let told = " This chat is still told when the first turn ends."
+        let told = " This chat is still told once, when the first turn there finishes, fails or stops to wait for you, "
+            + "with the agent's last message if it finished."
         switch (obstacle, chatLeadsProject) {
         case (.mode(let mode), false):
             return "This chat runs in \(mode.label), so neither side will be able to write to the other. Switch it "

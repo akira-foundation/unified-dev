@@ -214,6 +214,19 @@ struct WorkSuggestionDestinationTests {
         #expect(crossing.seams.projects.isEmpty)
     }
 
+    @Test("a project of another profile starts there without being admitted again")
+    func startsAProject() async throws {
+        let crossing = try await SuggestionCrossingWorld.make("destination-project")
+        try await crossing.open(.initial, crossing.world.akira)
+        let card = try await crossing.suggest(.project(crossing.world.farProject.id))
+
+        let started = try await crossing.startThere(card)
+
+        #expect(crossing.seams.projects.map(\.id) == [crossing.world.farProject.id])
+        #expect(crossing.seams.admitted.isEmpty)
+        #expect(started.isLinked)
+    }
+
     @Test("a new folder is filed in the profile the owner chose", .tags(.git, .subprocess))
     func filedWhereChosen() async throws {
         let crossing = try await SuggestionCrossingWorld.make("destination-filed")

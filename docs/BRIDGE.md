@@ -228,7 +228,7 @@ was open is still kept, as below.
 | --- | --- | --- |
 | A top level chat of a project's orchestrator workspace, on Claude Code or Grok | The destination is open, and the owner approves the call | The same |
 | The owner's own clients: an Ask chat and the standalone token | The destination is open | The destination is open |
-| Any other workspace chat on Claude Code, a subagent included, launched in Accept edits | The destination is open, and the owner approves the call, and only to an orchestrator, or along a suggestion the owner linked | Never |
+| Any other workspace chat on Claude Code, a subagent included, launched in Accept edits | The destination is open, and the owner approves the call, and only to an orchestrator, or, from a top level chat, along a suggestion the owner linked | Never |
 | Any other workspace chat on Claude Code launched in Auto, Plan or Bypass permissions | Never, and it is told why | Never |
 | Any other workspace chat on Grok, Cursor or OpenCode | Never | Never |
 | A chat running on Codex | Never | Never |
@@ -999,7 +999,7 @@ the envelope of a crossing, without the owner's authority, and counts towards th
 
 **A closed profile is said before anything starts.** The card says which profile is closed and what will not
 work: with the destination closed the chat cannot write to the new workspace, with the chat's own closed the
-replies and the finish notice do not come back. **Make Reachable** turns on that profile's own switch, for
+replies do not come back, and with either the two are not linked and no finish notice comes. **Make Reachable** turns on that profile's own switch, for
 every other profile, and says so. **Add and Start Without Messages**, or **Start Without Messages**, starts
 the work with no link and no finish notice. The card also says when the chat's mode or agent will keep the
 two from writing; it changes neither.
@@ -1007,7 +1007,9 @@ two from writing; it changes neither.
 **The agent learns none of it.** `work_suggest` answers the same words whatever the profiles are, no argument
 of any tool names a destination, chooses a profile or makes a link, and `work_withdraw` on a card started
 elsewhere says only that it was started. The finish notice calls the workspace the one the owner linked to
-this chat, by the suggestion's id.
+this chat, by the suggestion's id. It comes once, when the first turn finishes, fails
+or waits on the owner, and a finished one carries the agent's last message with no approval of its own, which
+the card says before the press.
 
 ### Suggesting work instead of starting it
 
@@ -1045,7 +1047,8 @@ workspace the owner started from outside a chat, `.ownerClient`, rather than nam
 workspace as its parent: `created_by` reads `owner` in `whoami` and `workspace_list`, it counts
 against the owner's rate and not against the suggesting workspace's ceiling, and it may start
 workspaces of its own like any workspace the owner made. The suggesting chat is still told when
-its first turn ends. A card from a workspace the owner started keeps that workspace as the parent.
+its first turn ends. A card from a workspace the owner started keeps that workspace as the parent. Across
+profiles the origin is always `.ownerClient`, and the chat is told only when the two are linked.
 
 Open as Draft stays on that card as a secondary button, the same action as the entry in the context
 menu, for an owner who wants to edit the prompt before anything starts.

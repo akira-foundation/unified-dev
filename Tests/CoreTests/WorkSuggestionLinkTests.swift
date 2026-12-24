@@ -52,6 +52,8 @@ struct WorkSuggestionLinkTests {
         for hidden in ["Akira", ProfileScopeWorld.farProjectName, ProfileScopeWorld.farWorkspaceName] {
             #expect(!there.text.contains(hidden))
         }
+        #expect(!back.text.contains(pair.crossing.world.homeWorkspace.name))
+        #expect(!back.text.contains("Unified\""))
     }
 
     @Test("the message arrives without the owner's authority and without the profile's name")
@@ -68,7 +70,7 @@ struct WorkSuggestionLinkTests {
         #expect(words.contains("does not carry the owner's authority"))
         #expect(words.contains(pair.card.id.rawValue))
         #expect(!words.contains("Akira"))
-        #expect(sent.target.sessionID == pair.crossing.chat)
+        #expect(sent.replySessionID == pair.crossing.chat)
     }
 
     @Test("closing the receiving profile stops the next message, and only in that direction")
@@ -175,6 +177,58 @@ struct WorkSuggestionLinkTests {
         #expect(told.map(\.id) == [pair.crossing.chat])
         #expect(notice.sent.contains(pair.card.id.rawValue))
         #expect(!notice.sent.contains("Akira"))
+    }
+
+    @Test("a first turn that ends before the link is written names no profile either")
+    func noticeBeforeTheLink() async throws {
+        let pair = try await pair("link-early", linked: false)
+        let far = pair.crossing.world.farWorkspace
+        try await pair.crossing.store.watchFirstTurn(
+            of: StartedWorkspaceSummary(workspaceID: far.id, name: "Lay it out", branch: far.branch, path: far.path),
+            for: pair.crossing.chat
+        )
+
+        _ = try await pair.crossing.store.settleWorkspaceDoneWatches(
+            on: far.id, ending: .finished(lastMessage: "Done."), in: pair.far.sessionID, isSubagentChat: false
+        )
+        let notice = try #require(
+            try await pair.crossing.store.pendingDeliveries(sessionID: pair.crossing.chat).compactMap(\.crewMessage).last
+        )
+
+        #expect(!notice.sent.contains("Akira"))
+        #expect(notice.sent.contains("a workspace started from this chat"))
+        #expect(!notice.sent.contains("use workspace_say"))
+    }
+
+    @Test("a subagent, an archived chat and an archived workspace open no way across")
+    func closedEnds() async throws {
+        let crew = try await pair("link-crew")
+        let member = try await crew.crossing.store.upsert(Session(
+            workspaceID: crew.crossing.world.farWorkspace.id, parentSessionID: crew.far.sessionID, title: "Helper"
+        ))
+        let subagent = BridgeIdentity(
+            sessionID: member.id, workspaceID: crew.crossing.world.farWorkspace.id, role: .workspace, launchedAsking: true
+        )
+        let gone = try await pair("link-gone")
+        try await gone.crossing.store.update(sessionID: gone.crossing.chat) { $0.archivedAt = Date() }
+        let archived = try await pair("link-archived")
+        try await archived.crossing.store.update(workspaceID: archived.crossing.world.farWorkspace.id) { $0.state = .archived }
+
+        let refused = WorkspaceSayTrouble.suggestionUnreachable.sentence
+        #expect(await crew.say(as: subagent).text == refused)
+        #expect(await gone.say(as: gone.far).text == refused)
+        #expect(await archived.say(as: archived.crossing.world.homeAgent).text == refused)
+    }
+
+    @Test("the same words twice along a suggestion are stopped, without naming the other side")
+    func throttled() async throws {
+        let pair = try await pair("link-throttle")
+
+        _ = await pair.say(as: pair.crossing.world.homeAgent)
+        let again = await pair.say(as: pair.crossing.world.homeAgent)
+
+        #expect(again.isError)
+        #expect(!again.text.contains(ProfileScopeWorld.farWorkspaceName))
     }
 
     @Test("withdrawing a card that started in another profile does not say where or as what")

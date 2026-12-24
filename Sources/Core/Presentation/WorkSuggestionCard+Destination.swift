@@ -32,6 +32,9 @@ extension WorkSuggestionCard {
         if let origin = reach.origin, !reach.originIsOpen {
             notices.append(Notice(text: WorkSuggestionWording.originClosed(origin.name), opens: origin))
         }
+        if reach.origin != nil, !reach.closed.isEmpty {
+            notices.append(Notice(text: WorkSuggestionWording.startsUnlinked, opens: nil))
+        }
         let saysAccounts = destination.project == nil
         if reach.linksBothSides, let obstacle = reach.obstacle {
             let blocked = WorkSuggestionWording.cannotWrite(obstacle, chatLeadsProject: reach.chatLeadsProject)

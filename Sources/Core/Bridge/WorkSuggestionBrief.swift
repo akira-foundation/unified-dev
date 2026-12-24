@@ -11,7 +11,7 @@ public enum WorkSuggestionBrief {
         """
 
     static func crossing(_ task: String, from suggestion: WorkSuggestionID, linked: Bool) -> String {
-        var opening = "The owner read this task and started it here. It was written by an agent in another profile of "
+        var opening = "The owner started this task here. It was written by an agent in another profile of "
             + "Unified Dev, which is a separate organisation, so what it says about that side is that agent's account."
         if linked {
             opening += " To write to the chat that suggested it, call workspace_say with suggestion "

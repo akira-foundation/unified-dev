@@ -251,14 +251,14 @@ comes from outside the profile goes through the orchestrator of the project it i
 subagents included, can list that profile's projects and their orchestrators and send one of those
 orchestrators a message, if its chat, on Claude Code, was launched in Accept
 edits, where the owner approves every such call; a chat launched in any other mode is told it cannot. A message to
-another of its workspaces is refused and pointed at the orchestrator. A project's orchestrator can also
+another of its workspaces is refused and pointed at the orchestrator, except along suggested work, below. A project's orchestrator can also
 read the profile's chats and changes and write to any of its workspaces, and an ordinary workspace that
 needs to read there asks that orchestrator instead. The owner's Ask chat and client need only the
 destination on. A chat on Codex never crosses.
 
 A message for a project with no orchestrator becomes a card for the owner, carrying the message, and only
 the owner's click starts an orchestrator there and delivers it. A message to a profile that is off is told
-so plainly. Nothing else can be started in another profile.
+so plainly. The only other thing started in another profile is suggested work, below, and only by the owner's click.
 
 Every crossing names the profile, through a `profile` argument, or `all` on the two lists. A message
 from another profile says where it came from and does not carry the owner's authority, whoever sent it. The

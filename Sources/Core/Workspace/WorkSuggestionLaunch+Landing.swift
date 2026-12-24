@@ -31,7 +31,7 @@ extension WorkSuggestionLaunch {
             }
             return .success(Landing(
                 project: try await Self.shown(project, store: store),
-                crosses: destination.reach != nil,
+                crosses: destination.reach?.origin != nil,
                 isLinked: plan.withMessages && destination.reach?.linksBothSides == true
             ))
         } catch {

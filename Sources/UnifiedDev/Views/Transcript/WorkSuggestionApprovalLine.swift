@@ -10,19 +10,15 @@ struct WorkSuggestionApprovalLine: View {
     @State private var line: String?
 
     var body: some View {
-        Group {
-            if let line {
-                Text(line)
-                    .font(Typo.label)
-                    .foregroundStyle(Palette.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+        Text(line ?? WorkSuggestionLink.unnamedDestination)
+            .font(Typo.label)
+            .foregroundStyle(Palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .task(id: ask.requestID) {
+                guard let store = app.store else { return }
+                line = await WorkSuggestionLink.approvalLine(
+                    for: ask.toolName, input: ask.input, from: sessionID, store: store
+                )
             }
-        }
-        .task(id: ask.requestID) {
-            guard let store = app.store else { return }
-            line = await WorkSuggestionLink.approvalLine(
-                for: ask.toolName, input: ask.input, from: sessionID, store: store
-            )
-        }
     }
 }

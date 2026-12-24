@@ -54,22 +54,26 @@ struct WorkSuggestionCardView: View {
     private func followDestination() async {
         guard suggestion.state == .pending, let store = app.store else {
             destination = nil
+            hasSurveyed = false
             return
         }
-        let changes = store.changes(of: [.settings, .repos, .sessions])
-        await survey(store)
-        for await _ in changes {
+        var changes = store.changes(of: [.settings, .repos, .sessions]).makeAsyncIterator()
+        repeat {
             await survey(store)
-        }
+        } while await changes.next() != nil
     }
 
     private func survey(_ store: Store) async {
-        let found = try? await WorkSuggestionDestination.of(
-            suggestion, chosen: app.suggestionProfiles[suggestion.id], active: app.activeProfileID, store: store
-        )
-        guard !Task.isCancelled else { return }
-        if destination != found { destination = found }
-        hasSurveyed = true
+        do {
+            let found = try await WorkSuggestionDestination.of(
+                suggestion, chosen: app.suggestionProfiles[suggestion.id], active: app.activeProfileID, store: store
+            )
+            guard !Task.isCancelled else { return }
+            if destination != found { destination = found }
+            hasSurveyed = true
+        } catch {
+            hasSurveyed = false
+        }
     }
 
     private func openProfile(_ profile: Profile) {

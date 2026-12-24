@@ -2,6 +2,7 @@ import Foundation
 
 public enum WorkSuggestionLink {
     static let argument = "suggestion"
+    public static let unnamedDestination = "To a workspace in another profile"
     static let farSide = "The workspace linked by a suggestion"
 
     static let schemaProperty: JSONValue = .object([
@@ -58,10 +59,15 @@ public enum WorkSuggestionLink {
         return workspaceID == startedID ? (sourceID, suggestion.sessionID) : nil
     }
 
+    public static func carries(toolName: String, input: JSONValue) -> Bool {
+        toolName == BridgeToolApproval.toolPrefix + WorkspaceSayTool.name
+            && AgentStartTool.text(input[argument]?.stringValue) != nil
+    }
+
     public static func approvalLine(
         for toolName: String, input: JSONValue, from sessionID: SessionID, store: Store
     ) async -> String? {
-        guard toolName == BridgeToolApproval.toolPrefix + WorkspaceSayTool.name,
+        guard carries(toolName: toolName, input: input),
               let given = AgentStartTool.text(input[argument]?.stringValue),
               let caller = try? await store.session(id: sessionID),
               let suggestion = try? await store.workSuggestion(id: WorkSuggestionID(given)),

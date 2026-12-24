@@ -29,7 +29,9 @@ struct PermissionAskRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: TranscriptLayout.cardInset) {
             header
-            if let sessionID { WorkSuggestionApprovalLine(ask: ask, sessionID: sessionID) }
+            if let sessionID, WorkSuggestionLink.carries(toolName: ask.toolName, input: ask.input) {
+                WorkSuggestionApprovalLine(ask: ask, sessionID: sessionID)
+            }
             command
             if isOpen {
                 if isWritingReason {

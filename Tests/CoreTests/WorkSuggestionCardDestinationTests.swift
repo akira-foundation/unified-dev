@@ -44,7 +44,7 @@ struct WorkSuggestionCardDestinationTests {
 
         #expect(titles(context) == ["Add Project and Start", "Dismiss"])
         #expect(words(context) == [
-            "The new workspace will use the accounts of Lumen. It and this chat can write to each other, and you approve each message.",
+            "The new workspace will use the accounts of Lumen. " + WorkSuggestionWording.bothSidesWrite,
         ])
         #expect(WorkSuggestionCard.profileChoices(for: card(), in: context) == [Self.studio, Self.lumen])
     }
@@ -59,13 +59,15 @@ struct WorkSuggestionCardDestinationTests {
         #expect(WorkSuggestionCard.notices(for: card(), in: context).compactMap(\.openTitle) == opens)
         #expect(titles(context) == ["Add and Start Without Messages", "Dismiss"])
         #expect(WorkSuggestionCard.offers(for: card(), in: context).allSatisfy { !$0.isProminent })
+        #expect(WorkSuggestionCard.Action.startWithoutMessages.press == .start(.newWorkspace))
         #expect(words(context).contains(
             "Lumen does not accept messages from other profiles, so this chat cannot write to the new workspace."
         ) == !destination)
         #expect(words(context).contains(
-            "Studio does not accept messages from other profiles, so replies from the new workspace, and the notice "
-                + "when it finishes, will not come back to this chat."
+            "Studio does not accept messages from other profiles, so replies from the new workspace will not "
+                + "come back to this chat."
         ) == !origin)
+        #expect(words(context).last == WorkSuggestionWording.startsUnlinked)
     }
 
     @Test("a chat in a mode that never asks says so and still starts")
