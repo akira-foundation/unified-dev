@@ -1010,17 +1010,51 @@ key by key, and looks at the value where the value decides:
 Anything else asks, a key nobody has heard of included, and so does a remote or branch whose name
 starts with a dash. The card lists all of it at once, whole names and whole values, with the hooks
 found in the repository and in `core.hooksPath` and any remote written the old way in `.git/remotes` or
-`.git/branches`, and offers **Add Anyway** beside Dismiss. Characters
+`.git/branches`, and everything else the folder can run, below, and offers **Add Anyway** beside Dismiss. Characters
 that would hide or reorder the text are written out as `\u{202E}`. A relative `core.hooksPath` is listed as the
 main checkout has it, and an included file that does not exist yet shows as its include line alone.
 
+**The card shows everything the folder can run before it is added.** `Git.folderSetup(of:)` reads, beside
+the settings above and the text of the hooks:
+
+- the project's setup and archive scripts, as the text that would run;
+- the configuration an agent loads from the folder;
+- the files in the folder those name, with their contents, and the ones those name in turn. A compiled
+  program is shown by its size and digest;
+- the settings and hooks of every repository inside the folder. Each line says where it was found.
+
+Run scripts are not on the list: one marked `autostart` has its own question, which compares the text
+of the command, and the others wait for a click. Reading all this runs nothing from the folder: git is
+only asked `rev-parse` and `config --list`, and `FolderSetupQuestionTests` holds that.
+
+What is listed can start more than it names: a package manager runs the scripts of its packages, `make` a
+Makefile, and a path put together from variables cannot be followed. The card says so.
+
+When there is a setup or archive script the card also offers **Add Without Scripts**, which approves the
+rest and leaves both unrun. Run Setup then shows the setup script and asks, and so does archiving with the
+archive script.
+
+**What was approved is compared again where it runs.** The approval is kept with the project, as
+`FolderApprovalRecord`, one digest for each thing shown:
+
+- until its first workspace has started, the folder and the new worktree are compared with it before
+  anything of theirs runs. Anything not approved puts the question back on the card, and takes out the
+  project if that press added it. What could not be read leaves the folder to Add Project;
+- the setup script is compared immediately before each run, and the archive script before each archive. A
+  difference runs nothing. Run Setup shows what differs and asks; for the archive script an alert does,
+  and offers to archive without it. Only the owner can answer either, and what cannot be shown whole there
+  is not offered for approval;
+- a project the owner added is not compared with anything, and choosing the folder in Add Project makes it
+  one. Starting a workspace by hand, once it works, ends the first comparison above and leaves the second. A
+  suggestion to start the project's orchestrator waits for the first start.
+
 **Add Anyway covers what the card showed and nothing else.** The question carries a fingerprint of the
-folder, of every setting read and of the contents of each hook. The press hands it back and the setup is
+folder, of every setting read, of the contents of each hook and program and of every repository inside. The press hands it back and the setup is
 read again. When anything differs, what is there now is judged from the start: it asks again and says it
-changed, is refused, or passes when nothing that asks is left. The approval is one argument of one press:
-it is not in the database and not kept for another folder. The question goes when Unified Dev quits, after
-which the card offers Add Project and Start again. A folder that has become a project since, by hand or by
-an earlier press, is not asked about, the same as a suggestion for a project already here. No bridge tool takes an approval, so an agent cannot
+changed, is refused, or passes when nothing that asks is left. An approval given on a card is
+never used for another folder. The question goes when Unified Dev quits, after
+which the card offers Add Project and Start again. A folder the owner has made a project since, or one that
+has started its first workspace, is not asked about, the same as a suggestion for a project already here. No bridge tool takes an approval, so an agent cannot
 give one.
 
 **Credentials are hidden before the question exists.** `SettingSecrets` replaces them with `<hidden>`
@@ -1029,9 +1063,10 @@ password, a password handed to a command. The suggestion's row keeps only a sent
 it, and every refusal is stripped of credentials on its way there. A change in a hidden part still
 changes the fingerprint.
 
-Three things stay a refusal with no Add Anyway, because the owner could not be shown what they would
-be approving: a configuration or a hook that cannot be read, settings longer than 20,000 characters, and
-a setting git can run that holds what looks like a credential, because the hidden part could be the command.
+Some things stay a refusal with no Add Anyway, because the owner could not be shown what they would
+be approving: anything above that cannot be read or listed, a search for repositories that passes 400,000
+entries, 200 repositories or 15 seconds, more than 20,000 characters or 1,000 lines to show, and a
+setting or script that holds what looks like a credential, because the hidden part could be the command.
 The card says to add the repository with Add Project if they trust it.
 
 `work_suggest` refuses a title, reason or prompt holding Unicode tag characters or direction

@@ -3093,6 +3093,14 @@ public actor Store {
         return adopted
     }
 
+    func returnWorkSuggestionsToRemote(slug: String, from repoID: RepoID) throws {
+        try db.run(
+            "UPDATE work_suggestions SET target_kind = 'remote', target_value = ? "
+                + "WHERE target_kind = 'project' AND target_value = ? AND state = 'pending'",
+            [.text(slug), .text(repoID)]
+        )
+    }
+
     @discardableResult
     public func releaseWorkSuggestionClaims() throws -> Int {
         try db.run("UPDATE work_suggestions SET state = 'pending' WHERE state = 'starting'")

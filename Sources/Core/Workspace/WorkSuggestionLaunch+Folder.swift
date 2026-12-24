@@ -29,15 +29,18 @@ extension WorkSuggestionLaunch {
                 return .failure(WorkSuggestionRefusal(WorkSuggestionWording.insideRepository(path, root: root)))
             }
             do {
-                if try await manager.store.repo(path: root) == nil,
-                   let refusal = await Git.ownSetup(of: root).refusal(approving: approval) {
-                    return .failure(refusal)
-                }
-                let project = try await manager.addRepository(at: root, profileID: profileID)
+                let known = try await manager.store.repo(path: root)
+                let record = try await approvalRecord(ofFolder: root, approving: approval, known: known, in: manager.store)
+                let project = try await manager.addRepository(at: root, profileID: profileID, shown: record)
                 guard project.profileID == profileID else {
                     return .failure(WorkSuggestionRefusal(BridgeProfileScope.belongsElsewhere(path: root)))
                 }
+                if let record, project.id == known?.id {
+                    try await manager.store.updateFolderApproval(project.id) { $0 = record }
+                }
                 return .success(project)
+            } catch let refusal as WorkSuggestionRefusal {
+                return .failure(refusal)
             } catch {
                 return .failure(WorkSuggestionRefusal(
                     "Unified Dev could not add \(root) as a project: \(error.readableMessage)"
@@ -48,5 +51,23 @@ extension WorkSuggestionLaunch {
         case .offer:
             return .failure(WorkSuggestionRefusal(WorkSuggestionWording.notARepository(path)))
         }
+    }
+
+    private static func approvalRecord(
+        ofFolder root: String, approving approval: RepositorySetupApproval?, known: Repo?, in store: Store
+    ) async throws -> FolderApprovalRecord? {
+        if let project = known {
+            guard try await store.folderApproval(project.id)?.awaitsFirstStart == true else { return nil }
+        }
+        let setup = await Git.folderSetup(of: root)
+        if let refusal = setup.refusal(approving: approval) { throw refusal }
+        var record = FolderApprovalRecord(approving: approval, of: setup)
+        record.wasHereBefore = known != nil
+        return record
+    }
+
+    static func withdraw(_ project: Repo, from store: Store) async throws {
+        let slug = await Git.remoteURL("origin", in: project.path).flatMap(WorkSuggestionTarget.gitHubSlug)
+        try await store.withdrawSuggestedFolder(project.id, slug: slug)
     }
 }

@@ -131,6 +131,18 @@ public struct WorkSuggestionLaunch: Sendable {
             }
             return .success(.startedWorkspace(summary.workspaceID, name: summary.name))
         case .alreadyStarted(let existing): return .success(.startedWorkspace(existing.id, name: existing.name))
+        case .refused(.setupChanged(let refusal)):
+            guard case .folder = suggestion.target else {
+                return .failure(WorkSuggestionRefusal(WorkSuggestionWording.folderSetupChanged))
+            }
+            do {
+                try await Self.withdraw(project, from: store)
+                return .failure(refusal)
+            } catch {
+                return .failure(WorkSuggestionRefusal(
+                    "Unified Dev could not take \(project.name) out of its projects again: \(error.readableMessage)"
+                ))
+            }
         case .refused(let refusal): return .failure(WorkSuggestionRefusal(WorkSuggestionWording.sentence(for: refusal)))
         }
     }

@@ -41,6 +41,7 @@ extension AppModel {
             )
         )
         suggestionQuestions[id] = await launch.launch(id, as: choice, store: store).question
+        await reload()
     }
 
     func dismissSuggestion(_ id: WorkSuggestionID) async {

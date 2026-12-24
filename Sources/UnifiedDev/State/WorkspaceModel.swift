@@ -949,13 +949,7 @@ final class WorkspaceModel {
                 }
             }
 
-            if !succeeded, !setupWasStopped {
-                app.alert = AppAlert(
-                    title: "Setup failed for \(workspace.name)",
-                    message: SetupFailure.instruction
-                )
-                NotificationService.shared.setupFailed(workspace: workspace)
-            }
+            if !succeeded, !setupWasStopped { reportUnfinishedSetup() }
         }
 
         await reloadSessions()
@@ -969,6 +963,17 @@ final class WorkspaceModel {
             await transcript(for: session).drain()
         }
         await wakeQueuedCanvasComments()
+    }
+
+    private func reportUnfinishedSetup() {
+        NotificationService.shared.setupFailed(workspace: workspace)
+        guard !WorkspaceManager.setupWaitsForApproval(log: setupOutput) else {
+            return SetupRunAlert.shared.ask(self)
+        }
+        app.alert = AppAlert(
+            title: "Setup failed for \(workspace.name)",
+            message: SetupFailure.instruction
+        )
     }
 
     private func launchCLI(_ cliSession: Session, prompt: String, repo: Repo) async {
@@ -1168,7 +1173,19 @@ final class WorkspaceModel {
         SetupRunOffer.hasRunSetup(setupState: workspace.setupState, log: setupOutput)
     }
 
-    func runSetupAgain() {
+    func setupScriptQuestion() async -> ProjectScriptQuestion? {
+        guard let repo, let manager = app.manager else { return nil }
+        return await manager.setupQuestion(workspace: workspace, repo: repo)
+    }
+
+    func refuseSetupScript(_ scripts: ProjectScriptQuestion) {
+        app.alert = AppAlert(
+            title: "This setup script cannot be approved here",
+            message: SetupRunConfirmation.cannotBeApproved(scripts)
+        )
+    }
+
+    func runSetupAgain(approving scripts: ProjectScriptQuestion? = nil) {
         guard !app.isArchiving(workspace.id), !HistoryWorkspaceGate.shared.holds(workspace.id),
               canRunSetup, let repo, let manager = app.manager,
               let lease = WorkspaceOperationLease.acquire(in: workspace.path, operation: .setup) else { return }
@@ -1178,6 +1195,7 @@ final class WorkspaceModel {
         let generation = setupGeneration
         setupTask = Task { [weak self] in
             guard let self else { lease.release(); return }
+            if let scripts { try? await manager.approve(scripts, for: repo) }
             await self.stream(setupIn: repo, through: manager, operationLease: lease)
             guard self.setupGeneration == generation else { return }
             self.setupTask = nil

@@ -71,10 +71,13 @@ struct RepositorySetupQuestionTests {
         #expect(Set(asked.findings.map(\.name)) == [
             "core.sshcommand", "alias.st", "core.hookspath", "post-checkout hook", "pre-commit hook",
         ])
+        let project = try added.get()
+        let unstarted = await WorkSuggestionLaunch.admit(repo.path, profileID: .initial, with: manager)
+        try await manager.store.updateFolderApproval(project.id) { $0.awaitsFirstStart = false }
         let once = await WorkSuggestionLaunch.admit(repo.path, profileID: .initial, with: manager)
 
-        #expect(!asked.hasChanged)
-        #expect((try? added.get()) != nil, "\(added)")
+        #expect(asked.reason == .firstPress)
+        #expect(question(unstarted) != nil, "until it starts, a project added from a card is still asked about")
         #expect((try? once.get()) != nil, "a project already here is not asked about again: \(once)")
     }
 
@@ -112,7 +115,7 @@ struct RepositorySetupQuestionTests {
         ))
         let projects = try await manager.store.repos()
 
-        #expect(again?.hasChanged == true)
+        #expect(again?.reason == .folderChanged)
         #expect(again?.approval != asked.approval)
         #expect(projects.isEmpty)
     }

@@ -31,6 +31,9 @@ public struct OrchestratorRequestLaunch: Sendable {
 
         let orchestrator: Workspace
         do {
+            guard try await store.folderApproval(project.id)?.awaitsFirstStart != true else {
+                return .failure(WorkSuggestionRefusal(WorkSuggestionWording.folderSetupChanged))
+            }
             orchestrator = try await self.orchestrator(of: project, store: store)
         } catch {
             return .failure(WorkSuggestionRefusal("Unified Dev could not start that orchestrator: \(error.readableMessage)"))

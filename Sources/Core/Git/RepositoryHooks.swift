@@ -5,6 +5,7 @@ struct RepositoryHooks: Sendable, Equatable {
         let name: String
         let path: String
         let contents: Data
+        var label: String?
     }
 
     static let names = [
@@ -20,6 +21,7 @@ struct RepositoryHooks: Sendable, Equatable {
 
     private(set) var hooks: [Hook] = []
     private(set) var unreadable: [String] = []
+    private(set) var beside: [Hook] = []
 
     init(gitHooks directory: String) {
         var isDirectory: ObjCBool = false
@@ -29,29 +31,51 @@ struct RepositoryHooks: Sendable, Equatable {
             read(Self.names, in: directory)
             return
         }
+        defer { if !hooks.isEmpty { readFiles(in: directory, labelled: ".git/hooks") } }
         read(Set(listed.filter { !$0.hasSuffix(".sample") }).union(Self.names).sorted(), in: directory)
     }
 
-    init(configured directory: String) {
+    init(configured directory: String, of root: String) {
         read(Self.names, in: directory)
+        guard !hooks.isEmpty, let realRoot = Git.realPath(root), let real = Git.realPath(directory),
+              real.hasPrefix(realRoot + "/") else { return }
+        let folder = root + real.dropFirst(realRoot.count)
+        readFiles(in: folder)
+        let above = (folder as NSString).deletingLastPathComponent
+        if above != root { readFiles(in: above) }
+    }
+
+    private mutating func readFiles(in folder: String, labelled label: String? = nil) {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else {
+            unreadable.append("its hooks folder, \(folder), cannot be listed")
+            return
+        }
+        let known = Set(hooks.compactMap { Git.realPath($0.path) })
+        for name in names.sorted() where !name.hasSuffix(".sample") && name != ".DS_Store" {
+            let path = "\(folder)/\(name)"
+            var isDirectory: ObjCBool = false
+            guard let real = Git.realPath(path), !known.contains(real),
+                  FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue else { continue }
+            guard case .contents(let contents) = FileReading.of(path, atMost: Self.mostBytes) else {
+                unreadable.append("\(name), beside its git hooks, cannot be read")
+                continue
+            }
+            beside.append(Hook(name: name, path: path, contents: contents, label: label.map { "\($0)/\(name)" }))
+        }
     }
 
     private mutating func read(_ names: [String], in directory: String) {
         for name in names {
             let path = (directory as NSString).appendingPathComponent(name)
             guard Self.isExecutable(path) else { continue }
-            let contents = Self.contents(of: path)
-            if contents == nil { unreadable.append("its git hook \(name) cannot be read") }
-            hooks.append(Hook(name: name, path: path, contents: contents ?? Data()))
+            var contents = Data()
+            if case .contents(let read) = FileReading.of(path, atMost: Self.mostBytes) {
+                contents = read
+            } else {
+                unreadable.append("its git hook \(name) cannot be read")
+            }
+            hooks.append(Hook(name: name, path: path, contents: contents))
         }
-    }
-
-    private static func contents(of path: String) -> Data? {
-        let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
-        guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-              values.isRegularFile == true, let size = values.fileSize, size <= mostBytes
-        else { return nil }
-        return try? Data(contentsOf: file, options: .mappedIfSafe)
     }
 
     private static func isExecutable(_ path: String) -> Bool {

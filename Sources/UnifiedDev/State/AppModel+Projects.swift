@@ -22,6 +22,7 @@ extension AppModel {
         guard let manager else { return nil }
         do {
             let repo = try await manager.addRepository(at: path, profileID: activeProfileID)
+            try await manager.trust(repo)
             if let sentence = ProfileNotice.alreadyElsewhere(repo, active: activeProfileID, profiles: profiles) {
                 notice = Notice(message: sentence)
             }

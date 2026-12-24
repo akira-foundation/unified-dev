@@ -10,7 +10,8 @@ extension Git {
         path: String,
         branch: String,
         base: String,
-        replacingPrunableWorktreeAt previousPath: String? = nil
+        replacingPrunableWorktreeAt previousPath: String? = nil,
+        configuration: [String] = []
     ) async throws {
         guard FileManager.default.fileExists(atPath: repo) else { throw WorkspaceError.projectFolderMissing }
         try validate(branch: branch)
@@ -30,9 +31,9 @@ extension Git {
                     try await check(["worktree", "prune"], in: repo)
                 }
             }
-            try await check(["worktree", "add", "--", path, branch], in: repo)
+            try await check(configuration + ["worktree", "add", "--", path, branch], in: repo)
         } else {
-            try await check(["worktree", "add", "-b", branch, "--", path, base], in: repo)
+            try await check(configuration + ["worktree", "add", "-b", branch, "--", path, base], in: repo)
         }
     }
 
