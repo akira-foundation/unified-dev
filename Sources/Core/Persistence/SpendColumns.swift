@@ -52,6 +52,13 @@ enum SpendColumns {
 
     static let models = "SELECT DISTINCT provider, model FROM usage_turns"
 
+    static let takeCacheWritesOutOfInput = """
+        UPDATE usage_turns
+        SET cache_write_short = MIN(cache_write_short, fresh_input),
+            fresh_input = fresh_input - MIN(cache_write_short, fresh_input)
+        WHERE provider = ? AND cache_write_short > 0
+        """
+
     static let reprice = """
         UPDATE usage_turns
         SET price_tier = CASE

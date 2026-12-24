@@ -100,6 +100,7 @@ enum CodexUsageLine {
         }
         var input = 0
         var cached = 0
+        var written = 0
         var usage = TokenUsage()
         while let key = cursor.nextKey() {
             if cursor.matches(key, "input_tokens") {
@@ -111,7 +112,7 @@ enum CodexUsageLine {
                 continue
             }
             if cursor.matches(key, "cache_write_input_tokens") {
-                usage.cacheWriteShort = cursor.integer() ?? 0
+                written = cursor.integer() ?? 0
                 continue
             }
             if cursor.matches(key, "output_tokens") {
@@ -121,7 +122,8 @@ enum CodexUsageLine {
             cursor.skipValue()
         }
         usage.cacheRead = min(cached, input)
-        usage.freshInput = max(0, input - usage.cacheRead)
+        usage.cacheWriteShort = min(written, input - usage.cacheRead)
+        usage.freshInput = input - usage.cacheRead - usage.cacheWriteShort
         return usage
     }
 }

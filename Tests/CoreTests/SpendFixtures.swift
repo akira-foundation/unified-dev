@@ -32,11 +32,11 @@ func codexContext(_ model: String, directory: String) -> String {
     """
 }
 
-func codexCount(_ output: Int) -> String {
+func codexCount(_ output: Int, written: Int = 0) -> String {
     """
     {"timestamp":"2026-10-11T11:30:00.000Z","ordinal":2,"type":"event_msg",\
     "payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,\
-    "cached_input_tokens":4,"cache_write_input_tokens":0,"output_tokens":\(output)}}}}
+    "cached_input_tokens":4,"cache_write_input_tokens":\(written),"output_tokens":\(output)}}}}
     """
 }
 

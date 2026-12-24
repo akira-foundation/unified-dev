@@ -21,16 +21,6 @@ public struct ModelPrice: Sendable, Hashable {
         self.output = output
     }
 
-    public static func openAI(input: Double, cachedInput: Double, output: Double) -> ModelPrice {
-        ModelPrice(
-            input: input,
-            cacheWriteShort: 0,
-            cacheWriteLong: 0,
-            cacheRead: cachedInput,
-            output: output
-        )
-    }
-
     public func cost(of usage: TokenUsage) -> SpendCost {
         SpendCost(
             freshInput: perMillion(usage.freshInput, input),
@@ -88,7 +78,7 @@ public enum ModelPrices {
         timeZone: TimeZone(secondsFromGMT: 0),
         year: 2026,
         month: 12,
-        day: 22
+        day: 24
     ).date ?? Date.distantPast
 
     public static let claude: [String: ModelPricing] = [
@@ -144,27 +134,6 @@ public enum ModelPrices {
         ),
     ]
 
-    public static let openAI: [String: ModelPricing] = [
-        "gpt-6.3-astra": shortContext(.openAI(input: 8, cachedInput: 0.40, output: 40)),
-        "gpt-6.2-astra": shortContext(.openAI(input: 8, cachedInput: 0.40, output: 40)),
-        "gpt-6.2-sol": shortContext(.openAI(input: 2, cachedInput: 0.10, output: 10)),
-        "gpt-6.1-terra": shortContext(.openAI(input: 1, cachedInput: 0.05, output: 5)),
-        "gpt-6-astra": shortContext(.openAI(input: 10, cachedInput: 1, output: 50)),
-        "gpt-6.1-sol": shortContext(.openAI(input: 2, cachedInput: 0.10, output: 10)),
-        "gpt-6-sol": shortContext(.openAI(input: 2, cachedInput: 0.20, output: 10)),
-        "gpt-6-luna": shortContext(.openAI(input: 0.10, cachedInput: 0.01, output: 0.50)),
-        "gpt-5.6-sol": shortContext(.openAI(input: 5, cachedInput: 0.50, output: 30)),
-        "gpt-5.6-terra": shortContext(.openAI(input: 2, cachedInput: 0.20, output: 12)),
-        "gpt-5.6-luna": shortContext(.openAI(input: 0.20, cachedInput: 0.02, output: 1.20)),
-        "gpt-5.5": shortContext(.openAI(input: 5, cachedInput: 0.50, output: 30)),
-        "gpt-5.4": shortContext(.openAI(input: 2.50, cachedInput: 0.25, output: 15)),
-        "gpt-5.4-mini": ModelPricing(.openAI(input: 0.75, cachedInput: 0.075, output: 4.50)),
-        "gpt-5.2": ModelPricing(.openAI(input: 1.75, cachedInput: 0.175, output: 14)),
-        "gpt-5.3-codex": shortContext(.openAI(input: 1.75, cachedInput: 0.175, output: 14)),
-    ]
-
-    public static let shortContextLimit = 272_000
-
     private static let opus4Family = ModelPrice(
         input: 5, cacheWriteShort: 6.25, cacheWriteLong: 10, cacheRead: 0.50, output: 25
     )
@@ -172,10 +141,6 @@ public enum ModelPrices {
     private static let sonnet4Family = ModelPrice(
         input: 3, cacheWriteShort: 3.75, cacheWriteLong: 6, cacheRead: 0.30, output: 15
     )
-
-    private static func shortContext(_ price: ModelPrice) -> ModelPricing {
-        ModelPricing(price, aboveTokens: shortContextLimit, abovePrice: nil)
-    }
 
     public static func table(for provider: AgentKind) -> [String: ModelPricing] {
         switch provider {
