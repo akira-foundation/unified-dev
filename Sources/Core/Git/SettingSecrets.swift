@@ -9,9 +9,9 @@ enum SettingSecrets {
     static let placeholder = "<hidden>"
 
     private static let word = #"[^\s'"`;&|<>()]"#
-    private static let value = #"(?<secret>"(?!\$\w+"|\$\{\w+\}")[^"]*"|'[^']*'|(?!\$\(|\$\w|\$\{)"# + word + "+)"
+    private static let value = #"(?<secret>"(?!(?:(?:basic|bearer|token)\s+)?(?:\$\w+|\$\{\w+(?::-)?\})")[^"]*"|'[^']*'|(?!\$\(|\$\w|\$\{)"# + word + "+)"
     private static let secretName =
-        #"(?:token|secret|password|passwd|passphrase|(?<!ask)pass|pwd|(?<![A-Za-z])pat(?![A-Za-z])|(?<![A-Za-z])auth(?![A-Za-z])|(?:account|shared|encryption)[_-]?key|api[_-]?key|access[_-]?key|private[_-]?key|oauth|cookie)"#
+        #"(?:token(?!s["']?\s*[:=]\s*["']?\d{1,9}\b)|secret|password|passwd|passphrase|(?<!ask)pass|pwd|(?<![A-Za-z])pat(?![A-Za-z])|(?<![A-Za-z])auth(?![A-Za-z])|(?:account|shared|encryption)[_-]?key|api[_-]?key|access[_-]?key|private[_-]?key|oauth|cookie)"#
         + #"(?![A-Za-z0-9_-]{0,40}(?:command|cmd|file|program|helper))"#
 
     private static let standalone = [
@@ -29,7 +29,7 @@ enum SettingSecrets {
     private static let labelled = [
         #"(?i)authorization["']?\s*[:=]\s*(?:(?:basic|bearer|token|digest|negotiate)\s+)?"# + value,
         #"(?i)\bbearer\s+"# + value,
-        #"(?i)"# + secretName + #"[A-Za-z0-9_-]{0,40}["']?\s*[:=]\s*"# + value,
+        #"(?i)"# + secretName + #"[A-Za-z0-9_-]{0,40}["']?\s*[:=](?!-\})\s*"# + value,
         #"(?i)--?"# + secretName + #"\s+"# + value,
         #"\b(?<secret>[A-Za-z0-9]{40,}={0,2})(?![A-Za-z0-9])"#,
         #"(?i)\bsshpass\s+-p\s*"# + value,

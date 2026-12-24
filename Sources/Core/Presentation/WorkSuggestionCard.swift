@@ -8,6 +8,7 @@ public enum WorkSuggestionCard {
         case here
         case addProjectAndStart
         case addAnyway
+        case addWithoutScripts
         case startOrchestrator
         case openAsDraft
         case dismiss
@@ -16,6 +17,7 @@ public enum WorkSuggestionCard {
             switch self {
             case .newWorkspace, .addProjectAndStart, .startOrchestrator: .start(.newWorkspace)
             case .addAnyway: .startAsShown
+            case .addWithoutScripts: .startWithoutScripts
             case .here: .start(.here)
             case .openAsDraft: .openDraft
             case .dismiss: .dismiss
@@ -26,6 +28,7 @@ public enum WorkSuggestionCard {
     public enum Press: Sendable, Hashable {
         case start(WorkSuggestionLaunch.Choice)
         case startAsShown
+        case startWithoutScripts
         case openDraft
         case dismiss
     }
@@ -100,14 +103,20 @@ public enum WorkSuggestionCard {
             }
             return offers + [dismiss]
         case .folder where question(for: suggestion, in: context) != nil:
-            return [
-                Offer(
-                    action: .addAnyway, title: "Add Anyway",
-                    accessibilityLabel: "Add \(context.projectName) as a project with the settings and hooks listed, and start a new workspace in it",
+            var offers = [Offer(
+                action: .addAnyway, title: "Add Anyway",
+                accessibilityLabel: "Add \(context.projectName) as a project with everything listed, and start a new workspace in it",
+                isProminent: false
+            )]
+            if context.question?.hasScripts == true {
+                offers.append(Offer(
+                    action: .addWithoutScripts, title: "Add Without Scripts",
+                    accessibilityLabel: "Add \(context.projectName) as a project and start a new workspace in it, "
+                        + "without running its setup and archive scripts",
                     isProminent: false
-                ),
-                dismiss,
-            ]
+                ))
+            }
+            return offers + [dismiss]
         case .folder:
             return [
                 Offer(

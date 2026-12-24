@@ -362,6 +362,30 @@ extension AppModel {
                         workspaceName: workspace.name, status: status, output: output, stopping: stoppedCommands
                     )
                 )
+            case .archiveScriptNeedsApproval(let question):
+                alert = AppAlert(
+                    title: question.canBeApproved ? "Run this archive script?" : "This archive script cannot be approved here",
+                    message: ArchiveNotice.afterFailing(
+                        ArchiveScriptWording.message(question, archiving: workspace.name), stopping: stoppedCommands
+                    ),
+                    retry: question.canBeApproved ? { [weak self] in
+                        Task {
+                            try? await manager.approve(question, for: repo)
+                            await self?.archive(workspace, deleteBranch: deleteBranch)
+                        }
+                    } : nil,
+                    retryLabel: "Run It and Archive",
+                    alternative: { [weak self] in
+                        Task {
+                            try? await manager.leaveOutArchiveScript(of: workspace)
+                            await self?.archive(workspace, deleteBranch: deleteBranch)
+                        }
+                    },
+                    alternativeLabel: "Archive Without It"
+                )
+                return .refused(ArchiveNotice.afterFailing(
+                    error.description + " Only the owner can decide about it, in Unified Dev.", stopping: stoppedCommands
+                ))
             case .unsafeToArchive(let fresh):
                 Log.archive.notice(
                     "\(workspace.name, privacy: .public) changed between the check and the archive, so it is being asked about again"

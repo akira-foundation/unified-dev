@@ -22,6 +22,13 @@ struct WorkSuggestionSetupQuestion: View {
                 .font(Typo.caption)
                 .foregroundStyle(Palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if question.hasScripts {
+                Text(WorkSuggestionWording.withoutScriptsAdvice)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

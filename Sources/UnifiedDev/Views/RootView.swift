@@ -157,7 +157,7 @@ struct RootView: View {
                     cancelLabel: request.question.cancelLabel
                 )
             } onConfirm: { request in
-                request.model.runSetupAgain()
+                request.model.runSetupAgain(approving: request.scripts)
             }
             .modifier(CodeBlockRunConfirmation())
             .alert(
@@ -165,10 +165,7 @@ struct RootView: View {
                 isPresented: $app.alert.isPresent(),
                 presenting: app.alert
             ) { alert in
-                if let retry = alert.retry {
-                    Button("Try Again", action: retry)
-                    Button("Cancel", role: .cancel) {}
-                }
+                AppAlertButtons(alert: alert)
             } message: { alert in
                 Text(alert.message)
             }

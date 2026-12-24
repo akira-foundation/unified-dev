@@ -11,6 +11,12 @@ extension HiddenText {
         }
     }
 
+    static func revealedLines(_ text: String) -> String {
+        text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { "    " + revealed($0.replacingOccurrences(of: "\t", with: "    ")) }
+            .joined(separator: "\n")
+    }
+
     private static let blankLetters: Set<UInt32> = [0x034F, 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0]
 
     private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {

@@ -11,6 +11,7 @@ final class SetupRunAlert {
         let id = UUID()
         var model: WorkspaceModel
         var question: SetupRunConfirmation.Question
+        var scripts: ProjectScriptQuestion?
 
         static func == (lhs: Request, rhs: Request) -> Bool { lhs.id == rhs.id }
     }
@@ -19,11 +20,16 @@ final class SetupRunAlert {
 
     func ask(_ model: WorkspaceModel) {
         guard model.canRunSetup else { return }
-        request = Request(
-            model: model,
-            question: SetupRunConfirmation.question(
-                hasRunSetup: model.hasRunSetup, isAgentMidTurn: model.isAgentMidTurn
+        Task {
+            let scripts = await model.setupScriptQuestion()
+            if let scripts, !scripts.canBeApproved { return model.refuseSetupScript(scripts) }
+            request = Request(
+                model: model,
+                question: SetupRunConfirmation.question(
+                    hasRunSetup: model.hasRunSetup, isAgentMidTurn: model.isAgentMidTurn, scripts: scripts
+                ),
+                scripts: scripts
             )
-        )
+        }
     }
 }

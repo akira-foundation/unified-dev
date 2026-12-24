@@ -65,6 +65,13 @@ struct RepositoryConfigEntry: Sendable, Equatable {
 
     var isInclude: Bool { ["include", "includeif"].contains(section) && variable == "path" }
 
+    var namesHooks: Bool { section == "core" && subsection == nil && variable == "hookspath" }
+
+    var pointsHooksIntoTheFolder: Bool {
+        guard namesHooks, let value, !value.isEmpty else { return false }
+        return !["/", "~", "%(", ":("].contains { value.hasPrefix($0) }
+    }
+
     func file(from root: String) -> String? {
         let prefix = "file:"
         guard origin.hasPrefix(prefix) else { return nil }

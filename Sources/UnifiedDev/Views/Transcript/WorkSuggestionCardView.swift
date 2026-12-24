@@ -33,6 +33,8 @@ struct WorkSuggestionCardView: View {
             case .start(let choice): await app.startSuggestion(suggestion.id, as: choice)
             case .startAsShown:
                 await app.startSuggestion(suggestion.id, as: .newWorkspace, approving: question?.approval)
+            case .startWithoutScripts:
+                await app.startSuggestion(suggestion.id, as: .newWorkspace, approving: question?.approval.withoutScripts)
             case .openDraft: await app.openSuggestionAsDraft(suggestion)
             case .dismiss: await app.dismissSuggestion(suggestion.id)
             }
