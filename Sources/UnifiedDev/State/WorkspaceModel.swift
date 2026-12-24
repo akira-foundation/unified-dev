@@ -210,7 +210,7 @@ final class WorkspaceModel {
     private var pullRequestTask: Task<PullRequestReading, Never>?
     @ObservationIgnored private var settingsRefresh = RefreshDemand()
     @ObservationIgnored private var settingsTask: Task<Void, Never>?
-    private var setupTask: Task<Void, Never>?
+    @ObservationIgnored private let opening = WorkspaceOpening()
     var pendingCLILaunches: Set<SessionID> = []
     private(set) var pendingCLIPrompts: [SessionID: String] = [:]
     private(set) var refusedCLILaunches: [SessionID: AgentAccountRefusal] = [:]
@@ -831,8 +831,7 @@ final class WorkspaceModel {
     func stopEverything() {
         for state in sideConversations.values { state.task?.cancel() }
         for transcript in transcripts.values { transcript.terminateNow() }
-        setupTask?.cancel()
-        setupTask = nil
+        opening.cancel()
         arrivalTask?.cancel()
         arrivalTask = nil
         fileTreeTask?.cancel()
@@ -855,8 +854,7 @@ final class WorkspaceModel {
 
     func shutdown() async {
         for state in sideConversations.values { state.task?.cancel() }
-        setupTask?.cancel()
-        setupTask = nil
+        opening.cancel()
         changesTask?.cancel()
         changesTask = nil
         pullRequestTask?.cancel()
@@ -883,27 +881,30 @@ final class WorkspaceModel {
         }
         if cliSession == nil { await enqueueOpening(prompt) }
 
-        setupTask?.cancel()
-        setupGeneration += 1
-        let generation = setupGeneration
         let workspaceID = workspace.id
-        setupTask = Task { [weak self, weak app = self.app] in
-            let pane = await self?.runSetupThenSend(repo: repo, cliSession: cliSession, cliPrompt: prompt)
-            app?.followStart(workspaceID, launchedIn: pane)
-            if let cliDelivery, let self, self.refusedCLILaunches[cliDelivery.targetSessionID] != nil {
-                self.refusedCLIDeliveries[cliDelivery.targetSessionID] = cliDelivery.id
+        let repoPath = repo.path
+        opening.begin(
+            prepare: {
+                await Task.detached(priority: .userInitiated) { SettingsLoader.load(repo: repoPath) }.value
+            },
+            setup: { [weak self] settings in await self?.runFirstSetup(settings, repo: repo) },
+            launch: { [weak self] in
+                await self?.launchFirstAgent(repo: repo, cliSession: cliSession, cliPrompt: prompt)
+            },
+            finish: { [weak self, weak app = self.app] pane in
+                app?.followStart(workspaceID, launchedIn: pane)
+                if let cliDelivery { await self?.settleFirstCLIDelivery(cliDelivery) }
             }
-            if let cliDelivery, let self, !Task.isCancelled,
-               !self.pendingCLILaunches.contains(cliDelivery.targetSessionID),
-               CenterTabStore.shared.terminal(for: cliDelivery.targetSessionID, in: self.workspace.id) != nil {
-                _ = try? await self.store?.markDelivered(id: cliDelivery.id)
-            }
-            guard let self, self.setupGeneration == generation else { return }
-            self.setupTask = nil
-        }
+        )
     }
 
-    private var setupGeneration = 0
+    private func settleFirstCLIDelivery(_ delivery: Delivery) async {
+        let id = delivery.targetSessionID
+        if refusedCLILaunches[id] != nil { refusedCLIDeliveries[id] = delivery.id }
+        guard !Task.isCancelled, !pendingCLILaunches.contains(id),
+              CenterTabStore.shared.terminal(for: id, in: workspace.id) != nil else { return }
+        _ = try? await store?.markDelivered(id: delivery.id)
+    }
 
     private func enqueueOpening(_ prompt: String?) async {
         guard let prompt, let store, let session = activeSession else { return }
@@ -913,41 +914,42 @@ final class WorkspaceModel {
         await transcript(for: session).refreshQueue()
     }
 
-    private func runSetupThenSend(repo: Repo, cliSession: Session?, cliPrompt: String?) async -> String? {
-        guard let manager = app.manager else { return nil }
+    private func runFirstSetup(_ settings: RepoSettings, repo: Repo) async {
+        guard let manager = app.manager, workspace.setupState == .pending,
+              settings.setupScript != nil || Git.hasSubmodules(in: workspace.path) else { return }
+        let succeeded = await stream(setupIn: repo, through: manager)
 
-        let repoPath = repo.path
-        let settings = await Task.detached(priority: .userInitiated) {
-            SettingsLoader.load(repo: repoPath)
-        }.value
+        guard !Task.isCancelled else { return }
 
-        if workspace.setupState == .pending, settings.setupScript != nil || Git.hasSubmodules(in: workspace.path) {
-            let succeeded = await stream(setupIn: repo, through: manager)
-
-            guard !Task.isCancelled else { return nil }
-
-            if succeeded {
-                Task { [weak self] in
-                    guard let self else { return }
-                    await RunScriptLauncher.shared.considerAutostart(in: self)
-                }
+        if succeeded {
+            Task { [weak self] in
+                guard let self else { return }
+                await RunScriptLauncher.shared.considerAutostart(in: self)
             }
-
-            if !succeeded, !setupWasStopped { reportUnfinishedSetup() }
         }
 
+        if !succeeded, !setupWasStopped { reportUnfinishedSetup() }
+    }
+
+    private func launchFirstAgent(repo: Repo, cliSession: Session?, cliPrompt: String?) async -> String? {
+        guard app.manager != nil else { return nil }
         await reloadSessions()
         guard !Task.isCancelled else { return nil }
         if let cliSession {
             let pane = await launchCLI(cliSession, prompt: cliPrompt ?? "", repo: repo)
-            await wakeQueuedCanvasComments()
+            await deliverWhatSetupHeld()
             return pane
         }
         if let session = activeSession, CenterTabStore.shared.terminal(for: session.id, in: workspace.id) == nil {
             await transcript(for: session).drain()
         }
-        await wakeQueuedCanvasComments()
+        await deliverWhatSetupHeld()
         return nil
+    }
+
+    private func deliverWhatSetupHeld() async {
+        for transcript in transcripts.values where transcript.isHeldBySetup { await transcript.drain() }
+        await wakeQueuedCanvasComments()
     }
 
     private func reportUnfinishedSetup() {
@@ -1177,16 +1179,12 @@ final class WorkspaceModel {
               canRunSetup, let repo, let manager = app.manager,
               let lease = WorkspaceOperationLease.acquire(in: workspace.path, operation: .setup) else { return }
         isRunningSetup = true
-        setupTask?.cancel()
-        setupGeneration += 1
-        let generation = setupGeneration
-        setupTask = Task { [weak self] in
+        opening.runApproved { [weak self] in
             guard let self else { lease.release(); return }
             if let scripts { try? await manager.approve(scripts, for: repo) }
             await self.stream(setupIn: repo, through: manager, operationLease: lease)
-            guard self.setupGeneration == generation else { return }
-            self.setupTask = nil
-            await self.wakeQueuedCanvasComments()
+            guard !Task.isCancelled else { return }
+            Task { [weak self] in await self?.deliverWhatSetupHeld() }
         }
     }
 

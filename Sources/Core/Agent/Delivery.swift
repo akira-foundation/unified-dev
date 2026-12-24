@@ -111,6 +111,10 @@ public struct Delivery: Identifiable, Sendable, Hashable {
         return [comment]
     }
 
+    public static func waitsForSetup(in pending: [Delivery], hold: DeliveryHold) -> Bool {
+        hold == .setup && messages(in: pending).first?.state == .pending
+    }
+
     public static func next(
         from pending: [Delivery], hold: DeliveryHold, on agent: AgentKind
     ) -> Delivery? {

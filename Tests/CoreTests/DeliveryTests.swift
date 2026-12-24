@@ -775,4 +775,16 @@ struct CanvasCommentQueueDeliveryTests {
         let typed = message("m")
         #expect(Delivery.messages(in: [queued, typed]).map(\.id) == [typed.id])
     }
+    @Test("a queue left waiting by a setup is owed a delivery, and one already tried or only comments is not")
+    func owedAfterSetup() {
+        var tried = message("m")
+        tried.state = .uncertain
+
+        #expect(Delivery.waitsForSetup(in: [comment("c"), message("m")], hold: .setup))
+        #expect(!Delivery.waitsForSetup(in: [message("m")], hold: .none))
+        #expect(!Delivery.waitsForSetup(in: [message("m")], hold: .turn))
+        #expect(!Delivery.waitsForSetup(in: [tried], hold: .setup))
+        #expect(!Delivery.waitsForSetup(in: [comment("c")], hold: .setup))
+        #expect(!Delivery.waitsForSetup(in: [], hold: .setup))
+    }
 }
