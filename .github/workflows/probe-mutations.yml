@@ -17,7 +17,12 @@ jobs:
         run: ./Tools/archived-columns-probe.sh "$RUNNER_TEMP/e/archived-clean"
       - name: Archived columns, untouched, again
         if: ${{ !cancelled() }}
-        run: ./Tools/archived-columns-probe.sh "$RUNNER_TEMP/e/archived-again"
+        run: |
+          failed=0
+          for turn in 1 2 3 4; do
+            ./Tools/archived-columns-probe.sh "$RUNNER_TEMP/e/archived-again-$turn" > /dev/null || { echo "turn $turn failed"; failed=1; }
+          done
+          exit $failed
       - name: Spend screen, untouched
         if: ${{ !cancelled() }}
         run: ./Tools/spend-screen-probe.sh "$RUNNER_TEMP/e/spend-clean"

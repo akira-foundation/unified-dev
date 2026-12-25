@@ -1,16 +1,16 @@
-diff --git a/Sources/UnifiedDev/Views/RootView.swift b/Sources/UnifiedDev/Views/RootView.swift
-index 4ab5e8cb..1d9cefad 100644
---- a/Sources/UnifiedDev/Views/RootView.swift
-+++ b/Sources/UnifiedDev/Views/RootView.swift
-@@ -254,7 +254,7 @@ struct RootView: View {
-     private var columns: WindowColumns {
-         WindowColumns.resolve(
-             selection: app.selection,
--            hasInspectorSubject: app.selectedModel != nil,
-+            hasInspectorSubject: true,
-             reservesInspectorRoom: app.selectedWorkspace != nil,
-             hidesSidebar: app.isSidebarHidden,
-             hidesInspector: app.inspectorVisibility.hidesInspector,
+diff --git a/Sources/Core/Presentation/WindowColumns.swift b/Sources/Core/Presentation/WindowColumns.swift
+index d04242ae..af255986 100644
+--- a/Sources/Core/Presentation/WindowColumns.swift
++++ b/Sources/Core/Presentation/WindowColumns.swift
+@@ -47,7 +47,7 @@ public struct WindowColumns: Equatable, Sendable {
+         let room = widths.sidebarMaximum(
+             sharing: windowWidth ?? .greatestFiniteMagnitude, withInspector: reservesInspectorRoom && !hidesInspector
+         )
+-        let offers = hasInspectorSubject && selection.workspaceID != nil
++        let offers = true
+         return WindowColumns(
+             fitsSidebar: room != nil,
+             drawsSidebar: room != nil && !hidesSidebar,
 diff --git a/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift b/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
 index d8a7010e..9b133c01 100644
 --- a/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
