@@ -79,6 +79,13 @@ struct ProbeHarness {
         fail("no window to probe")
     }
 
+    static func buildAccessibilityTree() {
+        _ = NSApp.perform(
+            NSSelectorFromString("accessibilitySetValue:forAttribute:"),
+            with: NSNumber(value: true), with: "AXEnhancedUserInterface"
+        )
+    }
+
     func resize(_ window: NSWindow) async {
         guard let raw = Self.value(for: "--window-size") else { return }
         guard let size = ProbeStats.windowSize(raw) else {

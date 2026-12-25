@@ -63,6 +63,7 @@ enum ArchivedColumnsProbe {
         GalleryOffscreen.park(window)
         await harness.resize(window)
         window.alphaValue = 1
+        ProbeHarness.buildAccessibilityTree()
         guard let app = ProbeHarness.appModel, let store = app.store else { harness.fail("no app store") }
         app.isInspectorVisible = true
         for _ in 0..<200 where !app.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
