@@ -100,7 +100,9 @@ enum ArchiveFailureProbe {
                 }
                 await archive.value
                 if app.selection != .workspace(workspace.id) { departures += 1 }
-                if transcript.draft != "Keep this draft" { failures.append("refused archive lost the draft") }
+                if transcript.draft != "Keep this draft" {
+                    failures.append("refused archive lost the draft, which now reads \"\(transcript.draft)\"")
+                }
                 if model.existingTranscript(for: session.id) !== transcript {
                     failures.append("refused archive discarded its transcript model")
                 }
@@ -124,6 +126,7 @@ enum ArchiveFailureProbe {
                 failures.append("refused archive changed the folder")
             }
             app.alert = nil
+            failures += try await checkDraftsWhileLoading(in: model, store: store)
             failures += try await checkBridge(app: app, store: store, root: root)
             failures += try await checkQuestions(app: app, store: store, root: root, window: window)
             harness.write(.object([
