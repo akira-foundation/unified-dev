@@ -5,7 +5,7 @@ struct OrchestratorGitLine {
         "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source",
         "--shallow-file",
     ]
-    private static let settingPrefix = "GIT_CONFIG_"
+    private static let settingList = "GIT_CONFIG_PARAMETERS"
     private static let settingName = "GIT_CONFIG_KEY_"
     private static let settingValue = "GIT_CONFIG_VALUE_"
     private static let verbsThatRunACommand = ["submodule": "foreach", "bisect": "run"]
@@ -38,22 +38,34 @@ struct OrchestratorGitLine {
     }
 
     func assignmentsHandedOn(from assignments: [String]) -> [String] {
-        assignments.filter { !$0.hasPrefix(Self.settingPrefix) } + settings(assignments).enumerated().flatMap { index, setting in
-            ["\(Self.settingName)\(index)=\(setting.name)", "\(Self.settingValue)\(index)=\(setting.value)"]
-        }
+        let written = settingsWritten(Self.variables(assignments))
+        guard !written.isEmpty else { return assignments }
+        let listed = written.map { Self.quoted("\($0.name)=\($0.value)") }.joined(separator: " ")
+        return assignments + ["\(Self.settingList)=\(listed)"]
+    }
+
+    static func quoted(_ word: String) -> String {
+        "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    private static func variables(_ assignments: [String]) -> [String: String] {
+        Dictionary(assignments.compactMap(pair)) { $1 }
     }
 
     private func settings(_ assignments: [String]) -> [(name: String, value: String)] {
-        let variables = Dictionary(assignments.compactMap(Self.pair)) { $1 }
+        let variables = Self.variables(assignments)
         let numbered = variables.keys.filter { $0.hasPrefix(Self.settingName) }
             .compactMap { Int($0.dropFirst(Self.settingName.count)) }.sorted()
             .compactMap { index -> (name: String, value: String)? in
                 guard let name = variables["\(Self.settingName)\(index)"] else { return nil }
                 return variables["\(Self.settingValue)\(index)"].map { (name, $0) }
             }
-        let listed = OrchestratorShellParser.parse(variables["GIT_CONFIG_PARAMETERS"] ?? "").clauses.joined()
-            .compactMap(Self.pair)
-        return numbered + listed + options.indices.compactMap { setting(at: $0, variables: variables) }
+        return numbered + settingsWritten(variables)
+    }
+
+    private func settingsWritten(_ variables: [String: String]) -> [(name: String, value: String)] {
+        OrchestratorShellParser.parse(variables[Self.settingList] ?? "").clauses.joined().compactMap(Self.pair)
+            + options.indices.compactMap { setting(at: $0, variables: variables) }
     }
 
     private func setting(at index: Int, variables: [String: String]) -> (name: String, value: String)? {

@@ -28,6 +28,7 @@ enum OrchestratorCommandWrappers {
         "rtk": [],
     ]
     private static let wrappersWithAnOperand: Set<String> = ["timeout", "gtimeout", "script", "flock", "lockf", "repeat"]
+    private static let wrappersWithoutClusters: Set<String> = ["arch", "xcrun"]
     private static let optionsHoldingACommand: Set<String> = ["-S", "--split-string"]
 
     static func command(of wrapper: String, _ arguments: [String]) -> [String]? {
@@ -40,7 +41,7 @@ enum OrchestratorCommandWrappers {
             rest = rest.dropFirst()
             if word == "--" { break }
             if wrapper == "command", OrchestratorUnaskedPrograms.hasShortFlag(word, in: "vV") { return nil }
-            guard let option = option(in: word, known) else { continue }
+            guard let option = option(in: word, known, clustered: !wrappersWithoutClusters.contains(wrapper)) else { continue }
             let value = option.attached ?? rest.first ?? ""
             if option.attached == nil { rest = rest.dropFirst() }
             if wrapper == "env", optionsHoldingACommand.contains(option.name) {
@@ -52,10 +53,13 @@ enum OrchestratorCommandWrappers {
         return wrapped.first == "-c" ? ["sh"] + wrapped : wrapped
     }
 
-    private static func option(in word: String, _ known: Set<String>) -> (name: String, attached: String?)? {
+    private static func option(
+        in word: String, _ known: Set<String>, clustered: Bool
+    ) -> (name: String, attached: String?)? {
         let name = String(word.prefix { $0 != "=" })
         if known.contains(name) { return (name, name == word ? nil : String(word.dropFirst(name.count + 1))) }
-        guard !word.hasPrefix("--"), let letter = word.dropFirst().firstIndex(where: { known.contains("-\($0)") }) else {
+        guard clustered, !word.hasPrefix("--"),
+              let letter = word.dropFirst().firstIndex(where: { known.contains("-\($0)") }) else {
             return nil
         }
         let attached = word[word.index(after: letter)...]

@@ -53,7 +53,7 @@ struct OrchestratorGitVerbTests {
         "env --split-string='git push'", "env -S '-i git' push", "sudo -u me git push", "sudo -nu me A=1 git push",
         "sudo --user=me git push", "command -p git push", "exec -a x git push", "time -p git push", "nice -n 5 git push",
         "nice -5 git push", "timeout -s KILL 5 git push", "timeout 5 env -i git push", "caffeinate -t 5 git push",
-        "stdbuf -oL git push", "xargs -n 1 git push", "xargs -I{} git push {}", "arch -arm64 git push",
+        "stdbuf -oL git push", "xargs -n 1 git push", "xargs -I{} git push {}", "arch -arm64 git push", "arch -arm64e git push", "arch -e A=1 git push",
         "arch -arch arm64 git push", "xcrun --sdk macosx git push", "script -q /dev/null git push", "noglob git push",
         "repeat 2 git push", "rtk git push", "bash -c -- 'git push'", "bash -c -o pipefail 'git push'",
         "bash -o pipefail -c 'git push'", "ksh -c 'git push'", "fish --command='git push'", "fish --command 'git push'",
@@ -84,13 +84,15 @@ struct OrchestratorGitVerbTests {
         "git -c alias.x=log -c alias.x=push x", "A=push git --config-env=alias.x=A x", "A=push git --config-env alias.x=A x",
         "env A=push git --config-env=alias.x=A x", "git -c alias.x=x x",
         "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=push git x",
-        "git submodule foreach 'git push'", "git submodule foreach --recursive git push", "git bisect run git push",
+        "git submodule foreach 'git push'", "git submodule foreach --recursive git push",
+        "git submodule foreach 'git push' origin", "git bisect run git push",
         "git bisect run sh -c 'git push'", "git-submodule foreach git push",
         "GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=log GIT_CONFIG_KEY_1=alias.x GIT_CONFIG_VALUE_1=push git x",
         "GIT_CONFIG_KEY_9=alias.x GIT_CONFIG_VALUE_9=log GIT_CONFIG_KEY_10=alias.x GIT_CONFIG_VALUE_10=push git x",
         "GIT_CONFIG_PARAMETERS=\"'alias.x=push'\" git x", "GIT_CONFIG_PARAMETERS=\"'alias.x'='push'\" git x",
         "GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=push sh -c 'git x'", "git -c alias.y=push -c 'alias.x=!git y' x",
         "git -c alias.y=push submodule foreach 'git y'",
+        "git -c alias.y=push -c 'alias.x=!GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=a.b GIT_CONFIG_VALUE_0=c git y' x",
     ])
     func aliasesAreRead(_ command: String) {
         #expect(OrchestratorShellJudge.refuses(command))
@@ -125,11 +127,13 @@ struct OrchestratorGitVerbTests {
         String(repeating: "git submodule foreach ", count: 15) + "git log " + String(repeating: "x", count: 10_000)
     private static let repeatedEval: String =
         String(repeating: "eval ", count: 15) + String(repeating: "eval ls;", count: 2_000)
+    private static let evalOfALongWord: String =
+        "find " + String(repeating: "-exec eval ", count: 1_600) + String(repeating: "x", count: 100_000)
     private static let repeatedFind: String = String(repeating: "find -exec ", count: 2_000) + "git log"
 
     @Test(
         "a command written to be costly to read is answered at once", .timeLimit(.minutes(1)),
-        arguments: [repeatedSplits, repeatedForeach, repeatedEval, repeatedFind]
+        arguments: [repeatedSplits, repeatedForeach, repeatedEval, repeatedFind, evalOfALongWord]
     )
     func costlyCommandsAreBounded(_ command: String) {
         let started = ContinuousClock.now
@@ -141,6 +145,7 @@ struct OrchestratorGitVerbTests {
     func lengthAloneIsNotRefused() {
         let lines = (0..<1_000).map { "env git log -\($0)" }.joined(separator: "\n")
         #expect(!OrchestratorShellJudge.refuses(lines))
+        #expect(!OrchestratorShellJudge.refuses("bash -c '\(lines)'"))
     }
 
     @Test("a dollar before a double quote is still taken for an expansion, since zsh keeps it in the name")

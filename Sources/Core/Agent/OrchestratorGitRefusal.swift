@@ -4,22 +4,23 @@ struct OrchestratorGitRefusal {
     private typealias Programs = OrchestratorUnaskedPrograms
 
     private static let deepest = 16
-    private static let mostNestedSteps = 5_000
+    private static let mostNestedReading = 1_000_000
+    private static let costOfAStep = 200
 
-    private var nestedSteps = 0
+    private var nestedReading = 0
 
     static func refuses(_ command: String) -> Bool {
         var refusal = OrchestratorGitRefusal()
         return refusal.refuses(command, assignments: [], depth: 0)
     }
 
-    private mutating func hasRoom(atDepth depth: Int) -> Bool {
-        if depth > 0 { nestedSteps += 1 }
-        return depth < Self.deepest && nestedSteps < Self.mostNestedSteps
+    private mutating func hasRoom(toRead length: Int, atDepth depth: Int) -> Bool {
+        if depth > 0 { nestedReading += Self.costOfAStep + length }
+        return depth < Self.deepest && nestedReading < Self.mostNestedReading
     }
 
     private mutating func refuses(_ command: String, assignments: [String], depth: Int) -> Bool {
-        guard hasRoom(atDepth: depth) else { return true }
+        guard hasRoom(toRead: command.utf8.count, atDepth: depth) else { return true }
         let clauses = OrchestratorShellParser.parse(command).clauses
             + OrchestratorShellParser.parseIntoSubstitutions(command).clauses
         for clause in Set(clauses) where refuses(clause: clause, assignments: assignments, depth: depth) { return true }
@@ -27,7 +28,7 @@ struct OrchestratorGitRefusal {
     }
 
     private mutating func refuses(clause: [String], assignments: [String], depth: Int) -> Bool {
-        guard hasRoom(atDepth: depth) else { return true }
+        guard hasRoom(toRead: clause.count, atDepth: depth) else { return true }
         let unkeyed = Self.withoutInput(clause).drop(while: Programs.isKeyword)
         let words = Array(unkeyed.drop(while: OrchestratorShellJudge.isAssignment))
         guard let first = words.first else { return false }
@@ -52,19 +53,19 @@ struct OrchestratorGitRefusal {
     }
 
     private mutating func refuses(git arguments: [String], assignments: [String], depth: Int) -> Bool {
-        guard hasRoom(atDepth: depth) else { return true }
+        guard hasRoom(toRead: arguments.count, atDepth: depth) else { return true }
         let line = OrchestratorGitLine(arguments)
         guard let verb = line.verb else { return false }
         if OrchestratorShellJudge.gitVerbs.contains(verb) { return true }
         let handedOn = line.assignmentsHandedOn(from: assignments)
         if let command = line.commandItRuns {
-            guard command.count == 1 else { return refuses(clause: command, assignments: handedOn, depth: depth + 1) }
-            return refuses(command[0], assignments: handedOn, depth: depth + 1)
+            let script = Self.script(running: command.first ?? "", with: command.dropFirst())
+            return refuses(script, assignments: handedOn, depth: depth + 1)
         }
         guard !OrchestratorUnaskedGit.reads.contains(verb),
               let alias = line.alias(named: verb, assignments: assignments) else { return false }
         if alias.hasPrefix("!") {
-            let script = ([String(alias.dropFirst())] + line.operands.map(Self.quoted)).joined(separator: " ")
+            let script = Self.script(running: String(alias.dropFirst()), with: line.operands[...])
             return refuses(script, assignments: handedOn, depth: depth + 1)
         }
         let expanded = Array(OrchestratorShellParser.parse(alias).clauses.joined())
@@ -87,8 +88,8 @@ struct OrchestratorGitRefusal {
         return words
     }
 
-    private static func quoted(_ word: String) -> String {
-        "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    private static func script(running command: String, with arguments: ArraySlice<String>) -> String {
+        ([command] + arguments.map(OrchestratorGitLine.quoted)).joined(separator: " ")
     }
 
     private static func script(in arguments: [String]) -> String? {

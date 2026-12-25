@@ -1667,7 +1667,7 @@ substitution, `eval`, `trap`, `find -exec` and a nested shell, after a wrapper t
 start, and through an alias given to git on its own command line or in the variables set for it. A path to
 git, or its name in capitals, is still git. What is only known when the shell runs, a variable holding the
 verb or an alias already stored in a configuration, is not found, and stops for the owner like any other
-command off the list. So does a construct the parser misreads. A command nested or repeated past a fixed
+command off the list. A construct the parser misreads may be missed or refused. A command nested or repeated past a fixed
 limit is refused, because it could not be read to its end. A git command whose verb only reads keeps the
 answer it had.
 
