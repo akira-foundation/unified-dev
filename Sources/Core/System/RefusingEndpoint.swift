@@ -21,7 +21,7 @@ public final class RefusingEndpoint: Sendable {
 
     private static func resetWaiting(on listener: Int32) {
         while true {
-            let accepted = accept(listener, nil, nil)
+            let accepted = ClosedOnExecSocket.accept(on: listener)
             guard accepted >= 0 else { return }
             var reset = linger(l_onoff: 1, l_linger: 0)
             setsockopt(accepted, SOL_SOCKET, SO_LINGER, &reset, socklen_t(MemoryLayout<linger>.size))
