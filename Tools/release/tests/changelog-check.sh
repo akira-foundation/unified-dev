@@ -238,4 +238,6 @@ commit "$repo" "fix(bridge): answer the orchestrator once (#562)"
 output="$(run_check "$repo")" || fail "an unpublished tag moved after its first run was refused: $output"
 [[ "$output" == *"every published section kept"* ]] || fail "the moved tag's rerun did not pass cleanly: $output"
 
+zsh "$root/Tools/release/tests/published-entries.sh" "$real_config"
+
 echo "changelog-check: an unconventional subject, an entry already published and a published section changed by a generation are all refused, and a clean range passes."
