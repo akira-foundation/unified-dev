@@ -12,6 +12,12 @@ struct RunningColourGallery: View {
         Mark(status: .merged, name: "Merged"),
     ]
 
+    private static let needingAttention: [Mark] = [
+        Mark(status: .awaitingPermission, name: "Awaiting permission"),
+        Mark(status: .conflicted, name: "Conflicted"),
+        Mark(status: .setupFailed, name: "Setup failed"),
+    ]
+
     private struct Mark: Identifiable {
         let status: WorkspaceStatus
         let name: String
@@ -46,21 +52,26 @@ struct RunningColourGallery: View {
                 .font(Typo.label)
                 .foregroundStyle(Palette.textSecondary)
             VStack(spacing: 0) {
-                ForEach(Self.states) { mark in
-                    HStack(spacing: Metrics.spacing) {
-                        WorkspaceStatusGlyph(status: mark.status)
-                        Text(mark.name)
-                            .font(Typo.body)
-                            .foregroundStyle(Palette.textPrimary)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(width: Metrics.sidebarWidth, height: 32)
+                ForEach(Self.states + Self.needingAttention) { mark in
+                    sidebarRow(mark.name) { WorkspaceStatusGlyph(status: mark.status) }
                 }
+                sidebarRow("Orchestrator") { WorkspaceRoleGlyph(symbol: SidebarRoleMark.orchestrator) }
             }
             .background(Palette.controlStrip)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
+    }
+
+    private func sidebarRow<Glyph: View>(_ name: String, @ViewBuilder glyph: () -> Glyph) -> some View {
+        HStack(spacing: Metrics.spacing) {
+            glyph()
+            Text(name)
+                .font(Typo.body)
+                .foregroundStyle(Palette.textPrimary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .frame(width: Metrics.sidebarWidth, height: 32)
     }
 
     private var enlarged: some View {
@@ -174,7 +185,7 @@ extension Gallery {
     static let runningColour = Gallery(
         name: "running-colour",
         title: "Running, against what it sits beside",
-        size: CGSize(width: 900, height: 1100),
+        size: CGSize(width: 1_000, height: 1_240),
         needsFocus: false,
         view: { _ in AnyView(RunningColourGallery()) }
     )

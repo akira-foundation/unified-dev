@@ -38,6 +38,21 @@ extension PaletteContrastTests {
         }
     }
 
+    @Test("running keeps the owner's accent even where that comes close to another meaning", arguments: everyAccent)
+    func whereRunningComesClose(swatch: Swatch) {
+        let expected: [Bool: [String: [PaletteMeaning]]] = [
+            false: ["red": [.negative]],
+            true: ["red": [.negative], "orange": [.warning], "green": [.positive]],
+        ]
+        for isDark in [false, true] {
+            let running = swatch.ink(dark: isDark).running
+            let close = PaletteMeaning.allCases.filter {
+                Contrast.deltaE(running, $0.ink.member(dark: isDark)) < AccentInk.collisionDistance
+            }
+            #expect(close == expected[isDark]?[swatch.name, default: []], "\(swatch.name), \(isDark ? "dark" : "light")")
+        }
+    }
+
     @Test("news reads apart from every other meaning and from the quiet ink")
     func newsIsNoOtherMeaning() {
         let others = PaletteMeaning.allCases.filter { $0 != .news }.map { ("\($0)", $0.ink) }

@@ -20,13 +20,13 @@ extension FormFooterProbe {
         }
 
         private static let hues = [
-            Hue(name: "A. Teal", ink: PaletteInk.Pair(light: 0x0B8A8F, dark: 0x34D1D6)),
+            Hue(name: "A. Teal", ink: PaletteInk.news),
             Hue(name: "B. Brown", ink: PaletteInk.Pair(light: 0xA2845E, dark: 0xAC8E68)),
             Hue(name: "C. Plum", ink: PaletteInk.Pair(light: 0x7A2E4D, dark: 0xF2A9C4)),
         ]
 
         private static let accents = [
-            Accent(name: "Multicolor", light: 0x7C3AED, dark: 0x8456EF),
+            Accent(name: "Multicolor", light: PaletteInk.multicolorAccent.light, dark: PaletteInk.multicolorAccent.dark),
             Accent(name: "Blue", light: 0x007AFF, dark: 0x007AFF),
             Accent(name: "Purple", light: 0x953D96, dark: 0xA550A7),
             Accent(name: "Pink", light: 0xF74F9E, dark: 0xF74F9E),
