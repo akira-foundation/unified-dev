@@ -5,7 +5,7 @@ source Tools/probe-bundle.sh
 
 out="${1:-${TMPDIR:-/tmp}/unifieddev-archived-columns}"
 ud_probe_evidence "$out" .archived-columns-probe
-probe_root="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns-probe.XXXXXX")" && pwd -P)"
+probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns-probe.XXXXXX")"
 rm -f "$out"/*.json(N) "$out"/*.log(N)
 
 look() {
