@@ -65,13 +65,15 @@ public struct CodexAccount: Sendable, Hashable {
 
 public actor AgentCatalog {
     private let overrides: [AgentKind: String]
+    private let home: URL
     private var cache: [AgentKind: AgentStatus] = [:]
     private var inFlight: [AgentKind: Task<AgentStatus, Never>] = [:]
 
     public private(set) var detectionCount = 0
 
-    public init(overrides: [AgentKind: String] = [:]) {
+    public init(overrides: [AgentKind: String] = [:], home: URL = TranscriptHome.resolve()) {
         self.overrides = overrides
+        self.home = home
     }
 
     public func statuses() async -> [AgentStatus] {
@@ -103,7 +105,7 @@ public actor AgentCatalog {
             task = running
         } else {
             let override = overrides[kind]
-            task = Task { await Self.detect(kind, override: override) }
+            task = Task { [home] in await Self.detect(kind, override: override, home: home) }
             inFlight[kind] = task
             detectionCount += 1
         }
@@ -117,7 +119,7 @@ public actor AgentCatalog {
         return status
     }
 
-    static func detect(_ kind: AgentKind, override: String?) async -> AgentStatus {
+    static func detect(_ kind: AgentKind, override: String?, home: URL) async -> AgentStatus {
         await LoginShellPath.ready()
         let configPath = resolvedPath(kind.configPath)
 
@@ -134,13 +136,13 @@ public actor AgentCatalog {
                     configPath: configPath
                 )
             }
-            return await describe(kind, executablePath: path, configPath: configPath)
+            return await describe(kind, executablePath: path, configPath: configPath, home: home)
         }
 
         guard let path = Shell.which(kind.executableName) else {
             return AgentStatus(kind: kind, connection: .notInstalled, configPath: configPath)
         }
-        return await describe(kind, executablePath: path, configPath: configPath)
+        return await describe(kind, executablePath: path, configPath: configPath, home: home)
     }
 
     public static func executablePathSettingKey(_ kind: AgentKind) -> String {
@@ -178,24 +180,26 @@ public actor AgentCatalog {
     private static func describe(
         _ kind: AgentKind,
         executablePath: String,
-        configPath: String?
+        configPath: String?,
+        home: URL
     ) async -> AgentStatus {
         let version = await readVersion(executablePath: executablePath)
+        let account = AgentAccountHome.defaultHome(for: kind, home: home)
 
         let details: [AgentDetail]
         switch kind {
         case .claudeCode:
             details = claudeDetails(
-                accountJSON: readFile(claudeAccountPath),
-                credentialJSON: readFile(claudeCredentialPath),
+                accountJSON: readFile(account?.identityPath),
+                credentialJSON: readFile(account?.credentialPath),
                 version: version,
                 apiKeyIsSet: apiKeyReachesTheAgent(kind, in: ProcessInfo.processInfo.environment)
             )
         case .codex:
-            details = codexDetails(authJSON: readFile(codexAuthPath))
+            details = codexDetails(authJSON: readFile(account?.identityPath))
         case .grok:
             details = grokDetails(
-                authJSON: readFile(grokAuthPath),
+                authJSON: readFile(account?.identityPath),
                 version: version,
                 apiKeyIsSet: apiKeyReachesTheAgent(kind, in: ProcessInfo.processInfo.environment)
             )
@@ -216,13 +220,22 @@ public actor AgentCatalog {
         )
     }
 
-    public static var claudeAccountPath: String { "\(NSHomeDirectory())/.claude.json" }
-    public static var claudeCredentialPath: String { "\(NSHomeDirectory())/.claude/.credentials.json" }
-    static var codexAuthPath: String { "\(NSHomeDirectory())/.codex/auth.json" }
-    static var grokAuthPath: String { "\(NSHomeDirectory())/.grok/auth.json" }
+    public static var claudeAccountPath: String {
+        TranscriptHome.resolve().appending(path: ".claude.json").path
+    }
 
-    private static func readFile(_ path: String) -> Data? {
-        FileManager.default.contents(atPath: path)
+    public static var claudeCredentialPath: String {
+        TranscriptHome.resolve().appending(path: ".claude/.credentials.json").path
+    }
+
+    public static func leavesTheOwnersAccountUnread(
+        _ kind: AgentKind, bundleIdentifier: String? = Bundle.main.bundleIdentifier
+    ) -> Bool {
+        [.claudeCode, .codex, .grok].contains(kind) && PreviewIdentity.isPreview(bundleIdentifier: bundleIdentifier)
+    }
+
+    private static func readFile(_ file: URL?) -> Data? {
+        file.flatMap { FileManager.default.contents(atPath: $0.path) }
     }
 
     static func readVersion(executablePath: String) async -> String? {
