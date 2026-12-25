@@ -74,6 +74,7 @@ struct OrchestratorShellParser {
                 skipHeredocBodies()
             case ";":
                 endClause()
+            case "$" where next == "'": dollarQuote()
             case "$" where entersSubstitutions:
                 noteExpansion()
                 noteUnreadableDollar()
