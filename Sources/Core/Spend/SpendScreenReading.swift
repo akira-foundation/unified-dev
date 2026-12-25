@@ -1,8 +1,14 @@
+import Foundation
+
 public enum SpendScreenReading {
     public static func complaints(
         about text: String, expecting sentence: String?, naming accounts: [String]
     ) -> [String] {
-        let seen = comparable(text)
+        let whole = comparable(text)
+        guard let heading = whole.range(of: comparable(SpendLines.byAccount), options: .backwards) else {
+            return ["the screen has no \"\(SpendLines.byAccount)\" section"]
+        }
+        let seen = whole[heading.upperBound...]
         var found: [String] = []
         if sentence == nil, accounts.isEmpty {
             found.append("there is no sentence and no account to look for")

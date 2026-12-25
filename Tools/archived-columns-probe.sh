@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 source Tools/probe-bundle.sh
 
 out="${1:-${TMPDIR:-/tmp}/unifieddev-archived-columns}"
+out="${out:a}"
 ud_probe_evidence "$out" .archived-columns-probe
 probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns-probe.XXXXXX")"
 rm -f "$out"/*.json(N) "$out"/*.log(N)

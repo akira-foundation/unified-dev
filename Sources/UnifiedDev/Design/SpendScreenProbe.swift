@@ -49,7 +49,7 @@ enum SpendScreenProbe {
                 }
                 said[name] = .string(text)
                 failures += SpendScreenReading.complaints(
-                    about: text, expecting: scenario.sentence, naming: screen.accounts.lines.map(\.name)
+                    about: text, expecting: scenario.sentence, naming: scenario.accounts
                 ).map { "\(name): \($0)" }
             }
         }
@@ -181,11 +181,29 @@ enum SpendScreenProbe {
             }
         }
 
+        var accounts: [String] {
+            switch self {
+            case .empty, .notRead, .failed:
+                []
+            case .noAccounts:
+                ["ada@home.example", "ada@codex.example"]
+            case .one:
+                ["ada@home.example", "ada@codex.example", "ada@client.example"]
+            case .two:
+                ["ada@home.example", "ada@codex.example", "ada@client.example", "Side project"]
+            case .history:
+                [
+                    "ada@home.example", "ada@codex.example", "ada@client.example",
+                    "Historic Claude Code spend", "Historic Codex spend",
+                ]
+            }
+        }
+
         func populate(_ world: SpendProbeWorld) async throws {
             let claude = try world.defaultHome(.claudeCode)
             let codex = try world.defaultHome(.codex)
             try world.signIn(claude, as: "ada@home.example")
-            try world.signIn(codex, as: "ada@home.example")
+            try world.signIn(codex, as: "ada@codex.example")
             guard self != .empty else { return }
             try Self.week(in: claude, world: world)
             let today = Calendar.current.startOfDay(for: Date())

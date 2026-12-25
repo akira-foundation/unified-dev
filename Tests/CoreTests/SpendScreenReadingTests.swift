@@ -9,6 +9,18 @@ struct SpendScreenReadingTests {
         #expect(SpendScreenReading.complaints(about: read, expecting: sentence, naming: []).isEmpty)
     }
 
+    @Test func aSentenceSaidOnlyAboveTheAccountsIsAComplaint() {
+        let read = "\(SpendBoard.emptyLine)\nBy project\n\(SpendBoard.emptyLine)\nBy account\n"
+        #expect(SpendScreenReading.complaints(about: read, expecting: SpendBoard.emptyLine, naming: [])
+            == ["the screen does not say \"\(SpendBoard.emptyLine)\""])
+    }
+
+    @Test func aScreenWithNoAccountsSectionIsAComplaint() {
+        #expect(SpendScreenReading.complaints(
+            about: SpendLines.accountsFailed, expecting: SpendLines.accountsFailed, naming: []
+        ) == ["the screen has no \"By account\" section"])
+    }
+
     @Test func aScreenThatLostItsSentenceIsAComplaint() {
         let found = SpendScreenReading.complaints(
             about: "Spend\nBy account", expecting: SpendLines.accountsNotRead, naming: []
@@ -18,7 +30,7 @@ struct SpendScreenReadingTests {
 
     @Test func aScreenThatSaysTheOtherStateIsAComplaintForBoth() {
         let found = SpendScreenReading.complaints(
-            about: SpendLines.accountsNotRead, expecting: SpendLines.accountsFailed, naming: []
+            about: SpendLines.byAccount + SpendLines.accountsNotRead, expecting: SpendLines.accountsFailed, naming: []
         )
         #expect(found == [
             "the screen does not say \"\(SpendLines.accountsFailed)\"",
@@ -28,9 +40,9 @@ struct SpendScreenReadingTests {
 
     @Test func aScreenOfAccountsNamesEveryOneAndSaysNeitherState() {
         let accounts = ["ada@home.example", "ada@client.example"]
-        let whole = accounts.joined(separator: "\n")
+        let whole = "By account\n" + accounts.joined(separator: "\n")
         #expect(SpendScreenReading.complaints(about: whole, expecting: nil, naming: accounts).isEmpty)
-        #expect(SpendScreenReading.complaints(about: accounts[0], expecting: nil, naming: accounts)
+        #expect(SpendScreenReading.complaints(about: "By account\n" + accounts[0], expecting: nil, naming: accounts)
             == ["the screen does not name ada@client.example"])
         #expect(SpendScreenReading.complaints(
             about: whole + SpendLines.accountsFailed, expecting: nil, naming: accounts
@@ -39,11 +51,11 @@ struct SpendScreenReadingTests {
 
     @Test func lettersAReaderConfusesAreNotAComplaint() {
         #expect(SpendScreenReading.complaints(
-            about: "ada@c1ient . examp1e", expecting: nil, naming: ["ada@client.example"]
+            about: "By acc0unt\nada@c1ient . exampIe\nB0b", expecting: nil, naming: ["ada@client.example", "Bob"]
         ).isEmpty)
     }
 
     @Test func lookingForNothingIsAComplaint() {
-        #expect(!SpendScreenReading.complaints(about: "Spend", expecting: nil, naming: []).isEmpty)
+        #expect(!SpendScreenReading.complaints(about: "By account", expecting: nil, naming: []).isEmpty)
     }
 }

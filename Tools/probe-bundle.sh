@@ -33,7 +33,7 @@ ud_probe_wait() {
   local waited=0
   while kill -0 "$waiter" 2>/dev/null; do
     if (( waited >= seconds )); then
-      pkill -f "$app/Contents/MacOS/UnifiedDev" || true
+      pkill -f "${app:a}/Contents/MacOS/UnifiedDev" || true
       echo "${app:t:r} did not finish within $seconds seconds." >&2
       return 1
     fi
