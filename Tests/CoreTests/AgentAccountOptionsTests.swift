@@ -93,6 +93,26 @@ struct AgentAccountOptionsTests {
         #expect(made.warns)
     }
 
+    @Test func aDefaultAccountWithNoFolderYetIsStillOffered() throws {
+        let all = [AccountFixture.standing(AccountFixture.defaultClaude, exists: false)]
+        let made = try group(.claudeCode, project: [.claudeCode: AccountFixture.defaultClaude.id], standings: all)
+        #expect(made.entries.map(\.home) == [AccountFixture.defaultClaude])
+        #expect(made.selected == .account(AccountFixture.defaultClaude.id))
+        #expect(!made.warns)
+    }
+
+    @Test(arguments: [true, false], [true, false])
+    func thePickerOffersExactlyTheAccountsTheSwitchAccepts(defaultExists: Bool, workExists: Bool) {
+        let all = [
+            AccountFixture.standing(AccountFixture.defaultClaude, exists: defaultExists),
+            AccountFixture.standing(AccountFixture.work, exists: workExists),
+        ]
+        let made = options(project: [.claudeCode: AccountFixture.defaultClaude.id], standings: all)
+        let gate = AgentAccountResolution(standings: all, choices: [:])
+        let offered = made.groups.flatMap(\.entries).compactMap(\.home?.id)
+        #expect(offered == all.map(\.home.id).filter(gate.isPresent))
+    }
+
     @Test func thePickedAccountIsCarriedBackAndNotTheFirstEntryOfTheList() throws {
         let made = try group(.claudeCode, project: [.claudeCode: AccountFixture.defaultClaude.id])
         #expect(made.entries.map(\.home) == [AccountFixture.defaultClaude, AccountFixture.work])

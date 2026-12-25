@@ -64,7 +64,7 @@ public struct AgentAccountOptions: Sendable, Equatable {
         standings: [AgentAccountStanding],
         outsideProfile: Bool = false
     ) -> AgentAccountOptions {
-        let present = standings.filter { $0.directoryExists || $0.home.isDefault }
+        let present = standings.filter(\.isPresent)
         let groups = AgentKind.allCases.compactMap { provider in
             group(
                 scope: scope,

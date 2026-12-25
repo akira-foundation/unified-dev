@@ -204,7 +204,7 @@ public struct AgentAccountPanel: Sendable, Equatable {
                 Field(label: "Session", value: sessionText),
             ],
             session: sessionText,
-            sessionWarns: !standing.directoryExists && !home.isDefault,
+            sessionWarns: !standing.isPresent,
             note: note.text,
             offersSignInAgain: AgentAccountSignInAgain.isOffered(for: standing),
             warns: note.warns,

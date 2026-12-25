@@ -52,6 +52,6 @@ public struct AgentAccountChoice: Sendable, Hashable {
     }
 
     public static func present(in standings: [AgentAccountStanding]) -> [AgentAccountHome] {
-        standings.filter { $0.directoryExists || $0.home.isDefault }.map(\.home)
+        standings.filter(\.isPresent).map(\.home)
     }
 }
