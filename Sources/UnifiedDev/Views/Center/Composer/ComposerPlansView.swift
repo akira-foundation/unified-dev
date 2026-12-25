@@ -5,6 +5,7 @@ struct ComposerPlansView: View {
     @Bindable var transcript: TranscriptModel
     var model: WorkspaceModel?
     var controls: ComposerControls
+    var onRefine: @MainActor () -> Void
     @Environment(AppModel.self) private var app
     @State private var plans: [PlanArtefact] = []
     @State private var source: PlanArtefact?
@@ -103,8 +104,9 @@ struct ComposerPlansView: View {
 
     private func refine() {
         guard let plan = selected else { return }
-        let draft = transcript.draft
         guard hasRefinement else { return }
+        onRefine()
+        let draft = transcript.draft
         isSubmitting = true
         Task { @MainActor in
             defer { isSubmitting = false }
