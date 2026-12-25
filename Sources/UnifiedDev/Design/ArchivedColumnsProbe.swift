@@ -5,6 +5,7 @@ import Core
 @MainActor
 enum ArchivedColumnsProbe {
     private static let harness = ProbeHarness(subject: "archived-columns")
+    private static let bannerDepth = 300
     static var isRequested: Bool { harness.isRequested }
 
     static func schedule() { Task { @MainActor in await run() } }
@@ -106,7 +107,7 @@ enum ArchivedColumnsProbe {
                 try? await Task.sleep(for: .milliseconds(600))
                 let after = await WindowCapture.read(window)
                 drawn.settled = after
-                drawn.text = (try? await WindowCapture.image(of: window)).flatMap(ProbeText.read)
+                drawn.text = (try? await WindowCapture.image(of: window)).flatMap { ProbeText.read($0, downTo: bannerDepth) }
                 var json = drawn.json
                 if case .object(var fields) = json {
                     fields["glassBefore"] = before.json
@@ -242,6 +243,7 @@ enum ArchivedColumnsProbe {
             )
 
             NotificationCenter.default.post(name: .unifieddevToggleSidebar, object: nil)
+            try? await Task.sleep(for: .milliseconds(600))
             app.openArchived(archived)
             expect(
                 await look("archived-again"), "an archived workspace after the sidebar came back",

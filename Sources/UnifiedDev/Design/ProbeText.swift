@@ -1,4 +1,5 @@
 #if DEBUG
+import Core
 import CoreGraphics
 import Vision
 
@@ -8,27 +9,29 @@ enum ProbeText {
     private static let bandOverlap = 100
     private static let enlargement = 3
 
-    static func read(_ image: CGImage) -> String? {
+    static func read(_ image: CGImage, downTo bottom: Int = .max) -> String? {
+        let bottom = min(bottom, image.height)
         var lines: [String] = []
-        for top in stride(from: 0, to: image.height, by: bandHeight - bandOverlap) {
-            guard let band = enlarged(image, from: top), let read = recognised(in: band) else { return nil }
+        for top in stride(from: 0, to: bottom, by: bandHeight - bandOverlap) {
+            let area = CGRect(x: 0, y: top, width: image.width, height: min(bandHeight, bottom - top))
+            guard let band = image.cropping(to: area) else { return nil }
+            if InkReading.of(band).ink == 0 { continue }
+            guard let large = enlarged(band), let read = recognised(in: large) else { return nil }
             lines += read
         }
         return lines.joined(separator: "\n")
     }
 
-    private static func enlarged(_ image: CGImage, from top: Int) -> CGImage? {
-        let height = min(bandHeight, image.height - top)
-        guard let band = image.cropping(to: CGRect(x: 0, y: top, width: image.width, height: height)),
-              let space = CGColorSpace(name: CGColorSpace.sRGB),
+    private static func enlarged(_ image: CGImage) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
-                data: nil, width: image.width * enlargement, height: height * enlargement,
+                data: nil, width: image.width * enlargement, height: image.height * enlargement,
                 bitsPerComponent: 8, bytesPerRow: 0, space: space,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               )
         else { return nil }
         context.interpolationQuality = .high
-        context.draw(band, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
         return context.makeImage()
     }
 
