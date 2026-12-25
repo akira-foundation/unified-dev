@@ -121,13 +121,13 @@ enum WindowFoldProbe {
         for (name, appearance) in [
             ("02-hidden-at-its-floor-light", NSAppearance.Name.aqua), ("02-hidden-at-its-floor-dark", .darkAqua),
         ] {
-            window.appearance = NSAppearance(named: appearance)
+            NSApp.appearance = NSAppearance(named: appearance)
             let hidden = await look(name)
             check(!hidden.drawsSidebar, "\(name): the hidden sidebar is drawn")
             check(abs(hidden.floor - withoutSidebar) < 1, "\(name): the floor is \(hidden.floor), wanted \(withoutSidebar)")
             check(abs(hidden.width - withoutSidebar) < 1, "\(name): the window is \(hidden.width) wide, wanted \(withoutSidebar)")
         }
-        window.appearance = nil
+        NSApp.appearance = nil
 
         toggleSidebar()
         let back = await look("03-shown-again")

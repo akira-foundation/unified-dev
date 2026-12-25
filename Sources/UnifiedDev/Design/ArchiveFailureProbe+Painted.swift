@@ -1,15 +1,50 @@
 import AppKit
 import Core
+import ScreenCaptureKit
 
 #if DEBUG
 extension ArchiveFailureProbe {
-    static func paintedShare(ofCentreIn window: NSWindow) -> Double {
-        window.layoutIfNeeded()
+    static func canReadTheScreen(of window: NSWindow) -> Bool { window.alphaValue > 0 }
+
+    static func paintedShare(ofCentreIn window: NSWindow, named name: String) async -> Double {
+        do {
+            guard let target = try await WindowCapture.own(window) else { return 0 }
+            let configuration = SCStreamConfiguration()
+            configuration.width = Int(window.frame.width)
+            configuration.height = Int(window.frame.height)
+            configuration.showsCursor = false
+            configuration.ignoreShadowsSingleWindow = true
+            let image = try await SCScreenshotManager.captureImage(
+                contentFilter: SCContentFilter(desktopIndependentWindow: target), configuration: configuration
+            )
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let file = URL(fileURLWithPath: harness.outputPath).deletingLastPathComponent()
+                .appendingPathComponent("\(name).png")
+            try bitmap.representation(using: .png, properties: [:])?.write(to: file)
+            return share(of: bitmap, inCentreOf: window)
+        } catch {
+            FileHandle.standardError.write(Data("\(name): the window could not be captured, \(error)\n".utf8))
+            return 0
+        }
+    }
+
+    static func waitUntilPainted(_ window: NSWindow, asMuchAs before: Double, named name: String) async -> Bool {
+        let clock = ContinuousClock()
+        let start = clock.now
+        var share = await paintedShare(ofCentreIn: window, named: name)
+        while share < before / 2, start.duration(to: clock.now) < .seconds(2) {
+            try? await Task.sleep(for: .milliseconds(100))
+            share = await paintedShare(ofCentreIn: window, named: name)
+        }
+        let line = "\(name): centre painted \(share), was \(before), after \(start.duration(to: clock.now))\n"
+        FileHandle.standardError.write(Data(line.utf8))
+        return share >= before / 2
+    }
+
+    private static func share(of bitmap: NSBitmapImageRep, inCentreOf window: NSWindow) -> Double {
         guard let frame = window.contentView?.superview,
               let split = window.contentView?.mainSplitView(),
-              let items = (split.delegate as? NSSplitViewController)?.splitViewItems, items.count == 3,
-              let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { return 0 }
-        frame.cacheDisplay(in: frame.bounds, to: bitmap)
+              let items = (split.delegate as? NSSplitViewController)?.splitViewItems, items.count == 3 else { return 0 }
         func span(_ item: NSSplitViewItem) -> NSRect {
             item.viewController.view.convert(item.viewController.view.bounds, to: frame)
         }
@@ -28,21 +63,6 @@ extension ArchiveFailureProbe {
         let total = counts.values.reduce(0, +)
         guard total > 0, let ground = counts.values.max() else { return 0 }
         return 1 - Double(ground) / Double(total)
-    }
-
-    static func waitUntilPainted(_ window: NSWindow, asMuchAs before: Double, after name: String) async -> Bool {
-        let clock = ContinuousClock()
-        let start = clock.now
-        var share = paintedShare(ofCentreIn: window)
-        while share < before / 2, start.duration(to: clock.now) < .seconds(8) {
-            try? await Task.sleep(for: .milliseconds(100))
-            share = paintedShare(ofCentreIn: window)
-        }
-        let responder = window.firstResponder.map { "\(type(of: $0))" } ?? "none"
-        let line = "\(name): centre painted \(share), was \(before), after \(start.duration(to: clock.now)), "
-            + "focus on \(responder), sheets \(window.sheets.count)\n"
-        FileHandle.standardError.write(Data(line.utf8))
-        return share >= before / 2
     }
 }
 #endif
