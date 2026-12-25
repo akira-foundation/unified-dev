@@ -43,8 +43,8 @@ enum FormFooterComparison {
     ) -> [[String: Any]] {
         ["light", "dark"].flatMap { scheme in
             pairs.map { pair in
-                let changed = shots["\(pair.changed)-\(scheme)"].map(grid)
-                let drawn = shots["\(pair.drawn)-\(scheme)"].map(grid)
+                let changed = shots["\(pair.changed)-\(scheme)"].map(PixelGrid.init)
+                let drawn = shots["\(pair.drawn)-\(scheme)"].map(PixelGrid.init)
                 let share = changed.flatMap { one in drawn.flatMap { PixelDifference.share(one, $0) } }
                 let same = changed.flatMap { one in drawn.map { PixelDifference.isSame(one, $0) } } ?? false
                 let row: [String: Any] = [
@@ -56,15 +56,6 @@ enum FormFooterComparison {
                 return row
             }
         }
-    }
-
-    private static func grid(_ bitmap: NSBitmapImageRep) -> PixelGrid {
-        let length = bitmap.bytesPerRow * bitmap.pixelsHigh
-        let bytes = bitmap.bitmapData.map { Array(UnsafeBufferPointer(start: $0, count: length)) } ?? []
-        return PixelGrid(
-            bytes: bytes, width: bitmap.pixelsWide, height: bitmap.pixelsHigh,
-            bytesPerRow: bitmap.bytesPerRow, bytesPerPixel: bitmap.bitsPerPixel / 8
-        )
     }
 }
 #endif
