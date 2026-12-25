@@ -97,12 +97,18 @@ extension ArchiveFailureProbe {
         if place() != before { failures.append("an agent's refused archive moved the window") }
         try FileManager.default.removeItem(at: loose)
 
+        let composer = Self.composer(in: window.contentView)
+        if composer == nil || !window.makeFirstResponder(composer) { failures.append("the composer could not take the keyboard") }
         let archiving = Task { await app.archive(workspace, deleteBranch: false) }
         await checkHeld()
+        if window.firstResponder === composer { failures.append("the composer kept the keyboard while archiving") }
         await settle("03-script-left-a-file", until: { app.pendingArchive != nil })
         _ = await archiving.value
         if !menuOffers("New Canvas") { failures.append("the menus did not come back after the archive was refused") }
         await cancel("03-script-left-a-file")
+        if composer == nil || window.firstResponder !== composer {
+            failures.append("the refused archive left the keyboard with \(String(describing: window.firstResponder))")
+        }
         try? FileManager.default.removeItem(
             at: URL(filePath: workspace.path).appendingPathComponent("left-by-the-script.txt")
         )
@@ -149,6 +155,12 @@ extension ArchiveFailureProbe {
     private static func shields(in view: NSView?) -> Int {
         guard let view else { return 0 }
         return view.subviews.reduce(view is ArchiveInteractionShield.Shield ? 1 : 0) { $0 + shields(in: $1) }
+    }
+
+    private static func composer(in view: NSView?) -> ComposerTextView? {
+        guard let view else { return nil }
+        if let composer = view as? ComposerTextView { return composer }
+        return view.subviews.lazy.compactMap { composer(in: $0) }.first
     }
 
     private static func enabledItem(_ title: String) -> (menu: NSMenu, index: Int)? {
