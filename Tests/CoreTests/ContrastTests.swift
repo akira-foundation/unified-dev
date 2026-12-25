@@ -27,8 +27,8 @@ struct ContrastTests {
     @Test("the difference is symmetric, and zero for one colour")
     func theShapeOfTheAnswer() {
         #expect(Contrast.deltaE(0x0C7A6E, 0x0C7A6E) == 0)
-        let forwards = Contrast.deltaE(PaletteInk.running.light, PaletteInk.warning.light)
-        let backwards = Contrast.deltaE(PaletteInk.warning.light, PaletteInk.running.light)
+        let forwards = Contrast.deltaE(PaletteInk.news.light, PaletteInk.warning.light)
+        let backwards = Contrast.deltaE(PaletteInk.warning.light, PaletteInk.news.light)
         #expect(abs(forwards - backwards) < 0.0001)
     }
 

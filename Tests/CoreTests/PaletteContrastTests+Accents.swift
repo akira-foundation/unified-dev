@@ -98,38 +98,8 @@ extension PaletteContrastTests {
         #expect(PaletteMeaning.warning.ink == PaletteInk.warning)
         #expect(PaletteMeaning.negative.ink == PaletteInk.negative)
         #expect(PaletteMeaning.positive.ink == PaletteInk.positive)
-        #expect(PaletteMeaning.running.ink == PaletteInk.running)
+        #expect(PaletteMeaning.news.ink == PaletteInk.news)
         #expect(PaletteMeaning.merged.ink == PaletteInk.merged)
-    }
-
-    @Test("on Multicolor a status beside running keeps its violet, since running has a hue of its own")
-    func multicolorKeepsItsHueBesideRunning() {
-        for isDark in [false, true] {
-            #expect(!Self.multicolor.ink(dark: isDark).collides(with: .running))
-            #expect(!Self.multicolor.ink(dark: isDark).stepsAside(beside: PaletteMeaning.allCases))
-            #expect(!Self.purple.ink(dark: isDark).stepsAside(beside: PaletteMeaning.allCases))
-        }
-    }
-
-    @Test("running reads apart from every notice tone, whatever the accent", arguments: everyAccent)
-    func runningIsNoNoticeTone(swatch: Swatch) {
-        for isDark in [false, true] {
-            let accent = swatch.ink(dark: isDark)
-            let running = PaletteInk.running.member(dark: isDark)
-            for tone in NoticeTone.allCases {
-                let drawn: [UInt32] = switch tone.ink {
-                case .accent: [accent.fill, accent.ink]
-                case .meaning(let meaning): [meaning.ink.member(dark: isDark)]
-                }
-                for colour in drawn {
-                    let measured = Contrast.deltaE(running, colour)
-                    #expect(
-                        measured >= AccentInk.collisionDistance,
-                        "running against the \(tone) notice on \(swatch.name), \(isDark ? "dark" : "light"): \(measured)"
-                    )
-                }
-            }
-        }
     }
 
     @Test("the text on an accent fill clears the large text floor, for every accent", arguments: everyAccent)

@@ -46,7 +46,13 @@ class BusyPulseLayerView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.masksToBounds = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(systemColoursChanged),
+            name: NSColor.systemColorsDidChangeNotification, object: nil
+        )
     }
+
+    @objc private func systemColoursChanged() { applyColors() }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }

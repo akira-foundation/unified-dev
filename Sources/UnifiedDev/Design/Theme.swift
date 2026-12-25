@@ -79,11 +79,7 @@ enum Palette {
     static let stop = Color(nsColor: .systemRed).opacity(0.85)
 
     static let warning = dynamic(PaletteInk.warning)
-    static let running = dynamic(PaletteInk.running)
-
-    static let runningNSColor = dynamicNSColor(
-        light: PaletteInk.running.light, dark: PaletteInk.running.dark
-    )
+    static let news = dynamic(PaletteInk.news)
 
     static let merged = dynamic(PaletteInk.merged)
 

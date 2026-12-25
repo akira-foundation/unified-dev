@@ -96,7 +96,7 @@ extension PaletteMeaning {
         case .warning: Palette.warning
         case .negative: Palette.negative
         case .positive: Palette.positive
-        case .running: Palette.running
+        case .news: Palette.news
         case .merged: Palette.merged
         }
     }

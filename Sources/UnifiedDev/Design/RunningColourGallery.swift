@@ -4,6 +4,8 @@ import Core
 struct RunningColourGallery: View {
     private static let states: [Mark] = [
         Mark(status: .running, name: "Working"),
+        Mark(status: .unread, name: "Unread"),
+        Mark(status: .pullRequestOpen, name: "Pull request open"),
         Mark(status: .checksPassed, name: "Checks passed"),
         Mark(status: .checksRunning, name: "Checks running"),
         Mark(status: .checksFailing, name: "Checks failing"),
@@ -136,7 +138,8 @@ struct RunningColourGallery: View {
                 .font(Typo.label)
                 .foregroundStyle(Palette.textSecondary)
             HStack(spacing: 12) {
-                swatch("running", Palette.running, PaletteInk.running)
+                swatch("running", Palette.running)
+                swatch("news", Palette.news, PaletteInk.news)
                 swatch("positive", Palette.positive, PaletteInk.positive)
                 swatch("warning", Palette.warning, PaletteInk.warning)
                 swatch("negative", Palette.negative, PaletteInk.negative)
@@ -147,7 +150,7 @@ struct RunningColourGallery: View {
         }
     }
 
-    private func swatch(_ name: String, _ colour: Color, _ ink: PaletteInk.Pair) -> some View {
+    private func swatch(_ name: String, _ colour: Color, _ ink: PaletteInk.Pair? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(colour)
@@ -155,7 +158,7 @@ struct RunningColourGallery: View {
             Text(name)
                 .font(Typo.micro)
                 .foregroundStyle(Palette.textSecondary)
-            Text(Self.hex(ink.member(dark: colorScheme == .dark)))
+            Text(ink.map { Self.hex($0.member(dark: colorScheme == .dark)) } ?? "the accent")
                 .font(Typo.codeTiny)
                 .foregroundStyle(Palette.textTertiary)
         }
