@@ -25,9 +25,9 @@ log, put on the pasteboard, or included in an error message. When a field is mis
 
 Resolve the executable through `Shell.which(_:)`, which already augments PATH for a GUI launch.
 The observed output is the shape to parse and not a version to match: the installed CLIs move
-weekly, and the Claude Code and Codex figures above were already a release behind a fortnight later.
-Two of the six are not installed on this machine, so "not installed" is a first-class state and has to look
-deliberate, not broken.
+weekly, the figures above were already behind within weeks, and Grok has since been read at 1.0.70.
+Two of the six are not installed on this machine, so "not installed" is a first-class state and has
+to look deliberate, not broken.
 
 ## Claude Code
 
@@ -102,8 +102,8 @@ SECOND segment, parse as JSON. Do NOT verify the signature and do not pretend to
 only, and the CLI is the thing that actually authenticates.
 
 Claims: `email`, `name`, `exp` (expiry, seconds since epoch), and a nested object under the key
-`https://api.openai.com/auth` holding `chatgpt_plan_type` (observed `prolite` on 2026-08-18 and
-`plus` on 2026-10-24, so it is an account's plan on a day and not a constant),
+`https://api.openai.com/auth` holding `chatgpt_plan_type` (`prolite` and `plus` have both been
+observed),
 `chatgpt_account_id`, `chatgpt_subscription_active_until`, `organizations`.
 
 So: Provider `openai`, Plan from `chatgpt_plan_type` through `AgentAccountReader.codexPlan`, which
@@ -137,8 +137,9 @@ keys, all optional, on each credential object:
 
 That shape was read once, with Grok 1.0.24. Grok 1.0.70, which replaced it on this machine, was
 measured on 2026-11-07 for where the login goes and what the CLI answers, not for the keys inside
-the file, so the list is what `AgentCatalog.decodeGrokAuth` looks for rather than a reading of the
-current version. A key it does not find leaves that fact out.
+the file, so whether the current version writes the same keys is not confirmed.
+`AgentCatalog.decodeGrokAuth` looks for these, and for `name` when there is no `first_name`, and leaves
+out any fact whose key it does not find.
 
 `key` and `refresh_token` are live credentials and must never be rendered. `refresh_token` is read
 all the same, for its presence alone: `expires_at` in the past means only that the hourly token
@@ -224,7 +225,7 @@ nothing more.
 | Variable that moves the config directory | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `GROK_HOME` |
 | Where the session lands | the login keychain, per directory (below) | `$CODEX_HOME/auth.json` | `$GROK_HOME/auth.json` |
 | Where the identity lands | `.claude.json` beside the config directory for the default account, inside it for any other | the same `auth.json` | the same `auth.json` |
-| Second session per process | yes, total isolation | yes, total isolation | yes, one home at a time; parallel processes not driven |
+| Second session per process | yes, total isolation | yes, total isolation, in file mode | yes, one home at a time; parallel processes not driven |
 | Keeps the login in the keychain | yes | no, unless its keyring mode is on | no |
 | Enumerates or switches accounts | no subcommand does either | no subcommand does either | no subcommand does either |
 
