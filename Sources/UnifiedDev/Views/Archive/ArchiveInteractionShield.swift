@@ -31,6 +31,11 @@ struct ArchiveInteractionShield: NSViewRepresentable {
             window.makeFirstResponder(self)
         }
 
+        override func viewDidHide() {
+            super.viewDidHide()
+            if let window { returnKeyboard(in: window) }
+        }
+
         private static func holder(of window: NSWindow) -> NSView? {
             if let shield = window.firstResponder as? Shield { return shield.previousResponder }
             if let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
@@ -41,17 +46,15 @@ struct ArchiveInteractionShield: NSViewRepresentable {
 
         private static func standing(in view: NSView?) -> Shield? {
             guard let view else { return nil }
-            if let shield = view as? Shield { return shield }
+            if let shield = view as? Shield, !shield.isHiddenOrHasHiddenAncestor { return shield }
             return view.subviews.lazy.compactMap { standing(in: $0) }.first
         }
 
         private func returnKeyboard(in window: NSWindow) {
-            let shieldHeldIt = window.firstResponder === self
             Task { @MainActor [weak window, weak previousResponder] in
                 guard let window else { return }
                 let other = Self.standing(in: window.contentView)
                 switch ArchiveFocus.next(
-                    shieldHeldIt: shieldHeldIt,
                     isUnclaimed: window.firstResponder === window,
                     anotherShieldStands: other != nil,
                     holderIsInWindow: previousResponder?.window === window

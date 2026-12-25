@@ -6,9 +6,9 @@ public enum ArchiveFocus {
     }
 
     public static func next(
-        shieldHeldIt: Bool, isUnclaimed: Bool, anotherShieldStands: Bool, holderIsInWindow: Bool
+        isUnclaimed: Bool, anotherShieldStands: Bool, holderIsInWindow: Bool
     ) -> Next {
-        guard shieldHeldIt, isUnclaimed else { return .unchanged }
+        guard isUnclaimed else { return .unchanged }
         if anotherShieldStands { return .otherShield }
         return holderIsInWindow ? .previousHolder : .unchanged
     }
