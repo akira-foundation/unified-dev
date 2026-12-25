@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 source Tools/probe-app.sh
 
 out="${1:-${TMPDIR:-/tmp}/unifieddev-archived-columns}"
+out="${out:a}"
 ud_claim_probe_output "$out" .archived-columns-probe
 probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns-probe.XXXXXX")"
 rm -f "$out"/*.json(N)

@@ -255,6 +255,9 @@ enum ArchivedColumnsProbe {
                 if sidebar, !app.isSidebarHidden {
                     failures.append("a sidebar the window collapsed was not taken as the owner hiding it")
                 }
+                drawsAsMuchAsHome(
+                    collapsed, than: homeAlone, "an archived workspace after the window collapsed the sidebar"
+                )
                 expect(
                     collapsed, "an archived workspace after the window collapsed the sidebar",
                     sidebar: false, inspector: false, archiveView: true

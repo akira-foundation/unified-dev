@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 source Tools/probe-app.sh
 
 out="${1:-${TMPDIR:-/tmp}/unifieddev-spend-screen}"
+out="${out:a}"
 ud_claim_probe_output "$out" .spend-screen-probe
 probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-spend-screen-probe.XXXXXX")"
 probe_app="$probe_root/Unified Dev Spend Screen Probe.app"
