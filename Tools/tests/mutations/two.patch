@@ -1,0 +1,13 @@
+diff --git a/Sources/UnifiedDev/State/AppModel.swift b/Sources/UnifiedDev/State/AppModel.swift
+index d2eb1052..2cc8cad2 100644
+--- a/Sources/UnifiedDev/State/AppModel.swift
++++ b/Sources/UnifiedDev/State/AppModel.swift
+@@ -782,7 +782,7 @@ final class AppModel {
+     }
+ 
+     var isInspectorPresented: Bool {
+-        inspectorVisibility.isPresented(hasWorkspace: selectedWorkspace != nil)
++        inspectorVisibility.isPresented(hasWorkspace: true)
+     }
+ 
+     func setInspectorVisible(_ isVisible: Bool) {

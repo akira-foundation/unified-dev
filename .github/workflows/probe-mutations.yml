@@ -1,0 +1,50 @@
+name: Probe mutations
+on:
+  push:
+    branches: [test/251-probe-mutations]
+permissions:
+  contents: read
+jobs:
+  mutate:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Archived columns, untouched
+        if: ${{ !cancelled() }}
+        run: ./Tools/archived-columns-probe.sh "$RUNNER_TEMP/e/archived-clean"
+      - name: Archived columns, untouched, again
+        if: ${{ !cancelled() }}
+        run: ./Tools/archived-columns-probe.sh "$RUNNER_TEMP/e/archived-again"
+      - name: Spend screen, untouched
+        if: ${{ !cancelled() }}
+        run: ./Tools/spend-screen-probe.sh "$RUNNER_TEMP/e/spend-clean"
+      - name: Archived columns with a transparent window has to fail
+        if: ${{ !cancelled() }}
+        run: |
+          sed 's/--window-parked/--window-hidden/' Tools/archived-columns-probe.sh > Tools/transparent.sh
+          chmod +x Tools/transparent.sh
+          ! ./Tools/transparent.sh "$RUNNER_TEMP/e/archived-transparent"
+      - name: Build the first mutation
+        if: ${{ !cancelled() }}
+        run: git apply Tools/tests/mutations/one.patch && swift build
+      - name: The unbounded archive card has to fail the archived probe
+        if: ${{ !cancelled() }}
+        run: "! ./Tools/archived-columns-probe.sh \"$RUNNER_TEMP/e/archived-one\""
+      - name: The swapped spend sentences have to fail the spend probe
+        if: ${{ !cancelled() }}
+        run: "! ./Tools/spend-screen-probe.sh \"$RUNNER_TEMP/e/spend-one\""
+      - name: Build the second mutation
+        if: ${{ !cancelled() }}
+        run: git apply -R Tools/tests/mutations/one.patch && git apply Tools/tests/mutations/two.patch && swift build
+      - name: The inspector beside an archive has to fail the archived probe
+        if: ${{ !cancelled() }}
+        run: "! ./Tools/archived-columns-probe.sh \"$RUNNER_TEMP/e/archived-two\""
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ always() }}
+        with:
+          name: evidence
+          path: ${{ runner.temp }}/e
+          retention-days: 3

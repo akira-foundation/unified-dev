@@ -1,0 +1,28 @@
+diff --git a/Sources/Core/Spend/SpendAccountsState.swift b/Sources/Core/Spend/SpendAccountsState.swift
+index 6efaa201..333fd5dd 100644
+--- a/Sources/Core/Spend/SpendAccountsState.swift
++++ b/Sources/Core/Spend/SpendAccountsState.swift
+@@ -12,8 +12,8 @@ public enum SpendAccountsState: Sendable, Equatable {
+ 
+     public var status: String? {
+         switch self {
+-        case .notRead: SpendLines.accountsNotRead
+-        case .failed: SpendLines.accountsFailed
++        case .notRead: SpendBoard.emptyLine
++        case .failed: nil
+         case .read(let lines): lines.isEmpty ? SpendBoard.emptyLine : nil
+         }
+     }
+diff --git a/Sources/UnifiedDev/Views/Archive/ArchivedWorkspaceView.swift b/Sources/UnifiedDev/Views/Archive/ArchivedWorkspaceView.swift
+index b6a993ac..d966881b 100644
+--- a/Sources/UnifiedDev/Views/Archive/ArchivedWorkspaceView.swift
++++ b/Sources/UnifiedDev/Views/Archive/ArchivedWorkspaceView.swift
+@@ -138,7 +138,7 @@ struct ArchivedWorkspaceView: View {
+             Text(sentence)
+                 .font(Typo.caption)
+                 .foregroundStyle(Palette.textSecondary)
+-                .frame(maxWidth: .infinity, alignment: .leading)
++                .fixedSize(horizontal: false, vertical: true)
+         }
+         .padding(Metrics.inset)
+         .frame(maxWidth: .infinity, alignment: .leading)
