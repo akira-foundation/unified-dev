@@ -87,19 +87,35 @@ struct SpendProbeWorld {
         _ = try await SpendIndexer(store: store, home: home).refresh()
     }
 
-    func screen(days window: SpendSpan = .week) async throws -> (board: SpendBoard, accounts: [SpendAccountLine]) {
-        let since = SpendSpan.month.start(from: Date(), calendar: .current)
+    enum DaysRead {
+        case never
+        case refused
+        case stored
+    }
+
+    func screen(_ read: DaysRead) async throws -> (board: SpendBoard, accounts: SpendAccountsState) {
+        var state = SpendDaysState()
+        switch read {
+        case .never:
+            break
+        case .refused:
+            state.apply(.failure(ProbeError.refused))
+        case .stored:
+            let since = SpendSpan.month.start(from: Date(), calendar: .current)
+            state.apply(await SpendDaysState.read(store, since: since))
+        }
         let census = try await store.setting(SpendCensus.settingKey)
             .flatMap { try? JSONDecoder().decode(SpendCensus.self, from: Data($0.utf8)) } ?? SpendCensus()
         let input = SpendBoard.Input(
-            days: try await store.spendDays(since: since),
+            days: state.days,
+            standing: state.standing,
             census: census,
             installed: [.claudeCode, .codex],
-            window: window
+            window: .week
         )
         return (
             SpendBoard.make(input),
-            try await SpendBoard.accounts(input, reading: store, defaults: defaults)
+            await SpendBoard.accountsState(input, reading: store, defaults: defaults)
         )
     }
 
@@ -141,6 +157,7 @@ struct SpendProbeWorld {
 
     enum ProbeError: Error {
         case noDefault(AgentKind)
+        case refused
     }
 }
 #endif
