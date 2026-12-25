@@ -41,6 +41,7 @@ enum FormFooterProbe {
         case conditionalFooters
         case newsHues
         case runningColour
+        case accountTwins
     }
 
     private struct Scene {
@@ -170,6 +171,7 @@ enum FormFooterProbe {
             Scene(name: "project-appear", screen: .projectAgents, start: neither, end: Shown(failure: failure)),
             Scene(name: "news-hues", screen: .newsHues, start: neither),
             Scene(name: "running-colour", screen: .runningColour, start: neither),
+            Scene(name: "account-twins", screen: .accountTwins, start: neither),
         ]
     }
 
@@ -180,6 +182,7 @@ enum FormFooterProbe {
         case .conditionalFooters: AnyView(ConditionalFootersScreen(notes: notes))
         case .newsHues: AnyView(NewsHuesScreen())
         case .runningColour: AnyView(RunningColourGallery())
+        case .accountTwins: AnyView(AccountTwinsScreen())
         }
     }
 
@@ -190,6 +193,7 @@ enum FormFooterProbe {
         case .conditionalFooters: CGSize(width: 520, height: 520)
         case .newsHues: NewsHuesScreen.size
         case .runningColour: Gallery.runningColour.size
+        case .accountTwins: AccountTwinsScreen.size
         }
     }
 

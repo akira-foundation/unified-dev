@@ -13,21 +13,30 @@ public enum AgentAccountNames {
         }
     }
 
-    public static func title(of entry: Entry, among entries: [Entry]) -> String {
+    public static func title(
+        of entry: Entry,
+        among entries: [Entry],
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) -> String {
         let name = base(of: entry)
         let twins = entries.filter {
-            $0.home.provider == entry.home.provider && base(of: $0) == name
+            $0.home.provider == entry.home.provider && base(of: $0).lowercased() == name.lowercased()
         }
         guard twins.count > 1 else { return name }
-        let qualifier = entry.home.isDefault ? "default" : entry.home.directory.lastPathComponent
+        let qualifier = AgentAccountQualifier.text(
+            for: entry.home, among: twins.map(\.home), besides: name, locale: locale, timeZone: timeZone
+        )
         return "\(name) (\(qualifier))"
     }
 
     public static func title(
         of standing: AgentAccountStanding,
-        among standings: [AgentAccountStanding]
+        among standings: [AgentAccountStanding],
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
     ) -> String {
-        title(of: entry(standing), among: standings.map(entry))
+        title(of: entry(standing), among: standings.map(entry), locale: locale, timeZone: timeZone)
     }
 
     public static func title(of home: AgentAccountHome, among standings: [AgentAccountStanding]) -> String? {
@@ -37,7 +46,7 @@ public enum AgentAccountNames {
 
     public static func spoken(of home: AgentAccountHome, among standings: [AgentAccountStanding]) -> String {
         if isGenericDefault(home, among: standings) { return "the default account" }
-        return title(of: home, among: standings) ?? home.directory.lastPathComponent
+        return title(of: home, among: standings) ?? (home.isDefault ? "the default account" : name(of: home))
     }
 
     public static func isGenericDefault(_ standing: AgentAccountStanding) -> Bool {
@@ -59,8 +68,13 @@ public enum AgentAccountNames {
 
     static func base(of entry: Entry) -> String {
         if let email = email(of: entry) { return email }
-        if entry.home.isDefault { return defaultTitle }
-        return entry.home.label.isEmpty ? entry.home.directory.lastPathComponent : entry.home.label
+        return name(of: entry.home)
+    }
+
+    static func name(of home: AgentAccountHome) -> String {
+        if home.isDefault { return defaultTitle }
+        guard home.label.isEmpty else { return home.label }
+        return AgentAccountCreation.readableName(of: home.directory.lastPathComponent)
     }
 
     private static func email(of entry: Entry) -> String? {
@@ -68,7 +82,7 @@ public enum AgentAccountNames {
         return email
     }
 
-    private static func entry(_ standing: AgentAccountStanding) -> Entry {
+    static func entry(_ standing: AgentAccountStanding) -> Entry {
         Entry(home: standing.home, identity: standing.identity)
     }
 }

@@ -125,7 +125,9 @@ public struct QuotaAccountOffer: Equatable, Sendable {
 
     static func subject(in input: Input) -> String {
         let named = input.standings.first { $0.home.id == input.current.id }
-        guard let named else { return input.current.directory.lastPathComponent }
+        guard let named else {
+            return input.current.isDefault ? "The default account" : AgentAccountNames.name(of: input.current)
+        }
         return AgentAccountNames.isGenericDefault(named)
             ? "The default account"
             : AgentAccountNames.title(of: named, among: input.standings)

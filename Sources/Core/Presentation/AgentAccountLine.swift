@@ -36,7 +36,7 @@ public struct AgentAccountLine: Sendable, Equatable {
                 warns: true
             )
         }
-        let name = AgentAccountNames.title(of: home, among: standings) ?? home.directory.lastPathComponent
+        let name = AgentAccountNames.title(of: home, among: standings) ?? AgentAccountNames.name(of: home)
 
         let isGeneric = AgentAccountNames.isGenericDefault(home, among: standings)
         let subject = isGeneric ? "The default account" : name
