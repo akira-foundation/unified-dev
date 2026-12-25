@@ -64,7 +64,7 @@ struct DiscardAlertTests {
         #expect(alert.returnKey == DiscardAlert.confirm)
     }
 
-    @Test("throwing away typed text asks the same way as the git discards, and names what is kept")
+    @Test("throwing away typed text names what is kept, and Return never throws it away")
     func typedTextAsks() {
         let cases: [(alert: DiscardAlert, title: String, confirm: String, keep: String)] = [
             (.edits(to: "hull.txt"), "Discard your edits to hull.txt?", "Discard and Reload", "Keep Editing"),
@@ -79,7 +79,7 @@ struct DiscardAlertTests {
                 DiscardAlert.Action(label: confirm, role: .destructive),
                 DiscardAlert.Action(label: keep, role: .cancel),
             ])
-            #expect(alert.returnKey?.label == confirm)
+            #expect(alert.returnKey == nil)
             #expect(alert.note == nil)
         }
     }
