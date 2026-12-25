@@ -1,16 +1,16 @@
-diff --git a/Sources/UnifiedDev/State/AppModel.swift b/Sources/UnifiedDev/State/AppModel.swift
-index d2eb1052..2cc8cad2 100644
---- a/Sources/UnifiedDev/State/AppModel.swift
-+++ b/Sources/UnifiedDev/State/AppModel.swift
-@@ -782,7 +782,7 @@ final class AppModel {
-     }
- 
-     var isInspectorPresented: Bool {
--        inspectorVisibility.isPresented(hasWorkspace: selectedWorkspace != nil)
-+        inspectorVisibility.isPresented(hasWorkspace: true)
-     }
- 
-     func setInspectorVisible(_ isVisible: Bool) {
+diff --git a/Sources/UnifiedDev/Views/RootView.swift b/Sources/UnifiedDev/Views/RootView.swift
+index 4ab5e8cb..1d9cefad 100644
+--- a/Sources/UnifiedDev/Views/RootView.swift
++++ b/Sources/UnifiedDev/Views/RootView.swift
+@@ -254,7 +254,7 @@ struct RootView: View {
+     private var columns: WindowColumns {
+         WindowColumns.resolve(
+             selection: app.selection,
+-            hasInspectorSubject: app.selectedModel != nil,
++            hasInspectorSubject: true,
+             reservesInspectorRoom: app.selectedWorkspace != nil,
+             hidesSidebar: app.isSidebarHidden,
+             hidesInspector: app.inspectorVisibility.hidesInspector,
 diff --git a/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift b/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
 index d8a7010e..9b133c01 100644
 --- a/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
