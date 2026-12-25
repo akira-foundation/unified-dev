@@ -68,7 +68,8 @@ struct SpendSourceDeduplicationTests {
 
         let sources = TranscriptSources.sources(accounts: accounts)
 
-        #expect(sources.filter { $0.provider == .claudeCode }.map(\.home) == [home.root.appending(path: ".claude")])
+        #expect(sources.filter { $0.provider == .claudeCode }.map(\.home.path)
+            == [home.root.appending(path: ".claude").path])
         #expect(TranscriptSources.aliases(accounts: accounts).map(\.home) == [linked])
     }
 
