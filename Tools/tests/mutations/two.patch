@@ -11,3 +11,17 @@ index d2eb1052..2cc8cad2 100644
      }
  
      func setInspectorVisible(_ isVisible: Bool) {
+diff --git a/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift b/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
+index d8a7010e..9b133c01 100644
+--- a/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
++++ b/Sources/UnifiedDev/Views/Spend/SpendAccountsList.swift
+@@ -7,9 +7,6 @@ struct SpendAccountsList: View {
+     @State private var opened: Set<String> = []
+ 
+     var body: some View {
+-        if let status = state.status {
+-            Text(status).settingsFootnote()
+-        }
+         ForEach(state.lines) { account in
+             DisclosureGroup(isExpanded: binding(for: account)) {
+                 ForEach(account.sessions) { session in
