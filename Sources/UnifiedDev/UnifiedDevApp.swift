@@ -69,8 +69,8 @@ struct UnifiedDevApp: App {
         if TranscriptLayoutProbe.isRequested { TranscriptLayoutProbe.schedule() }
         if CommentFocusProbe.isRequested { CommentFocusProbe.schedule() }
         if MessageArrivalProbe.isRequested { MessageArrivalProbe.schedule() }
-        if ArchiveFailureProbe.isRequested { ArchiveFailureProbe.schedule() }
         #if DEBUG
+        if ArchiveFailureProbe.isRequested { ArchiveFailureProbe.schedule() }
         if WindowFoldProbe.isRequested { WindowFoldProbe.schedule() }
         #endif
         if ArchivedColumnsProbe.isRequested { ArchivedColumnsProbe.schedule() }

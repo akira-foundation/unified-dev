@@ -34,6 +34,7 @@ struct DetailColumn: View {
     private func subagent(_ target: SubagentRunLink.Target, in workspaceID: WorkspaceID) -> some View {
         if let model = app.existingModel(for: workspaceID) {
             SubagentOutputView(model: model, target: target)
+                .heldWhileArchiving(app.isArchiving(workspaceID))
         } else {
             workspace(workspaceID)
         }
@@ -43,6 +44,7 @@ struct DetailColumn: View {
     private func crew(_ id: SessionID, in workspaceID: WorkspaceID) -> some View {
         if let model = app.existingModel(for: workspaceID) {
             CrewChatColumn(model: model, sessionID: id)
+                .heldWhileArchiving(app.isArchiving(workspaceID))
         } else {
             workspace(workspaceID)
         }
@@ -62,10 +64,7 @@ struct DetailColumn: View {
         if let model = app.existingModel(for: id) {
             let _ = SwitchTrace.mark("column.body", workspace: id)
             CenterColumnView(model: model)
-                .disabled(app.isArchiving(id))
-                .overlay {
-                    if app.isArchiving(id) { ArchiveInteractionShield() }
-                }
+                .heldWhileArchiving(app.isArchiving(id))
         } else {
             HomeView()
         }

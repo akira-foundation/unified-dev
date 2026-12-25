@@ -63,7 +63,7 @@ struct RootView: View {
                     .splitColumn(limits.inspector)
             }
             .draws(columns)
-            .navigationTitle(WindowTitleMark.decorate(app.menuWorkspace?.name ?? WindowTitleMark.defaultTitle))
+            .navigationTitle(WindowTitleMark.decorate((app.selectedWorkspace ?? app.selectedArchivedWorkspace)?.name ?? WindowTitleMark.defaultTitle))
             .toolbar(removing: WindowToolbar.showsTabs(in: app) ? .title : nil)
             .keepsToolbarGroundAtToolbarHeight()
 

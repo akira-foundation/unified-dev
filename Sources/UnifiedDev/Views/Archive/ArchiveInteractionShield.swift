@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+extension View {
+    func heldWhileArchiving(_ isArchiving: Bool) -> some View {
+        disabled(isArchiving)
+            .overlay { if isArchiving { ArchiveInteractionShield() } }
+    }
+}
+
 struct ArchiveInteractionShield: NSViewRepresentable {
     func makeNSView(context: Context) -> Shield { Shield() }
     func updateNSView(_ view: Shield, context: Context) {}

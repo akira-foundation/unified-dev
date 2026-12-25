@@ -3,7 +3,7 @@ import Core
 
 extension AppModel {
     func newCanvas() {
-        guard let workspace = selectedWorkspace else { return }
+        guard let workspace = commandedWorkspace else { return }
         let worktree = workspace.path
         let folder = (worktree as NSString).appendingPathComponent(CanvasDocumentFile.folder)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []

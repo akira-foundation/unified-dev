@@ -15,9 +15,9 @@ public enum WorkspaceMenuSubject: Hashable, Sendable {
     }
 
     public static func resolve(
-        selection: SidebarSelection, focusedRow: FocusedRow?
+        selection: SidebarSelection, focusedRow: FocusedRow?, archiving: Set<WorkspaceID> = []
     ) -> WorkspaceMenuSubject? {
-        if let id = selection.workspaceID { return .live(id) }
+        if let id = selection.workspaceID { return archiving.contains(id) ? nil : .live(id) }
         if let id = selection.archivedWorkspaceID { return .archived(id) }
         guard let focusedRow else { return nil }
         return focusedRow.isArchived ? .archived(focusedRow.id) : .live(focusedRow.id)
