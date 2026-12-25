@@ -37,6 +37,8 @@ enum OrchestratorUnaskedWrappers {
 
     static var names: Set<String> { Set(options.keys) }
 
+    static func optionsTakingAValue(of wrapper: String) -> Set<String>? { options[wrapper]?.takingAValue }
+
     static func command(of wrapper: String, _ arguments: [String]) -> [String]? {
         guard let known = options[wrapper] else { return nil }
         var index = arguments.startIndex

@@ -1659,6 +1659,18 @@ because the shell replaces those with a home directory or a command's path, and 
 in them do not change where a word begins. `sh -c`, `cd`, `git -C` and a leading
 `VAR=value` are never answered either, which is the cost of the list.
 
+**The refused verb is looked for, not only read.** `OrchestratorGitLine` reads the options git takes before
+its verb, with the value apart or after `=`, and it is the one reading both this table and the unasked
+judge below use. `OrchestratorGitRefusal` also finds the verb behind a shell keyword, inside a command
+substitution, `eval`, `trap`, `find -exec` and a nested shell, after a wrapper that
+`OrchestratorCommandWrappers` knows the options of, in what `git submodule foreach` and `git bisect run`
+start, and through an alias given to git on its own command line or in the variables set for it. A path to
+git, or its name in capitals, is still git. What is only known when the shell runs, a variable holding the
+verb or an alias already stored in a configuration, is not found, and stops for the owner like any other
+command off the list. So does a construct the parser misreads. A command nested or repeated past a fixed
+limit is refused, because it could not be read to its end. A git command whose verb only reads keeps the
+answer it had.
+
 A listed read is answered on the way in, the way a self-approved bridge tool is: no question is
 stored, nothing tells the window, and no `workspace_say` watch is spent on it. Git's own configuration
 still applies, so `diff.external` or `core.fsmonitor` in the repository's config runs under a listed

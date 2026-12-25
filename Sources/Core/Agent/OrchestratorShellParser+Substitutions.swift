@@ -33,6 +33,13 @@ extension OrchestratorShellParser {
         }
     }
 
+    mutating func dollarQuote() {
+        parsed.isPlain = false
+        guard entersSubstitutions else { return }
+        noteExpansion()
+        noteUnreadableDollar()
+    }
+
     mutating func noteParameterExpansion() {
         var cursor = index + 1
         while cursor < scalars.count, Self.parameterName.contains(scalars[cursor]) { cursor += 1 }
