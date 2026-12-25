@@ -1806,7 +1806,7 @@ struct AgentRunnerPermissionTests {
         #expect(answers(on: process).last?["response"]?["response"]?["behavior"]?.stringValue == "allow")
         #expect(await runner.pendingAsks.count == 1)
 
-        await runner.ingest(.permissionAsk(ask("refused", "echo \"$(git push)\"")))
+        await runner.ingest(.permissionAsk(ask("refused", "echo \"$(rm file)\"")))
         #expect(answers(on: process).last?["response"]?["request_id"]?.stringValue == "refused")
         #expect(answers(on: process).last?["response"]?["response"]?["behavior"]?.stringValue == "deny")
         #expect(answers(on: process).last?["response"]?["response"]?["message"]?.stringValue?
