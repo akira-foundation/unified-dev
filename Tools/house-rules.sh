@@ -759,6 +759,13 @@ while IFS= read -r file; do
   fi
 done < <(git grep --untracked -l -I -E 'footer: *\{' -- 'Sources/UnifiedDev/*.swift' || true)
 
+echo "==> every probe is run by a workflow or written down as a hand tool"
+while IFS= read -r probe; do
+  git grep --untracked -q -F "./$probe" -- '.github/workflows/*.yml' && continue
+  grep -q -F "| \`$probe\` | by hand |" docs/PROBES.md && continue
+  report "$probe is run by no workflow and docs/PROBES.md does not say it is run by hand, so nobody would notice it failing."
+done < <(git ls-files --cached --others --exclude-standard -- 'Tools/*-probe.sh' 'Tools/*-probes.sh')
+
 if [ "$findings" -gt 0 ]; then
   echo
   echo "$findings house rule violations."
