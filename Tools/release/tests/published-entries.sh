@@ -21,16 +21,20 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 range=v1.3.3..8b286355556d0e7be6d594572280424cf9cfa00d
 quick_search_scenario=fa9cad057dadc5ae8b269a908e5ffa0b760198a9
 
+remote_value() {
+  sed -nE "/^\[remote\.github\]/,\$ s/^$1 = \"([^\"]+)\"\$/\\1/p" "$real_config"
+}
+
 commits="$work/commits.git"
-git clone -q --bare --filter=tree:0 https://github.com/akira-foundation/unified-dev.git "$commits" \
+git clone -q --bare --filter=tree:0 "https://github.com/$(remote_value owner)/$(remote_value repo).git" "$commits" \
   || fail "could not clone the commits of the 1.4.0 range"
 
 entries() {
   sed -nE '/^- /{s/ \(\[[0-9a-f]{7}\]\([^)]*\)\)$//;p;}'
 }
 
-awk '/^## \[1\.3\.3\]/ { inside = 1 } inside' "$root/CHANGELOG.md" | entries | sort -u > "$work/published"
-[ -s "$work/published" ] || fail "CHANGELOG.md has no 1.3.3 section to compare against"
+awk '/^## \[/ { inside = /^## \[1\.[0-3]\./ } inside' "$root/CHANGELOG.md" | entries | sort -u > "$work/published"
+[ -s "$work/published" ] || fail "CHANGELOG.md has no section before 1.4.0 to compare against"
 
 verdict() {
   local notes repeated doubled
@@ -57,4 +61,4 @@ done < "$work/skipped"
 sed "s/^commit_parsers = \[/&{ sha = \"$quick_search_scenario\", skip = true },/" "$real_config" > "$work/scenario-skipped.toml"
 ! verdict "$work/scenario-skipped.toml" > /dev/null || fail "did not notice fa9cad05 skipped"
 
-echo "published-entries: the 1.4.0 notes repeat nothing published up to 1.3.3, list nothing twice and still list fa9cad05."
+echo "published-entries: the 1.4.0 notes repeat nothing published before 1.4.0, list nothing twice and still list fa9cad05."
