@@ -46,6 +46,8 @@ extension ArchiveFailureProbe {
         if before.tab != .chat(second.id) { failures.append("the second chat's tab could not be opened") }
         if before.draft != draft { failures.append("the second chat holds no draft to keep") }
         harness.photograph(window, named: "01-before-archiving")
+        let painted = paintedShare(ofCentreIn: window)
+        if painted < 0.02 { failures.append("the centre was empty before anything was archived") }
 
         func settle(_ name: String, until holds: () -> Bool) async {
             for _ in 0..<600 {
@@ -67,6 +69,10 @@ extension ArchiveFailureProbe {
                 failures.append("\(name): cancelling lost the workspace from the sidebar")
             }
             harness.photograph(window, named: "\(name)-cancelled")
+            if await !waitUntilPainted(window, asMuchAs: painted, after: name) {
+                failures.append("\(name): the centre was still empty 8 seconds after cancelling")
+            }
+            harness.photograph(window, named: "\(name)-settled")
         }
 
         func checkHeld() async {
