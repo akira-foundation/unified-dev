@@ -8,6 +8,7 @@ final class DictationRecorder {
     private(set) var isListening = false
     private(set) var failure: String?
     private(set) var transcript = ""
+    private(set) var locale: Locale?
 
     @ObservationIgnored private let audioEngine = AVAudioEngine()
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -63,6 +64,7 @@ final class DictationRecorder {
         }
 
         transcript = ""
+        locale = recogniser.locale
         phrases = DictationPhrases()
         self.request = request
         recognitionTask = recogniser.recognitionTask(with: request, resultHandler: Self.receiving(into: self, recordingNumber: recordingNumber))
