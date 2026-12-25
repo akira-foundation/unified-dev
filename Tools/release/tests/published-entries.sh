@@ -55,10 +55,10 @@ sed -nE 's/^  \{ sha = "([0-9a-f]{40})", skip = true \},$/\1/p' "$real_config" |
   || fail "cliff.toml skips no commit of $range"
 while IFS= read -r skipped; do
   grep -vF -- "$skipped" "$real_config" > "$work/without-rule.toml"
-  ! verdict "$work/without-rule.toml" > /dev/null || fail "did not notice the rule for $skipped removed"
+  if verdict "$work/without-rule.toml" > /dev/null; then fail "did not notice the rule for $skipped removed"; fi
 done < "$work/skipped"
 
 sed "s/^commit_parsers = \[/&{ sha = \"$quick_search_scenario\", skip = true },/" "$real_config" > "$work/scenario-skipped.toml"
-! verdict "$work/scenario-skipped.toml" > /dev/null || fail "did not notice fa9cad05 skipped"
+if verdict "$work/scenario-skipped.toml" > /dev/null; then fail "did not notice fa9cad05 skipped"; fi
 
 echo "published-entries: the 1.4.0 notes repeat nothing published before 1.4.0, list nothing twice and still list fa9cad05."
