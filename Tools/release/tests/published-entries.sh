@@ -33,11 +33,13 @@ awk '/^## \[1\.3\.3\]/ { inside = 1 } inside' "$root/CHANGELOG.md" | entries | s
 [ -s "$work/published" ] || fail "CHANGELOG.md has no 1.3.3 section to compare against"
 
 verdict() {
-  local notes repeated
+  local notes repeated doubled
   notes="$(git-cliff --offline --config "$1" --repository "$commits" --use-branch-tags --tag v1.4.0 --strip all "$range" 2>/dev/null)" \
     || { echo "git-cliff could not write the notes of $range"; return 1; }
   repeated="$(entries <<< "$notes" | sort -u | comm -12 - "$work/published")"
   [ -z "$repeated" ] || { print -r -- "the 1.4.0 notes repeat what an earlier release published:"$'\n'"$repeated"; return 1; }
+  doubled="$(entries <<< "$notes" | sort | uniq -d)"
+  [ -z "$doubled" ] || { print -r -- "the 1.4.0 notes list an entry twice:"$'\n'"$doubled"; return 1; }
   grep -qF -- "/commit/$quick_search_scenario" <<< "$notes" \
     || { echo "fa9cad05 is missing from the 1.4.0 notes, and 1.3.1 did not list it"; return 1; }
 }
@@ -55,4 +57,4 @@ done < "$work/skipped"
 sed "s/^commit_parsers = \[/&{ sha = \"$quick_search_scenario\", skip = true },/" "$real_config" > "$work/scenario-skipped.toml"
 ! verdict "$work/scenario-skipped.toml" > /dev/null || fail "did not notice fa9cad05 skipped"
 
-echo "published-entries: the 1.4.0 notes repeat nothing published up to 1.3.3 and still list fa9cad05."
+echo "published-entries: the 1.4.0 notes repeat nothing published up to 1.3.3, list nothing twice and still list fa9cad05."

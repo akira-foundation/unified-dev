@@ -244,12 +244,14 @@ A commit already published is kept out of a later section by its full sha, with 
 patch release took a cherry-pick: the original on `develop` is not in that tag's history, and merging
 the release back does not put it there, so git-cliff counts it again. Nineteen are skipped for 1.4.0,
 seven that 1.3.1 published and twelve for the nine that 1.3.2 did, three of which reached `develop` as
-two copies. `fa9cad05` is not one of them, for the reason above. A fix committed on the release branch
-itself needs no rule, provided the branch reaches `main` and `main` reaches `develop` by merge commits
-and never by a squash: the tag is then in `develop`'s history, and so is everything it published. Merge
-the last patch release back before the minor is tagged, and run `Tools/release/changelog-check.sh`
-after it. `Tools/release/tests/published-entries.sh` holds the 1.4.0 list against the real history up
-to `8b286355`, and `Tools/release/tests/changelog-check.sh` runs it.
+two copies. Ten more are the second copy of an entry new in 1.4.0, which `ca311f76` brought into
+`develop` beside the one its pull request merged. `fa9cad05` is not one of them, for the reason
+above. A fix committed on the release branch itself needs no rule, provided the branch reaches
+`main` and `main` reaches `develop` by merge commits and never by a squash: the tag is then in
+`develop`'s history, and so is everything it published. Merge the last patch release back before the
+minor is tagged, and run `Tools/release/changelog-check.sh` after it.
+`Tools/release/tests/published-entries.sh` holds the 1.4.0 list against the real history up to
+`8b286355`, and `Tools/release/tests/changelog-check.sh` runs it.
 
 A preprocessor also carries a note the owner has to read in the release itself. `ae66b779` turns
 "Give my apps priority over agents" off by default, and 1.3.1 stored nothing for on, so everyone who
