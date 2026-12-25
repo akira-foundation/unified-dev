@@ -217,7 +217,7 @@ final class TranscriptHistory {
     }
 
     private func finishRewind(_ journal: CheckpointRewind, transcript: TranscriptModel, app: AppModel, store: Store) async throws {
-        _ = try await store.completeTranscriptRewind(sessionID: transcript.session.id)
+        try await transcript.completeRewind(in: store)
         try await TurnCheckpointStore(store: store).removeAfter(
             sessionID: transcript.session.id, seq: journal.checkpoint.startSeq, cwd: transcript.cwd
         )
