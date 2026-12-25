@@ -103,10 +103,7 @@ public enum TranscriptSources {
     }
 
     public static func sources(provider home: URL) -> [TranscriptSource] {
-        [
-            source(provider: .claudeCode, home: claudeHome(home: home, environment: [:])),
-            source(provider: .codex, home: codexHome(home: home, environment: [:])),
-        ].compactMap { $0 }
+        SpendAccounts.defaultHomes(home: home).compactMap { source(provider: $0.provider, home: $0.directory) }
     }
 
     static func claudeHome(home: URL, environment: [String: String]) -> URL {

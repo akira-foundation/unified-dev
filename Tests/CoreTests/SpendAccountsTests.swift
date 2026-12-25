@@ -102,8 +102,15 @@ struct SpendAccountsTests {
         let homes = SpendAccounts.defaultHomes(home: home)
         let sources = TranscriptSources.sources(provider: home)
         #expect(homes.map(\.directory) == sources.map(\.home))
-        #expect(homes.map(\.id) == sources.map { AgentAccountHome.defaultID(for: $0.provider) })
-        let allDefault = homes.allSatisfy { $0.isDefault }
-        #expect(allDefault)
+        #expect(homes == [defaultClaude, defaultCodex])
+    }
+
+    @Test func theDefaultHomesStayPutWhenTheAppStartsWithDirectoryVariables() async {
+        await #expect(processExitsWith: .success) {
+            setenv("CLAUDE_CONFIG_DIR", "/elsewhere/claude", 1)
+            setenv("CODEX_HOME", "/elsewhere/codex", 1)
+            let paths = SpendAccounts.defaultHomes(home: URL(filePath: "/Users/someone")).map(\.directory.path)
+            precondition(paths == ["/Users/someone/.claude", "/Users/someone/.codex"], "\(paths)")
+        }
     }
 }
