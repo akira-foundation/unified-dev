@@ -90,4 +90,15 @@ struct AgentAccountTwinNamesTests {
 
         #expect(AgentAccountHome(row).createdAt == october)
     }
+
+    @Test func theCreationDateNeverMakesOneAccountTwo() {
+        let written = AccountFixture.made("client-3f2a9b1c", label: "Client", at: october)
+        let readBack = AccountFixture.made("client-3f2a9b1c", label: "Client", at: october.addingTimeInterval(0.000_000_2))
+
+        #expect(written.createdAt != readBack.createdAt)
+        #expect(written == readBack)
+        #expect(Set([written, readBack]).count == 1)
+        #expect(written != AccountFixture.made("client-0b7d5e21", label: "Client", at: october))
+        #expect(written != AccountFixture.made("client-3f2a9b1c", label: "Night", at: october))
+    }
 }

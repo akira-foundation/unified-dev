@@ -24,6 +24,19 @@ public struct AgentAccountHome: Sendable, Hashable {
         self.createdAt = createdAt
     }
 
+    public static func == (one: AgentAccountHome, other: AgentAccountHome) -> Bool {
+        one.provider == other.provider && one.id == other.id && one.directory == other.directory
+            && one.isDefault == other.isDefault && one.label == other.label
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(provider)
+        hasher.combine(id)
+        hasher.combine(directory)
+        hasher.combine(isDefault)
+        hasher.combine(label)
+    }
+
     public init(_ row: AgentAccountRow) {
         self.init(
             provider: row.provider,
