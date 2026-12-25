@@ -69,8 +69,8 @@ choice of this Mac's own login, made on purpose, runs it. `ProfileAccounts` deci
 holds, lists and reaches, and `AgentAccountLaunch` decides whether a choice may start an agent at all.
 
 An Ask chat has no project, so it skips the first step and runs the default of the profile its turn
-is pinned to, which is the active profile when the turn starts (see [The bridge](#the-bridge)). Its
-composer has no Account row, because there is no project whose choice it could change.
+is pinned to (see [The bridge](#the-bridge)). Its composer has no Account row, because there is no
+project whose choice it could change.
 `AccountScope.chat` decides which scope a chat's turns run under.
 
 Changing a profile's default does not stop a turn. The chat moves to the new account on its next
@@ -99,10 +99,10 @@ no default for that CLI they do not start until another is chosen.
 The migration is additive. Each existing account goes to the profile whose projects chose it, and to
 Unified when no project chose it or projects of more than one profile did. A profile that receives
 no account uses Unified's, so its agents run exactly as they did; one that receives an account has
-accounts of its own. A project of such a profile that chose an account left with Unified, because
-another profile's projects chose it too, loses that choice and runs its profile's default, with the
-warning the composer shows for a lost choice, or does not start until an account is chosen when the
-profile has no default for that CLI.
+accounts of its own. An account that projects of more than one profile chose stays with Unified, so a
+project of a profile with accounts of its own loses that choice. It runs its profile's default, and
+the composer shows the warning for a lost choice. When the profile has no default for that CLI, the
+project's agents do not start until an account is chosen.
 
 ### Spend and quotas
 
@@ -238,8 +238,9 @@ profile takes its rows with it. `NotificationInbox` and `InboxNotification` deci
 
 An agent calling back in through the bridge sees only its own profile: the projects, workspaces and
 chats of the profile its workspace belongs to. The owner's client sees the active profile. An Ask chat
-is pinned to the profile active when its turn starts, for that turn, so switching mid turn does not move
-what it is doing. While that turn belongs to a profile the window is not showing, `reveal` is refused,
+is pinned for the length of a turn, so switching mid turn does not move what it is doing: to the profile
+active when the owner's message starts the turn, or, when the agent starts one by itself, to the profile
+its runner was last readied in, which is the one the owner's last message there ran in. While that turn belongs to a profile the window is not showing, `reveal` is refused,
 names the profile, and leaves the window where it is. Anything in another profile is answered as if it did not exist, unless the caller may reach it. `workspace_start` and
 `project_add` name the profile they landed in. The scope and its exceptions are in
 [BRIDGE.md](BRIDGE.md), under "The profile a caller is limited to".
@@ -278,11 +279,12 @@ reachable and another that starts without messages. The agent chooses none of th
 ## In a preview scenario
 
 A scenario may declare `profiles` (`name`, `colour` as a hex string without `#`, `symbol`, and
-`accounts` and `github`, each `own` or `inherits`), name one for a project with `profile`, and open on one with
+`accounts`, `github` and `bitbucket`, each `own` or `inherits`), name one for a project with `profile`, and open on one with
 `activeProfile`. A labelled account that names a `profile` is added to it, and `isProfileDefault` makes
 it that profile's default; a labelled account that names none belongs to Unified, and the one with no
 label is this Mac's own login, which cannot name a profile. A project that names no profile
-is in Unified. `reachableProfiles` names the profiles to open to the others, and
+is in Unified. A scenario's profile that leaves `accounts` out has its own, where one made with New Profile
+uses Unified's. `reachableProfiles` names the profiles to open to the others, and
 `Tools/scenarios/profiles-reach.json` seeds an orchestrator in Unified with Akira open and Debtges closed.
 `Tools/scenarios/profiles.json` seeds Unified, Akira and Debtges with two projects
 each, Akira with two Claude Code accounts and a Codex one of its own and Debtges using Unified's, and

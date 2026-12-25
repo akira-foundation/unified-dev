@@ -1,7 +1,8 @@
 # Agent CLIs
 
-Ground truth for the Agents settings screen, read off this machine on 2026-08-18. Verified, not
-guessed. Anything not listed here should be treated as unknown rather than invented.
+Ground truth for the Agents settings screen, read off this machine on 2026-08-18, and later where a
+section gives its own date. Verified, not guessed. Anything not listed here should be treated as
+unknown rather than invented.
 
 ## Security rule
 
@@ -23,9 +24,9 @@ log, put on the pasteboard, or included in an error message. When a field is mis
 | OpenCode | `opencode` | `opencode --version` | not installed here |
 
 Resolve the executable through `Shell.which(_:)`, which already augments PATH for a GUI launch.
-The observed output is the shape to parse and not a version to match: both installed CLIs move
-weekly, and the two figures above were already a release behind a fortnight later. Two of the five
-are not installed on this machine, so "not installed" is a first-class state and has to look
+The observed output is the shape to parse and not a version to match: the installed CLIs move
+weekly, and the Claude Code and Codex figures above were already a release behind a fortnight later.
+Two of the six are not installed on this machine, so "not installed" is a first-class state and has to look
 deliberate, not broken.
 
 ## Claude Code
@@ -101,16 +102,29 @@ SECOND segment, parse as JSON. Do NOT verify the signature and do not pretend to
 only, and the CLI is the thing that actually authenticates.
 
 Claims: `email`, `name`, `exp` (expiry, seconds since epoch), and a nested object under the key
-`https://api.openai.com/auth` holding `chatgpt_plan_type` (observed `prolite`),
+`https://api.openai.com/auth` holding `chatgpt_plan_type` (observed `prolite` on 2026-08-18 and
+`plus` on 2026-10-24, so it is an account's plan on a day and not a constant),
 `chatgpt_account_id`, `chatgpt_subscription_active_until`, `organizations`.
 
-So: Provider `openai`, Plan from `chatgpt_plan_type` (title case it), Auth from `auth_mode`
+So: Provider `openai`, Plan from `chatgpt_plan_type` through `AgentAccountReader.codexPlan`, which
+names `prolite` "Pro 5x", `pro` "Pro 20x" and `self_serve_business_prolite` "Business Premium" and
+title cases anything else, so `plus` reads as "Plus", Auth from `auth_mode`
 (`chatgpt` reads as "ChatGPT login", `apikey` as "API key"), Account from `email`.
 
 `exp` is not read as the state of the session, and nothing read from this file is. The token it
 dates lasts about an hour and the CLI refreshes it silently, so reading it said the session had
 expired under a session that worked. Whether a login still stands is asked of the CLI itself,
 through `codex login status`, and the answer is what the account card shows.
+
+That file is only where the login lives in Codex's file mode. The CLI has other auth storage modes,
+which keep it in the system keychain, and `codex doctor` prints the one in use as
+`auth storage mode`, `File` on this machine on 2026-10-24. Unified Dev does not run it to find out:
+`CodexAuthStorageMode` reads `~/.codex/config.toml` for `cli_auth_credentials_store` and
+`features.secret_auth_storage`. With neither set it is file mode; any value but `file` for the first
+or `false` for the second, or a mention of either it cannot place, counts as the keychain. In that
+mode a separate `CODEX_HOME` does not keep a login apart, so no second account is offered. The
+keychain modes have not been driven here, so how they behave is unmeasured. See
+[A second account per process](#a-second-account-per-process).
 
 Config file: `~/.codex/config.toml`. Login command: `codex login`.
 
@@ -120,6 +134,11 @@ Account facts live in `~/.grok/auth.json`, a map of issuer keys to credential ob
 keys, all optional, on each credential object:
 
 - `email`, `first_name`, `auth_mode`, `expires_at`
+
+That shape was read once, with Grok 1.0.24. Grok 1.0.70, which replaced it on this machine, was
+measured on 2026-11-07 for where the login goes and what the CLI answers, not for the keys inside
+the file, so the list is what `AgentCatalog.decodeGrokAuth` looks for rather than a reading of the
+current version. A key it does not find leaves that fact out.
 
 `key` and `refresh_token` are live credentials and must never be rendered. `refresh_token` is read
 all the same, for its presence alone: `expires_at` in the past means only that the hourly token
