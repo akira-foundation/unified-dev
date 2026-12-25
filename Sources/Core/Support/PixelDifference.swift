@@ -25,7 +25,7 @@ public enum PixelDifference {
               first.bytesPerPixel == second.bytesPerPixel, first.bytesPerPixel > 0, first.width > 0, first.height > 0,
               fits(first), fits(second) else { return nil }
         var differing = 0
-        for row in 0..<first.height {
+        for row in 0..<first.height where !matches(first, second, row: row) {
             for column in 0..<first.width
             where differs(first, second, at: (row, column), tolerance: tolerance) {
                 differing += 1
@@ -41,6 +41,17 @@ public enum PixelDifference {
 
     private static func fits(_ grid: PixelGrid) -> Bool {
         grid.bytesPerRow >= grid.width * grid.bytesPerPixel && grid.bytes.count >= grid.bytesPerRow * grid.height
+    }
+
+    private static func matches(_ first: PixelGrid, _ second: PixelGrid, row: Int) -> Bool {
+        first.bytes.withUnsafeBytes { one in
+            second.bytes.withUnsafeBytes { other in
+                guard let left = one.baseAddress, let right = other.baseAddress else { return false }
+                return memcmp(
+                    left + row * first.bytesPerRow, right + row * second.bytesPerRow, first.width * first.bytesPerPixel
+                ) == 0
+            }
+        }
     }
 
     private static func differs(

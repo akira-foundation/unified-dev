@@ -13,10 +13,6 @@
 # The screen has to be unlocked. ScreenCaptureKit refuses a locked session with
 # SCStreamErrorDomain -3811, every reading comes back unread, and the probe fails saying so rather
 # than reporting a green it did not measure.
-#
-# A copy of the bundle is no use here: a bundle LaunchServices has not installed opens with no
-# connection to the window server and draws nothing at all, which lsappinfo reports as
-# !cgsConnection.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

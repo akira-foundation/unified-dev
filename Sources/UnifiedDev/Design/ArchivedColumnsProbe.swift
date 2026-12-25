@@ -1,6 +1,7 @@
 import AppKit
 import Core
 
+#if DEBUG
 @MainActor
 enum ArchivedColumnsProbe {
     private static let harness = ProbeHarness(subject: "archived-columns")
@@ -57,7 +58,12 @@ enum ArchivedColumnsProbe {
                     + (Bundle.main.bundleIdentifier ?? "nothing")
             )
         }
-        let (window, content) = await harness.window()
+        let window = await harness.columnsWindow()
+        guard let content = window.contentView else { harness.fail("the window has no content") }
+        GalleryOffscreen.park(window)
+        await harness.resize(window)
+        window.alphaValue = 1
+        ProbeHarness.buildAccessibilityTree()
         guard let app = ProbeHarness.appModel, let store = app.store else { harness.fail("no app store") }
         app.isInspectorVisible = true
         for _ in 0..<200 where !app.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
@@ -206,15 +212,17 @@ enum ArchivedColumnsProbe {
             if centrelessSamples > 0 {
                 failures.append("hiding the sidebar took the centre column away for \(centrelessSamples) of \(samples) samples")
             }
+            let whileHiding = await look("archived-while-hiding")
             expect(
-                await look("archived-while-hiding"),
-                "an archived workspace with the sidebar hidden",
+                whileHiding, "an archived workspace with the sidebar hidden",
                 sidebar: false, inspector: false, archiveView: true
             )
 
             app.selection = .home
+            let homeAlone = await look("home")
+            drawsAsMuchAsHome(whileHiding, than: homeAlone, "an archived workspace with the sidebar hidden")
             expect(
-                await look("home"), "Home with the sidebar hidden",
+                homeAlone, "Home with the sidebar hidden",
                 sidebar: false, inspector: false, archiveView: false
             )
 
@@ -225,9 +233,16 @@ enum ArchivedColumnsProbe {
             )
 
             NotificationCenter.default.post(name: .unifieddevToggleSidebar, object: nil)
-            app.openArchived(archived)
             expect(
-                await look("archived-again"), "an archived workspace after the sidebar came back",
+                await look("live-with-the-sidebar-back"), "a live workspace after the sidebar came back",
+                sidebar: sidebar, inspector: true, archiveView: false
+            )
+
+            app.openArchived(archived)
+            let cameBack = await look("archived-again")
+            drawsAsMuchAsHome(cameBack, than: fromHome, "an archived workspace after the sidebar came back")
+            expect(
+                cameBack, "an archived workspace after the sidebar came back",
                 sidebar: sidebar, inspector: false, archiveView: true
             )
 
@@ -240,6 +255,9 @@ enum ArchivedColumnsProbe {
                 if sidebar, !app.isSidebarHidden {
                     failures.append("a sidebar the window collapsed was not taken as the owner hiding it")
                 }
+                drawsAsMuchAsHome(
+                    collapsed, than: homeAlone, "an archived workspace after the window collapsed the sidebar"
+                )
                 expect(
                     collapsed, "an archived workspace after the window collapsed the sidebar",
                     sidebar: false, inspector: false, archiveView: true
@@ -260,3 +278,4 @@ enum ArchivedColumnsProbe {
     }
 
 }
+#endif

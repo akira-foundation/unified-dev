@@ -74,8 +74,8 @@ struct UnifiedDevApp: App {
         if ArchiveFailureProbe.isRequested { ArchiveFailureProbe.schedule() }
         #if DEBUG
         if WindowFoldProbe.isRequested { WindowFoldProbe.schedule() }
-        #endif
         if ArchivedColumnsProbe.isRequested { ArchivedColumnsProbe.schedule() }
+        #endif
         if UnboundedHeightProbe.isRequested { UnboundedHeightProbe.schedule() }
         if ToolbarBandProbe.isRequested { ToolbarBandProbe.schedule() }
         if StreamingRenderingProbe.isRequested { StreamingRenderingProbe.schedule() }

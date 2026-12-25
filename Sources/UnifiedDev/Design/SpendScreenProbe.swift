@@ -36,26 +36,35 @@ enum SpendScreenProbe {
             FileHandle.standardError.write(Data("\(error)\n".utf8))
             exit(1)
         }
-        var written = 0
-        var wanted = 0
-        for (name, screen) in made {
-            for scheme in [ColorScheme.light, .dark] {
-                wanted += 1
-                if await shoot(screen, scheme: scheme, named: "\(name)-\(scheme)") { written += 1 }
+        var complaints: [String] = []
+        for scheme in [ColorScheme.light, .dark] {
+            var shots: [String: NSBitmapImageRep] = [:]
+            for (name, screen) in made {
+                shots[name] = await shoot(body(of: screen), size: size, scheme: scheme, named: "\(name)-\(scheme)")
+                if shots[name] == nil { complaints.append("\(name)-\(scheme) was not written") }
             }
+            complaints += checkScreens(
+                notRead: shots[Scenario.notRead.rawValue], failed: shots[Scenario.failed.rawValue], scheme: scheme
+            )
+            complaints += await checkAccountsSection(scheme: scheme)
         }
-        FileHandle.standardError.write(Data("wrote \(written) of \(wanted)\n".utf8))
-        exit(written == wanted ? 0 : 1)
+        for complaint in complaints { FileHandle.standardError.write(Data((complaint + "\n").utf8)) }
+        FileHandle.standardError.write(Data("wrote to \(directory), \(complaints.count) complaints\n".utf8))
+        exit(complaints.isEmpty ? 0 : 1)
     }
 
     private static let size = CGSize(width: 900, height: 1900)
 
-    private typealias Screen = (board: SpendBoard, accounts: [SpendAccountLine])
+    private typealias Screen = (board: SpendBoard, accounts: SpendAccountsState)
 
-    private static func shoot(_ screen: Screen, scheme: ColorScheme, named name: String) async -> Bool {
-        let host = NSHostingController(rootView: SpendScreenBody(
-            board: screen.board, accounts: .read(screen.accounts), span: .constant(.week)
-        )
+    private static func body(of screen: Screen) -> some View {
+        SpendScreenBody(board: screen.board, accounts: screen.accounts, span: .constant(.week))
+    }
+
+    static func shoot(
+        _ view: some View, size: CGSize, scheme: ColorScheme, named name: String
+    ) async -> NSBitmapImageRep? {
+        let host = NSHostingController(rootView: view
             .environment(\.colorScheme, scheme)
             .transaction { $0.disablesAnimations = true }
             .frame(width: size.width, height: size.height))
@@ -72,20 +81,20 @@ enum SpendScreenProbe {
         host.view.displayIfNeeded()
         guard let bitmap = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds),
               let context = NSGraphicsContext(bitmapImageRep: bitmap)
-        else { return false }
+        else { return nil }
         if host.view.isFlipped {
             context.cgContext.translateBy(x: 0, y: size.height)
             context.cgContext.scaleBy(x: 1, y: -1)
         }
         host.view.layer?.render(in: context.cgContext)
         context.flushGraphics()
-        guard let drawn = bitmap.representation(using: .png, properties: [:]) else { return false }
+        guard let drawn = bitmap.representation(using: .png, properties: [:]) else { return nil }
         do {
             try drawn.write(to: URL(filePath: directory + "/" + name + ".png"))
-            return true
+            return bitmap
         } catch {
             FileHandle.standardError.write(Data("\(name): \(error)\n".utf8))
-            return false
+            return nil
         }
     }
 
@@ -95,7 +104,8 @@ enum SpendScreenProbe {
             let world = try SpendProbeWorld(at: directory + "/world-" + scenario.rawValue)
             try await scenario.populate(world)
             try await world.index()
-            made.append((scenario.rawValue, try await world.screen()))
+            let read = try await world.screen()
+            made.append((scenario.rawValue, (read.board, scenario.state(reading: read.accounts))))
         }
         return made
     }
@@ -106,6 +116,16 @@ enum SpendScreenProbe {
         case one
         case two
         case history
+        case notRead
+        case failed
+
+        func state(reading lines: [SpendAccountLine]) -> SpendAccountsState {
+            switch self {
+            case .notRead: .notRead
+            case .failed: .failed
+            case .noAccounts, .empty, .one, .two, .history: .read(lines)
+            }
+        }
 
         func populate(_ world: SpendProbeWorld) async throws {
             let claude = try world.defaultHome(.claudeCode)
@@ -118,7 +138,7 @@ enum SpendScreenProbe {
             try world.claude(250_000, in: claude, project: "lantern", on: today, as: "default-lantern")
             try world.codex(200_000, in: codex, project: "billing", on: today, as: "default-billing")
             switch self {
-            case .noAccounts, .empty:
+            case .noAccounts, .empty, .notRead, .failed:
                 break
             case .one:
                 let client = try await world.createAccount(.claudeCode, label: "Client")

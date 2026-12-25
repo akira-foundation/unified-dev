@@ -1,6 +1,7 @@
 import AppKit
 import Core
 
+#if DEBUG
 extension ArchivedColumnsProbe {
     struct Fixture {
         var archived: Workspace
@@ -65,3 +66,4 @@ extension ArchivedColumnsProbe {
         "-c", "commit.gpgsign=false",
     ]
 }
+#endif

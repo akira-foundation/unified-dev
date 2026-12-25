@@ -418,6 +418,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Check an archived workspace keeps the window drawing
+        timeout-minutes: 6
+        run: ./Tools/archived-columns-probe.sh "$RUNNER_TEMP/archived-columns-probe"
+
+      - name: Check the spend screen says when the accounts were not read
+        timeout-minutes: 5
+        run: ./Tools/spend-screen-probe.sh "$RUNNER_TEMP/spend-screen-probe"
+
+      - name: Keep the archived columns readings and the spend photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: archived-columns-and-spend-probes
+          path: |
+            ${{ runner.temp }}/archived-columns-probe/*.json
+            ${{ runner.temp }}/spend-screen-probe/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Check the setting up mark follows the terminal
         timeout-minutes: 6
         run: ./Tools/start-hold-probe.sh "$RUNNER_TEMP/start-hold-probe"
