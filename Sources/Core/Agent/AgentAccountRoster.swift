@@ -9,6 +9,8 @@ public struct AgentAccountStanding: Sendable, Hashable {
 
     public var isolationIsGuaranteed: Bool { isolationDoubt == nil }
 
+    public var isPresent: Bool { directoryExists || home.isDefault }
+
     public func reporting(_ answers: [AgentAccountID: AgentAccountLiveness.CliReport]) -> AgentAccountStanding {
         AgentAccountStanding(
             home: home,

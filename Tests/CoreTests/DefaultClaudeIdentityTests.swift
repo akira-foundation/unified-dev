@@ -31,10 +31,6 @@ struct DefaultClaudeIdentityTests {
             .first { $0.provider == .claudeCode })
     }
 
-    private func email(of account: AgentAccountHome) -> String? {
-        AgentAccountIdentities.read([account])[account.id]?.email
-    }
-
     @Test func theCliOwnDirectoryKeepsItsIdentityBesideItInTheHome() throws {
         let home = try Home()
         let own = try home.directory(".claude")
@@ -44,6 +40,6 @@ struct DefaultClaudeIdentityTests {
         let account = try defaultClaude(home: home.url)
 
         #expect(account.identityPath == home.url.appending(path: ".claude.json"))
-        #expect(email(of: account) == "home@identity.example")
+        #expect(AccountFixture.identityOnDisk(of: account).email == "home@identity.example")
     }
 }
