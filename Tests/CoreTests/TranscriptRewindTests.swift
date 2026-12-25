@@ -39,6 +39,8 @@ struct TranscriptRewindTests {
         try await store.saveCheckpointRewind(journal)
         let restored = try await store.completeTranscriptRewind(sessionID: session.id)
         #expect(restored == "An existing draft\n\n" + delivery.body)
+        let settled = StoredDraft.settled(restored, over: "An existing draft", typed: "An existing draft, finished")
+        #expect(settled == "An existing draft, finished\n\n" + delivery.body)
         #expect(try await store.messages(sessionID: session.id).map(\.seq) == [0])
         #expect(try await store.delivery(id: delivery.id)?.state == .accepted)
         #expect(try await store.pendingDeliveries(sessionID: session.id).isEmpty)
