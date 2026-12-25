@@ -6,13 +6,35 @@ public struct AgentAccountHome: Sendable, Hashable {
     public let directory: URL
     public let isDefault: Bool
     public let label: String
+    public let createdAt: Date?
 
-    public init(provider: AgentKind, id: AgentAccountID, directory: URL, isDefault: Bool, label: String = "") {
+    public init(
+        provider: AgentKind,
+        id: AgentAccountID,
+        directory: URL,
+        isDefault: Bool,
+        label: String = "",
+        createdAt: Date? = nil
+    ) {
         self.provider = provider
         self.id = id
         self.directory = directory
         self.isDefault = isDefault
         self.label = label
+        self.createdAt = createdAt
+    }
+
+    public static func == (one: AgentAccountHome, other: AgentAccountHome) -> Bool {
+        one.provider == other.provider && one.id == other.id && one.directory == other.directory
+            && one.isDefault == other.isDefault && one.label == other.label
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(provider)
+        hasher.combine(id)
+        hasher.combine(directory)
+        hasher.combine(isDefault)
+        hasher.combine(label)
     }
 
     public init(_ row: AgentAccountRow) {
@@ -21,7 +43,8 @@ public struct AgentAccountHome: Sendable, Hashable {
             id: row.id,
             directory: URL(filePath: row.directory, directoryHint: .isDirectory),
             isDefault: row.isDefault,
-            label: row.label
+            label: row.label,
+            createdAt: row.createdAt
         )
     }
 

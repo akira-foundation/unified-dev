@@ -39,6 +39,7 @@ enum FormFooterProbe {
         case profileSheetEnd
         case projectAgents
         case conditionalFooters
+        case accountTwins
     }
 
     private struct Scene {
@@ -166,6 +167,7 @@ enum FormFooterProbe {
             Scene(name: "project-none", screen: .projectAgents, start: neither),
             Scene(name: "project-failure", screen: .projectAgents, start: Shown(failure: failure)),
             Scene(name: "project-appear", screen: .projectAgents, start: neither, end: Shown(failure: failure)),
+            Scene(name: "account-twins", screen: .accountTwins, start: neither),
         ]
     }
 
@@ -174,6 +176,7 @@ enum FormFooterProbe {
         case .profileSheet, .profileSheetEnd: AnyView(ProfileSheetScreen(notes: notes))
         case .projectAgents: AnyView(ProjectAgentsScreen(notes: notes))
         case .conditionalFooters: AnyView(ConditionalFootersScreen(notes: notes))
+        case .accountTwins: AnyView(AccountTwinsScreen())
         }
     }
 
@@ -182,6 +185,7 @@ enum FormFooterProbe {
         case .profileSheet, .profileSheetEnd: CGSize(width: ProfileSheetMetrics.width, height: ProfileSheetMetrics.editHeight)
         case .projectAgents: CGSize(width: 620, height: 340)
         case .conditionalFooters: CGSize(width: 520, height: 520)
+        case .accountTwins: AccountTwinsScreen.size
         }
     }
 
