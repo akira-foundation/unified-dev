@@ -49,6 +49,42 @@ public struct DiscardAlert: Equatable, Sendable {
         )
     }
 
+    public static func edits(to filename: String) -> DiscardAlert {
+        asking(
+            "Discard your edits to \(filename)?",
+            losing: "The file on disk replaces what you typed.",
+            confirm: "Discard and Reload",
+            keep: "Keep Editing"
+        )
+    }
+
+    public static let diffEdit = asking(
+        DiffEdit.Discard.title,
+        losing: DiffEdit.Discard.message,
+        confirm: DiffEdit.Discard.confirmLabel,
+        keep: DiffEdit.Discard.cancelLabel
+    )
+
+    public static func comment(_ question: ReviewCommentDiscard) -> DiscardAlert {
+        asking(
+            question.title,
+            losing: question.message,
+            confirm: question.confirmLabel,
+            keep: question.cancelLabel
+        )
+    }
+
+    private static func asking(
+        _ title: String, losing message: String, confirm: String, keep: String
+    ) -> DiscardAlert {
+        DiscardAlert(
+            title: title,
+            message: message,
+            note: nil,
+            actions: [Action(label: confirm, role: .destructive), Action(label: keep, role: .cancel)]
+        )
+    }
+
     public static func file(_ file: ChangedFile, base: String, hasDraft: Bool) -> DiscardAlert {
         DiscardAlert(
             title: FileBarControls.discardQuestion(path: file.path),

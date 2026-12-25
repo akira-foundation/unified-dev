@@ -45,7 +45,7 @@ struct HunkBandRefusalTests {
         #expect(HunkDiscard.availability(
             file: modified, ignoringWhitespace: false, blocker: nil, hasUnsavedEdits: true,
             staged: .divergesFromTheWorktree
-        ) == .disabled(HunkDiscard.draftIsOpen))
+        ) == .disabled(UnsavedEdits.refusal(filename: "a.txt")))
     }
 
     @Test("only an added line that decoded with a replacement character can be one that is not UTF-8")

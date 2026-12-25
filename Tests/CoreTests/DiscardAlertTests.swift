@@ -64,11 +64,43 @@ struct DiscardAlertTests {
         #expect(alert.returnKey == DiscardAlert.confirm)
     }
 
+    @Test("throwing away typed text asks the same way as the git discards, and names what is kept")
+    func typedTextAsks() {
+        let cases: [(alert: DiscardAlert, title: String, confirm: String, keep: String)] = [
+            (.edits(to: "hull.txt"), "Discard your edits to hull.txt?", "Discard and Reload", "Keep Editing"),
+            (.diffEdit, "Discard these edits?", "Discard", "Keep Editing"),
+            (.comment(.writing), "Discard this comment?", "Discard", "Keep Writing"),
+            (.comment(.rewriting), "Discard this rewrite?", "Discard", "Keep Editing"),
+        ]
+
+        for (alert, title, confirm, keep) in cases {
+            #expect(alert.title == title)
+            #expect(alert.actions == [
+                DiscardAlert.Action(label: confirm, role: .destructive),
+                DiscardAlert.Action(label: keep, role: .cancel),
+            ])
+            #expect(alert.returnKey?.label == confirm)
+            #expect(alert.note == nil)
+        }
+    }
+
+    @Test("each one still says what is lost")
+    func typedTextSaysWhatIsLost() {
+        #expect(DiscardAlert.edits(to: "hull.txt").body == "The file on disk replaces what you typed.")
+        #expect(DiscardAlert.diffEdit.body == "The file is not changed, and what you typed is not kept.")
+        #expect(DiscardAlert.comment(.writing).body == ReviewCommentDiscard.writing.message)
+        #expect(DiscardAlert.comment(.rewriting).body == ReviewCommentDiscard.rewriting.message)
+    }
+
     @Test("no alert says there is no undo, because the destructive button already does")
     func noUndoWordingIsGone() {
         let alerts = [
             DiscardAlert.file(file, base: "main", hasDraft: true),
             DiscardAlert.file(ChangedFile(path: "notes.txt", change: .untracked), base: "main", hasDraft: false),
+            DiscardAlert.edits(to: "hull.txt"),
+            DiscardAlert.diffEdit,
+            DiscardAlert.comment(.writing),
+            DiscardAlert.comment(.rewriting),
         ] + [HunkDiscard.Staged.clean, .holdsTheHunk, .holdsAnotherVersion, .unreadable, .divergesFromTheWorktree]
             .map { DiscardAlert.hunk(hunk, path: "src/hull.txt", staged: $0) }
 
