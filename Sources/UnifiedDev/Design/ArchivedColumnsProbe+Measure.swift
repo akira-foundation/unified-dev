@@ -1,6 +1,7 @@
 import AppKit
 import Core
 
+#if DEBUG
 extension ArchivedColumnsProbe {
     static func measure(_ window: NSWindow) -> Drawn {
         let found = identifiers(in: window.contentView)
@@ -56,3 +57,4 @@ extension ArchivedColumnsProbe {
         return result
     }
 }
+#endif

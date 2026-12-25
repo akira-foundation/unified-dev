@@ -1,60 +1,39 @@
 #!/bin/zsh
-# Runs the archived selection column regression in this worktree's preview app,
-# off screen, against a fixture it creates and removes again.
-#
-#   make preview && ./Tools/archived-columns-probe.sh
-#
-# A NavigationSplitView only says which of its columns are on screen once it has
-# drawn in a real window, so this opens one with `open -g` and reads the split
-# items behind it. A copy of the bundle is no use here: a bundle LaunchServices
-# has not installed opens with no connection to the window server and draws
-# nothing at all, which lsappinfo reports as !cgsConnection.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source Tools/probe-app.sh
 
-[ -f .build/preview/identity.env ] || {
-  echo "No preview app in this worktree. Run make preview first." >&2
-  exit 1
-}
-app_path="$(sed -n 's/^app_path=//p' .build/preview/identity.env)"
-[ -d "$app_path" ] || { echo "$app_path is missing. Run make preview again." >&2; exit 1; }
-if [ -n "$(find Sources -type f -newer "$app_path/Contents/MacOS/UnifiedDev" -print -quit)" ]; then
-  echo "The preview app is older than the sources. Run make preview again." >&2
+out="${1:-${TMPDIR:-/tmp}/unifieddev-archived-columns}"
+ud_claim_probe_output "$out" .archived-columns-probe
+probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns-probe.XXXXXX")"
+rm -f "$out"/*.json(N)
+
+typeset -A waiters
+for name available size in wide 4000 1600x900 narrow 600 860x700; do
+  root="$probe_root/$name"
+  app="$root/Unified Dev Archived Columns $name.app"
+  mkdir -p "$root"
+  ud_assemble_probe_app "$app" "archived-columns-probe-$name" --archived-columns-probe
+  open -g -n -W -a "$app" --env "UD_PREVIEW_ROOT=$root" --env "UD_DB_PATH=$root/probe.sqlite" \
+    --env "UD_WORKSPACES_ROOT=$root/workspaces" --env "UD_TRANSCRIPT_HOME=$root/transcripts" \
+    --stdout "$root/probe.stdout" --stderr "$root/probe.log" \
+    --args --archived-columns-probe "$out/$name.json" --window-available-width "$available" \
+    --window-size "$size" --window-hidden \
+    -onboarding.completed YES -ApplePersistenceIgnoreState YES -preview.holdsSeededQuotas YES &
+  waiters[$name]=$!
+done
+
+failed=()
+for name in wide narrow; do
+  root="$probe_root/$name"
+  ud_wait_for_probe "$waiters[$name]" "$root/Unified Dev Archived Columns $name.app" "$root/probe.log" 150 \
+    || failed+=("$name")
+  cat "$root/probe.log" || true
+  /usr/bin/python3 -I -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("passed") else 1)' \
+    "$out/$name.json" || failed+=("$name")
+done
+if (( $#failed )); then
+  echo "The archived columns probe failed for ${(u)failed}; reports: $out, evidence: $probe_root" >&2
   exit 1
 fi
-
-probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns.XXXXXX")"
-
-python3 - "$app_path" "$probe_root" <<'PY'
-import json
-import pathlib
-import subprocess
-import sys
-import time
-
-app, root = sys.argv[1:]
-binary = pathlib.Path(app, 'Contents/MacOS/UnifiedDev')
-if b'archived-columns' not in binary.read_bytes():
-    raise SystemExit('The preview app predates this probe. Run make preview again.')
-failed = []
-for case, width, size in (('wide', '4000', '1600x900'), ('narrow', '600', '860x700')):
-    report = pathlib.Path(root, f'{case}.json')
-    subprocess.run(
-        ['open', '-g', '-n', '-a', app,
-         '--args', '--archived-columns-probe', str(report),
-         '--window-available-width', width, '--window-size', size, '--window-hidden'],
-        timeout=300, check=False,
-    )
-    for _ in range(300):
-        if report.exists():
-            break
-        time.sleep(1)
-    text = report.read_text() if report.exists() else ''
-    print(f'== {case} (available {width}pt, window {size})')
-    print(text or 'the probe wrote no report')
-    if not text or not json.loads(text).get('passed'):
-        failed.append(case)
-if failed:
-    raise SystemExit(f'the archived columns probe failed in {", ".join(failed)}; evidence: {root}')
-print(f'Probe evidence: {root}')
-PY
+rm -rf "$probe_root"

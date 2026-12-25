@@ -1,6 +1,7 @@
 import AppKit
 import Core
 
+#if DEBUG
 @MainActor
 enum ArchivedColumnsProbe {
     private static let harness = ProbeHarness(subject: "archived-columns")
@@ -57,7 +58,11 @@ enum ArchivedColumnsProbe {
                     + (Bundle.main.bundleIdentifier ?? "nothing")
             )
         }
-        let (window, content) = await harness.window()
+        let window = await harness.columnsWindow()
+        guard let content = window.contentView else { harness.fail("the window has no content") }
+        GalleryOffscreen.park(window)
+        await harness.resize(window)
+        window.alphaValue = 1
         guard let app = ProbeHarness.appModel, let store = app.store else { harness.fail("no app store") }
         app.isInspectorVisible = true
         for _ in 0..<200 where !app.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
@@ -260,3 +265,4 @@ enum ArchivedColumnsProbe {
     }
 
 }
+#endif

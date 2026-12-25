@@ -79,7 +79,7 @@ struct ProbeHarness {
         fail("no window to probe")
     }
 
-    private func resize(_ window: NSWindow) async {
+    func resize(_ window: NSWindow) async {
         guard let raw = Self.value(for: "--window-size") else { return }
         guard let size = ProbeStats.windowSize(raw) else {
             fail("--window-size wants WxH, as in 1440x900, and was given \(raw)")
