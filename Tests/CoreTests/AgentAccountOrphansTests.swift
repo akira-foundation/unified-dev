@@ -64,6 +64,7 @@ struct AgentAccountOrphansTests {
 
         #expect(found.map(\.provider) == [.claudeCode])
         #expect(found.map(\.id) == [AgentAccountID("left")])
+        #expect(found.allSatisfy { $0.createdAt != nil })
     }
 
     @Test func withoutAnAccountsRootThereAreNoOrphans() {

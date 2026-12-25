@@ -28,6 +28,22 @@ enum AccountFixture {
         )
     }
 
+    static func made(
+        _ identifier: String,
+        label: String = "",
+        at added: Date? = nil,
+        provider: AgentKind = .claudeCode
+    ) -> AgentAccountHome {
+        AgentAccountHome(
+            provider: provider,
+            id: AgentAccountID(identifier),
+            directory: URL(filePath: "/support/\(provider.rawValue)/\(identifier)", directoryHint: .isDirectory),
+            isDefault: false,
+            label: label,
+            createdAt: added
+        )
+    }
+
     static var defaultClaude: AgentAccountHome { AgentAccountHome.defaultHome(for: .claudeCode, home: user)! }
     static var defaultCodex: AgentAccountHome { AgentAccountHome.defaultHome(for: .codex, home: user)! }
     static var work: AgentAccountHome { extra("work") }

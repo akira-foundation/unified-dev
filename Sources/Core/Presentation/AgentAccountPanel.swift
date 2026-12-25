@@ -138,11 +138,19 @@ public struct AgentAccountPanel: Sendable, Equatable {
         timeZone: TimeZone = .current
     ) -> AgentAccountPanel {
         let mine = standings.filter { $0.home.provider == provider }
+        let saved = mine.map(AgentAccountNames.entry)
+        let unfinished = orphans.filter { $0.provider == provider }
+            .map { AgentAccountNames.Entry(home: $0, identity: nil) }
         return AgentAccountPanel(
             provider: provider,
             rows: mine.map {
                 row(for: $0, among: standings, owner: owner, locale: locale, timeZone: timeZone)
-            } + orphans.filter { $0.provider == provider }.map(unfinishedRow),
+            } + unfinished.map {
+                unfinishedRow(
+                    for: $0.home,
+                    titled: AgentAccountNames.title(of: $0, among: saved + unfinished, locale: locale, timeZone: timeZone)
+                )
+            },
             offer: AgentAccountOffer.make(for: provider, codexStorageMode: codexStorageMode),
             footer: footer(provider: provider, owner: owner, isEmpty: mine.isEmpty)
         )
@@ -161,8 +169,7 @@ public struct AgentAccountPanel: Sendable, Equatable {
         return "\(owner.name) has no \(provider.label) account of its own, so its projects do not start \(provider.label) until one is added."
     }
 
-    static func unfinishedRow(for home: AgentAccountHome) -> Row {
-        let title = home.directory.lastPathComponent
+    static func unfinishedRow(for home: AgentAccountHome, titled title: String) -> Row {
         let unfinished = "Sign-in did not finish"
         return Row(
             id: home.id,
@@ -187,7 +194,9 @@ public struct AgentAccountPanel: Sendable, Equatable {
         timeZone: TimeZone
     ) -> Row {
         let home = standing.home
-        let title = AgentAccountNames.title(of: standing, among: standings)
+        let title = AgentAccountNames.title(
+            of: standing, among: standings, locale: locale, timeZone: timeZone
+        )
         let note = note(for: standing, owner: owner)
         let sessionText = session(of: standing)
         return Row(
