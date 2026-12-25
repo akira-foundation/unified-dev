@@ -4,7 +4,7 @@ import Core
 #if DEBUG
 @MainActor
 enum WindowFoldProbe {
-    private static let harness = ProbeHarness(subject: "window-fold")
+    static let harness = ProbeHarness(subject: "window-fold")
     static var isRequested: Bool { harness.isRequested }
     static func schedule() { Task { @MainActor in await run() } }
 
@@ -61,7 +61,6 @@ enum WindowFoldProbe {
 
         var failures: [String] = []
         var report: [String: JSONValue] = [:]
-        let directory = URL(fileURLWithPath: harness.outputPath).deletingLastPathComponent()
         let withSidebar = UnifiedDevApp.widths.minimum(withInspector: false, hidesSidebar: false)
         let withoutSidebar = UnifiedDevApp.widths.minimum(withInspector: false, hidesSidebar: true)
         let everything = UnifiedDevApp.widths.minimum(withInspector: true, hidesSidebar: false)
@@ -69,17 +68,13 @@ enum WindowFoldProbe {
 
         func pause() async { try? await Task.sleep(for: .milliseconds(600)) }
 
-        func resize(to width: CGFloat) {
-            var frame = window.frame
-            frame.size.width = width
-            window.setFrame(frame, display: true)
-        }
+        func resize(to width: CGFloat) { Self.resize(window, to: width) }
 
         func look(_ name: String) async -> Look {
             try? await Task.sleep(for: .milliseconds(900))
             let look = Look(window, app: app)
             report[name] = look.json
-            photograph(window, to: directory.appendingPathComponent("\(name).png"))
+            harness.photograph(window, named: name)
             if !look.drawsCentre { failures.append("\(name): the centre column is not drawn") }
             if abs(look.filled - look.width) > 1 {
                 failures.append("\(name): the columns are \(look.filled) wide in a window of \(look.width)")
@@ -202,6 +197,22 @@ enum WindowFoldProbe {
         check(restored.drawsSidebar, "a sidebar folded for width did not come back with the room")
         check(!restored.ownerHidSidebar, "widening recorded the sidebar as hidden by the owner")
 
+        do {
+            guard let repo = app.repos.first else { harness.fail("the fixture project is gone") }
+            let terminal = try await app.startWorkspace(
+                in: repo, prompt: "", opensWith: .terminal, select: true, name: "Lighthouse"
+            )
+            try? await Task.sleep(for: .seconds(2))
+            let ordered = await checkOrders(
+                window: window, app: app, showing: [("terminal", terminal.id), ("chat", live.id)]
+            )
+            report["orders"] = ordered.report
+            failures += ordered.failures
+            await TerminalSessionStore.shared.discard(workspaceID: terminal.id)
+        } catch {
+            failures.append("the terminal workspace could not be started: \(error)")
+        }
+
         try? FileManager.default.removeItem(at: root)
         report["passed"] = .bool(failures.isEmpty)
         report["failures"] = .strings(failures)
@@ -237,13 +248,6 @@ enum WindowFoldProbe {
         _ = try await store.upsert(Session(workspaceID: live.id, title: "Only chat"))
         await app.reload()
         return live
-    }
-
-    private static func photograph(_ window: NSWindow, to file: URL) {
-        guard let frame = window.contentView?.superview,
-              let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { return }
-        frame.cacheDisplay(in: frame.bounds, to: bitmap)
-        try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
     }
 }
 #endif

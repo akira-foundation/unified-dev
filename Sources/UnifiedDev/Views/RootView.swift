@@ -28,12 +28,6 @@ struct RootView: View {
         return windowWiring(
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 SidebarView()
-                    .navigationSplitViewColumnWidth(
-                        min: widths.sidebarMinimum,
-                        ideal: max(Metrics.sidebarWidth, widths.sidebarMinimum),
-                        max: columns.sidebarCeiling
-                    )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sidebarWidth = $0 }
                     .onPreferenceChange(SidebarFooterWidth.self) { sidebarFooterWidth = $0 }
                     .toolbar {
                         if columns.drawsSidebar, fullScreenBarIsHidden {
@@ -51,14 +45,9 @@ struct RootView: View {
                             )
                         }
                     }
+                    .splitColumn(limits.sidebar) { sidebarWidth = $0 }
             } content: {
                 DetailColumn()
-                    .navigationSplitViewColumnWidth(
-                        min: Metrics.centreColumnMinimum,
-                        ideal: Metrics.centreColumnIdeal,
-                        max: .infinity
-                    )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { centreWidth = $0 }
                     .noticeStage()
                     .toolbar {
                         WindowToolbar(
@@ -68,13 +57,10 @@ struct RootView: View {
                             startFreshAskConversation: { Task { await app.ask.newConversation() } }
                         )
                     }
+                    .splitColumn(limits.centre) { centreWidth = $0 }
             } detail: {
                 InspectorColumn(isDrawn: columns.drawsInspector)
-                    .navigationSplitViewColumnWidth(
-                        min: Metrics.inspectorMinimum,
-                        ideal: Metrics.inspectorWidth,
-                        max: Metrics.inspectorMaximum
-                    )
+                    .splitColumn(limits.inspector)
             }
             .draws(columns)
             .navigationTitle(WindowTitleMark.decorate(app.menuWorkspace?.name ?? WindowTitleMark.defaultTitle))
@@ -261,6 +247,10 @@ struct RootView: View {
             widths: widths,
             windowWidth: Self.probedWidth ?? windowMeasure?.width(askedFor: windowFloor)
         )
+    }
+
+    private var limits: WindowColumnLimits {
+        UnifiedDevApp.columnLimits(widths, sidebarCeiling: columns.sidebarCeiling)
     }
 
     private var widths: WindowWidths {
