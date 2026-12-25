@@ -80,8 +80,8 @@ struct AgentLaunchPriorityTests {
     ])
     func spawnersFollowTheChoice(spawn: @Sendable (AgentLaunch) -> any AgentProcessing) async throws {
         let unclamped = try await grandchildPriority(nil)
-        let normal = try await priority(of: spawn(Self.reportingLaunch))
-        let background = try await choosingBackground { try await priority(of: spawn(Self.reportingLaunch)) }
+        let normal = try await priority(of: spawn(Self.waitingLaunch))
+        let background = try await choosingBackground { try await priority(of: spawn(Self.waitingLaunch)) }
         #expect(background <= Self.backgroundCeiling)
         #expect(normal == unclamped)
     }
@@ -159,15 +159,15 @@ struct AgentLaunchPriorityTests {
         return script
     }
 
-    static let reportingLaunch = AgentLaunch(
+    static let waitingLaunch = AgentLaunch(
         executable: "/bin/sh",
-        arguments: ["-c", reportsItsPriority + "; exit $?"],
+        arguments: ["-c", "/bin/sh -c 'echo $$; read -r answer'; exit $?"],
         cwd: FileManager.default.temporaryDirectory.path,
         environment: ["PATH": "/usr/bin:/bin"]
     )
 
     private func grandchildPriority(_ priority: AgentLaunchPriority?) async throws -> Int {
-        let launch = Self.reportingLaunch
+        let launch = Self.waitingLaunch
         let process = priority.map { AgentLaunch.start(launch, priority: $0) } ?? StreamingProcess(
             executable: launch.executable, arguments: launch.arguments, cwd: launch.cwd,
             environment: launch.environment, mergeStderr: false
@@ -176,10 +176,14 @@ struct AgentLaunchPriorityTests {
     }
 
     private func priority(of process: any AgentProcessing) async throws -> Int {
-        var output: [String] = []
-        for try await line in process.lines { output.append(line) }
+        var priority: Int?
+        for try await line in process.lines {
+            guard let grandchild = pid_t(line.trimmingCharacters(in: .whitespaces)) else { continue }
+            priority = ProcessBasePriority.of(grandchild)
+            process.writeLine("")
+        }
         #expect(await process.exitStatus == 0)
-        return try #require(output.compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.first)
+        return try #require(priority)
     }
 
     private func interactivePriority(_ priority: AgentLaunchPriority) async throws -> Int {
