@@ -47,8 +47,14 @@ extension ArchiveFailureProbe {
         if before.draft != draft { failures.append("the second chat holds no draft to keep") }
         harness.photograph(window, named: "01-before-archiving")
         let readsTheScreen = canReadTheScreen(of: window)
-        let painted = readsTheScreen ? await paintedShare(ofCentreIn: window, named: "01-before-archiving-screen") : 0
-        if readsTheScreen, painted < 0.02 { failures.append("the centre was empty before anything was archived") }
+        var painted = 0.0
+        if readsTheScreen {
+            painted = await paintedShare(ofCentreIn: window, named: "01-before-archiving-screen") ?? -1
+            if painted < 0 { failures.append("the centre could not be read off the window server") }
+            if (0..<0.02).contains(painted) { failures.append("the centre was empty before anything was archived") }
+        } else {
+            harness.log("the window is hidden, so whether the centre is drawn was not checked")
+        }
 
         func settle(_ name: String, until holds: () -> Bool) async {
             for _ in 0..<600 {
@@ -64,16 +70,15 @@ extension ArchiveFailureProbe {
             app.cancelPendingArchive()
             app.alert = nil
             try? await Task.sleep(for: .milliseconds(600))
+            if readsTheScreen, let problem = await emptyCentre(
+                in: window, asMuchAs: painted, named: "\(name)-cancelled-screen"
+            ) { failures.append(problem) }
             if place() != before { failures.append("\(name): cancelling left the window on \(place())") }
             if app.isArchiving(workspace.id) { failures.append("\(name): cancelling left the workspace being archived") }
             if !app.workspaces.contains(where: { $0.id == workspace.id }) {
                 failures.append("\(name): cancelling lost the workspace from the sidebar")
             }
             harness.photograph(window, named: "\(name)-cancelled")
-            guard readsTheScreen else { return }
-            if await !waitUntilPainted(window, asMuchAs: painted, named: "\(name)-cancelled-screen") {
-                failures.append("\(name): the centre was still empty 2 seconds after cancelling")
-            }
         }
 
         func checkHeld() async {

@@ -1,50 +1,48 @@
 import AppKit
 import Core
-import ScreenCaptureKit
 
 #if DEBUG
+extension ProbeHarness {
+    func log(_ line: String) { FileHandle.standardError.write(Data("\(line)\n".utf8)) }
+}
+
 extension ArchiveFailureProbe {
     static func canReadTheScreen(of window: NSWindow) -> Bool { window.alphaValue > 0 }
 
-    static func paintedShare(ofCentreIn window: NSWindow, named name: String) async -> Double {
+    static func paintedShare(ofCentreIn window: NSWindow, named name: String) async -> Double? {
         do {
-            guard let target = try await WindowCapture.own(window) else { return 0 }
-            let configuration = SCStreamConfiguration()
-            configuration.width = Int(window.frame.width)
-            configuration.height = Int(window.frame.height)
-            configuration.showsCursor = false
-            configuration.ignoreShadowsSingleWindow = true
-            let image = try await SCScreenshotManager.captureImage(
-                contentFilter: SCContentFilter(desktopIndependentWindow: target), configuration: configuration
-            )
+            guard let image = try await WindowCapture.image(of: window) else {
+                harness.log("\(name): the window server does not list the window")
+                return nil
+            }
             let bitmap = NSBitmapImageRep(cgImage: image)
             let file = URL(fileURLWithPath: harness.outputPath).deletingLastPathComponent()
                 .appendingPathComponent("\(name).png")
             try bitmap.representation(using: .png, properties: [:])?.write(to: file)
             return share(of: bitmap, inCentreOf: window)
         } catch {
-            FileHandle.standardError.write(Data("\(name): the window could not be captured, \(error)\n".utf8))
-            return 0
+            harness.log("\(name): the window could not be captured, \(error)")
+            return nil
         }
     }
 
-    static func waitUntilPainted(_ window: NSWindow, asMuchAs before: Double, named name: String) async -> Bool {
+    static func emptyCentre(in window: NSWindow, asMuchAs before: Double, named name: String) async -> String? {
         let clock = ContinuousClock()
         let start = clock.now
         var share = await paintedShare(ofCentreIn: window, named: name)
-        while share < before / 2, start.duration(to: clock.now) < .seconds(2) {
+        while let found = share, found < before / 2, start.duration(to: clock.now) < .seconds(2) {
             try? await Task.sleep(for: .milliseconds(100))
             share = await paintedShare(ofCentreIn: window, named: name)
         }
-        let line = "\(name): centre painted \(share), was \(before), after \(start.duration(to: clock.now))\n"
-        FileHandle.standardError.write(Data(line.utf8))
-        return share >= before / 2
+        guard let share else { return "\(name): the centre could not be read off the window server" }
+        harness.log("\(name): centre painted \(share), was \(before), after \(start.duration(to: clock.now))")
+        return share < before / 2 ? "\(name): the centre was still empty 2 seconds after cancelling" : nil
     }
 
-    private static func share(of bitmap: NSBitmapImageRep, inCentreOf window: NSWindow) -> Double {
+    private static func share(of bitmap: NSBitmapImageRep, inCentreOf window: NSWindow) -> Double? {
         guard let frame = window.contentView?.superview,
               let split = window.contentView?.mainSplitView(),
-              let items = (split.delegate as? NSSplitViewController)?.splitViewItems, items.count == 3 else { return 0 }
+              let items = (split.delegate as? NSSplitViewController)?.splitViewItems, items.count == 3 else { return nil }
         func span(_ item: NSSplitViewItem) -> NSRect {
             item.viewController.view.convert(item.viewController.view.bounds, to: frame)
         }
@@ -61,7 +59,7 @@ extension ArchiveFailureProbe {
             }
         }
         let total = counts.values.reduce(0, +)
-        guard total > 0, let ground = counts.values.max() else { return 0 }
+        guard total > 0, let ground = counts.values.max() else { return nil }
         return 1 - Double(ground) / Double(total)
     }
 }
