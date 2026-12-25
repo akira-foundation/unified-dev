@@ -4,9 +4,8 @@ import Core
 #if DEBUG
 extension ArchivedColumnsProbe {
     static func measure(_ window: NSWindow) -> Drawn {
-        let found = identifiers(in: window.contentView)
         guard let split = window.contentView?.mainSplitView() else {
-            return Drawn(columns: [], identifiers: found)
+            return Drawn(columns: [])
         }
         let controller = split.delegate as? NSSplitViewController
         let columns = (controller?.splitViewItems ?? []).map { item in
@@ -18,7 +17,7 @@ extension ArchivedColumnsProbe {
                 ink: ink(in: view)
             )
         }
-        return Drawn(columns: columns, identifiers: found)
+        return Drawn(columns: columns)
     }
     static func ink(in view: NSView) -> Double {
         guard view.frame.width > 4, view.frame.height > 4,
@@ -43,15 +42,6 @@ extension ArchivedColumnsProbe {
             fields["contentOpaque"] = .bool(content.layer?.isOpaque ?? false)
         }
         return .object(fields)
-    }
-    static func identifiers(in root: Any?) -> Set<String> {
-        guard let element = root as? any NSAccessibilityProtocol else { return [] }
-        var result = Set<String>()
-        if let identifier = element.accessibilityIdentifier() { result.insert(identifier) }
-        for child in element.accessibilityChildren() ?? [] {
-            result.formUnion(identifiers(in: child))
-        }
-        return result
     }
 }
 #endif

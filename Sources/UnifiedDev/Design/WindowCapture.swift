@@ -7,20 +7,11 @@ enum WindowCapture {
     static func read(_ window: NSWindow) async -> InkReading {
         var reading = InkReading()
         do {
-            guard let target = try await own(window) else {
+            guard let image = try await Self.image(of: window) else {
                 reading.failure = "the window server does not list window \(window.windowNumber)"
                 return reading
             }
-            let configuration = SCStreamConfiguration()
-            configuration.width = min(Int(window.frame.width), InkReading.widest)
-            configuration.height = min(Int(window.frame.height), InkReading.widest)
-            configuration.scalesToFit = true
-            configuration.showsCursor = false
-            configuration.ignoreShadowsSingleWindow = true
-            return InkReading.of(try await SCScreenshotManager.captureImage(
-                contentFilter: SCContentFilter(desktopIndependentWindow: target),
-                configuration: configuration
-            ))
+            return InkReading.of(image)
         } catch {
             reading.failure = Self.locked(error)
                 ? "the screen is locked, and nothing can be read off the window server until it "
@@ -28,6 +19,20 @@ enum WindowCapture {
                 : "\(error)"
             return reading
         }
+    }
+
+    static func image(of window: NSWindow) async throws -> CGImage? {
+        guard let target = try await own(window) else { return nil }
+        let configuration = SCStreamConfiguration()
+        configuration.width = min(Int(window.frame.width), InkReading.widest)
+        configuration.height = min(Int(window.frame.height), InkReading.widest)
+        configuration.scalesToFit = true
+        configuration.showsCursor = false
+        configuration.ignoreShadowsSingleWindow = true
+        return try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: target),
+            configuration: configuration
+        )
     }
 
     static func own(_ window: NSWindow) async throws -> SCWindow? {

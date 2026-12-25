@@ -18,7 +18,7 @@ enum ArchivedColumnsProbe {
 
     struct Drawn {
         var columns: [Column]
-        var identifiers: Set<String>
+        var text: String?
         var glass = InkReading()
         var settled = InkReading()
 
@@ -37,6 +37,10 @@ enum ArchivedColumnsProbe {
         var centre: Column? { columns.count == 3 ? columns[1] : nil }
         var inspector: Column? { columns.count == 3 ? columns[2] : nil }
 
+        var drawsArchive: Bool? {
+            text.map { RecognisedText.comparable($0).contains(RecognisedText.comparable(ArchivedWorkspaceView.copyTitle)) }
+        }
+
         var showsSomething: Bool { columns.contains { $0.onScreen } }
 
         var json: JSONValue {
@@ -49,7 +53,8 @@ enum ArchivedColumnsProbe {
                         "ink": .number($0.ink),
                     ])
                 }),
-                "archiveView": .bool(identifiers.contains(ArchivedWorkspaceView.identifier)),
+                "archiveView": drawsArchive.map(JSONValue.bool) ?? .null,
+                "text": text.map(JSONValue.string) ?? .null,
             ])
         }
     }
@@ -101,6 +106,7 @@ enum ArchivedColumnsProbe {
                 try? await Task.sleep(for: .milliseconds(600))
                 let after = await WindowCapture.read(window)
                 drawn.settled = after
+                drawn.text = (try? await WindowCapture.image(of: window)).flatMap(ProbeText.read)
                 var json = drawn.json
                 if case .object(var fields) = json {
                     fields["glassBefore"] = before.json
@@ -154,8 +160,12 @@ enum ArchivedColumnsProbe {
                         "\(name) drew the inspector as \(drawn.inspector?.onScreen == true), wanted \(inspector)"
                     )
                 }
-                if drawn.identifiers.contains(ArchivedWorkspaceView.identifier) != archiveView {
-                    failures.append("\(name) drew the archive view as \(!archiveView), wanted \(archiveView)")
+                guard let drawsArchive = drawn.drawsArchive else {
+                    failures.append("no text could be read off the screen for \(name)")
+                    return
+                }
+                if drawsArchive != archiveView {
+                    failures.append("\(name) drew the archive view as \(drawsArchive), wanted \(archiveView)")
                 }
             }
 

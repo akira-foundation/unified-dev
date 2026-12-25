@@ -3,6 +3,7 @@ import Core
 
 struct ArchivedWorkspaceView: View {
     nonisolated static let identifier = "archived-workspace"
+    nonisolated static let copyTitle = "Copy Branch Name"
 
     @Bindable var model: WorkspaceModel
 
@@ -86,7 +87,7 @@ struct ArchivedWorkspaceView: View {
 
     private var controls: some View {
         HStack(spacing: Metrics.spacing) {
-            Button("Copy Branch Name") { Clipboard.copy(workspace.branch) }
+            Button(Self.copyTitle) { Clipboard.copy(workspace.branch) }
 
             if let plan = carryOn?.plan {
                 Button("Carry On") {
