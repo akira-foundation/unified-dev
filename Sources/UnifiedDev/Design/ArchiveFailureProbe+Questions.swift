@@ -89,6 +89,13 @@ extension ArchiveFailureProbe {
             let held = shields(in: window.contentView)
             if held != 2 { failures.append("\(held) of the 2 panes are held while the workspace is archived") }
             if menuOffers("New Canvas") { failures.append("a canvas can be made in a workspace being archived") }
+            for shown in [false, true] {
+                app.isInspectorVisible = shown
+                try? await Task.sleep(for: .milliseconds(500))
+                if app.isArchiving(workspace.id), !(window.firstResponder is ArchiveInteractionShield.Shield) {
+                    failures.append("the keyboard left the held panes with the inspector \(shown ? "shown" : "hidden")")
+                }
+            }
         }
 
         let loose = URL(filePath: workspace.path).appendingPathComponent("loose.txt")

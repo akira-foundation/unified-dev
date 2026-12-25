@@ -27,20 +27,39 @@ struct ArchiveInteractionShield: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
-            let current = window.firstResponder
-            previousResponder = (current as? Shield)?.previousResponder ?? current as? NSView
+            previousResponder = Self.holder(of: window)
             window.makeFirstResponder(self)
+        }
+
+        private static func holder(of window: NSWindow) -> NSView? {
+            if let shield = window.firstResponder as? Shield { return shield.previousResponder }
+            if let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
+                return editor.delegate as? NSView
+            }
+            return window.firstResponder as? NSView
+        }
+
+        private static func standing(in view: NSView?) -> Shield? {
+            guard let view else { return nil }
+            if let shield = view as? Shield { return shield }
+            return view.subviews.lazy.compactMap { standing(in: $0) }.first
         }
 
         private func returnKeyboard(in window: NSWindow) {
             let shieldHeldIt = window.firstResponder === self
             Task { @MainActor [weak window, weak previousResponder] in
-                guard let window, let previousResponder, ArchiveFocus.returnsKeyboard(
+                guard let window else { return }
+                let other = Self.standing(in: window.contentView)
+                switch ArchiveFocus.next(
                     shieldHeldIt: shieldHeldIt,
                     isUnclaimed: window.firstResponder === window,
-                    ownerIsInWindow: previousResponder.window === window
-                ) else { return }
-                window.makeFirstResponder(previousResponder)
+                    anotherShieldStands: other != nil,
+                    holderIsInWindow: previousResponder?.window === window
+                ) {
+                case .unchanged: break
+                case .otherShield: window.makeFirstResponder(other)
+                case .previousHolder: window.makeFirstResponder(previousResponder)
+                }
             }
         }
 
