@@ -46,7 +46,7 @@ struct ProbeHarness {
     }
 
     private func hideWindowsAsTheyOpen() async {
-        guard Self.isPresent("--window-hidden") else { return }
+        guard Self.isPresent("--window-hidden") || Self.isPresent("--window-parked") else { return }
         for _ in 0..<300 {
             for window in NSApp.windows where window.alphaValue > 0 { window.alphaValue = 0 }
             try? await Task.sleep(for: .milliseconds(10))
@@ -63,8 +63,7 @@ struct ProbeHarness {
                     && $0.styleMask.contains(.titled)
             }
             if let candidate, let content = candidate.contentView {
-                if Self.isPresent("--window-hidden") { candidate.alphaValue = 0 }
-                await resize(candidate)
+                await place(candidate)
                 return (candidate, content)
             }
             if NSApp.windows.isEmpty, let delegate = NSApp.delegate {
@@ -77,6 +76,14 @@ struct ProbeHarness {
         }
         FileHandle.standardError.write(Data("all windows: \(all)\n".utf8))
         fail("no window to probe")
+    }
+
+    func place(_ window: NSWindow) async {
+        if Self.isPresent("--window-hidden") { window.alphaValue = 0 }
+        await resize(window)
+        guard Self.isPresent("--window-parked") else { return }
+        window.setFrameOrigin(GalleryOffscreen.parked)
+        window.alphaValue = 1
     }
 
     private func resize(_ window: NSWindow) async {

@@ -1,60 +1,42 @@
 #!/bin/zsh
-# Runs the archived selection column regression in this worktree's preview app,
-# off screen, against a fixture it creates and removes again.
-#
-#   make preview && ./Tools/archived-columns-probe.sh
-#
-# A NavigationSplitView only says which of its columns are on screen once it has
-# drawn in a real window, so this opens one with `open -g` and reads the split
-# items behind it. A copy of the bundle is no use here: a bundle LaunchServices
-# has not installed opens with no connection to the window server and draws
-# nothing at all, which lsappinfo reports as !cgsConnection.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source Tools/probe-bundle.sh
 
-[ -f .build/preview/identity.env ] || {
-  echo "No preview app in this worktree. Run make preview first." >&2
-  exit 1
+out="${1:-${TMPDIR:-/tmp}/unifieddev-archived-columns}"
+ud_probe_evidence "$out" .archived-columns-probe
+probe_root="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns-probe.XXXXXX")" && pwd -P)"
+rm -f "$out"/*.json(N) "$out"/*.log(N)
+
+look() {
+  local name="$1" width="$2" size="$3"
+  local root="$probe_root/$name"
+  local app="$root/Unified Dev Archived Columns Probe $name.app"
+  ud_probe_bundle "$app" "io.akira.unifieddev.dev.archived-columns-probe-$name" archived-columns
+  open -g -n -W -a "$app" --env "UD_PREVIEW_ROOT=$root" --env "UD_DB_PATH=$root/probe.sqlite" \
+    --env "UD_WORKSPACES_ROOT=$root/workspaces" --env "UD_TRANSCRIPT_HOME=$root/transcripts" \
+    --stdout "$root/probe.stdout" --stderr "$out/$name.log" \
+    --args --archived-columns-probe "$out/$name.json" \
+    --window-available-width "$width" --window-size "$size" --window-parked \
+    -onboarding.completed YES -ApplePersistenceIgnoreState YES -preview.holdsSeededQuotas YES &
+  ud_probe_wait $! "$app" 150
 }
-app_path="$(sed -n 's/^app_path=//p' .build/preview/identity.env)"
-[ -d "$app_path" ] || { echo "$app_path is missing. Run make preview again." >&2; exit 1; }
-if [ -n "$(find Sources -type f -newer "$app_path/Contents/MacOS/UnifiedDev" -print -quit)" ]; then
-  echo "The preview app is older than the sources. Run make preview again." >&2
+
+mkdir -p "$probe_root/wide" "$probe_root/narrow"
+look wide 4000 1600x900 &
+wide=$!
+look narrow 600 860x700 &
+narrow=$!
+failed=()
+wait "$wide" || true
+wait "$narrow" || true
+for name in wide narrow; do
+  echo "== $name"
+  cat "$out/$name.log" 2>/dev/null || echo "the probe wrote nothing"
+  ud_probe_passed "$out/$name.json" || failed+=("$name")
+done
+if (( ${#failed} )); then
+  echo "The archived columns probe failed in ${(j:, :)failed}; reports: $out, evidence: $probe_root" >&2
   exit 1
 fi
-
-probe_root="$(mktemp -d "${TMPDIR:-/tmp}/unifieddev-archived-columns.XXXXXX")"
-
-python3 - "$app_path" "$probe_root" <<'PY'
-import json
-import pathlib
-import subprocess
-import sys
-import time
-
-app, root = sys.argv[1:]
-binary = pathlib.Path(app, 'Contents/MacOS/UnifiedDev')
-if b'archived-columns' not in binary.read_bytes():
-    raise SystemExit('The preview app predates this probe. Run make preview again.')
-failed = []
-for case, width, size in (('wide', '4000', '1600x900'), ('narrow', '600', '860x700')):
-    report = pathlib.Path(root, f'{case}.json')
-    subprocess.run(
-        ['open', '-g', '-n', '-a', app,
-         '--args', '--archived-columns-probe', str(report),
-         '--window-available-width', width, '--window-size', size, '--window-hidden'],
-        timeout=300, check=False,
-    )
-    for _ in range(300):
-        if report.exists():
-            break
-        time.sleep(1)
-    text = report.read_text() if report.exists() else ''
-    print(f'== {case} (available {width}pt, window {size})')
-    print(text or 'the probe wrote no report')
-    if not text or not json.loads(text).get('passed'):
-        failed.append(case)
-if failed:
-    raise SystemExit(f'the archived columns probe failed in {", ".join(failed)}; evidence: {root}')
-print(f'Probe evidence: {root}')
-PY
+rm -rf "$probe_root"

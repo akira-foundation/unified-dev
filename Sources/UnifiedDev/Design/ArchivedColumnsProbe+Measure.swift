@@ -1,6 +1,7 @@
 import AppKit
 import Core
 
+#if DEBUG
 extension ArchivedColumnsProbe {
     static func measure(_ window: NSWindow) -> Drawn {
         let found = identifiers(in: window.contentView)
@@ -18,9 +19,6 @@ extension ArchivedColumnsProbe {
             )
         }
         return Drawn(columns: columns, identifiers: found)
-    }
-    static func glass(_ window: NSWindow) async -> Double {
-        await WindowCapture.read(window).ink
     }
     static func ink(in view: NSView) -> Double {
         guard view.frame.width > 4, view.frame.height > 4,
@@ -56,3 +54,4 @@ extension ArchivedColumnsProbe {
         return result
     }
 }
+#endif

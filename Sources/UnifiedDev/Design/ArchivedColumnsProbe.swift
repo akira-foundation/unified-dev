@@ -1,6 +1,7 @@
 import AppKit
 import Core
 
+#if DEBUG
 @MainActor
 enum ArchivedColumnsProbe {
     private static let harness = ProbeHarness(subject: "archived-columns")
@@ -18,8 +19,12 @@ enum ArchivedColumnsProbe {
     struct Drawn {
         var columns: [Column]
         var identifiers: Set<String>
-        var glass = -1.0
-        var settled = -1.0
+        var glass = InkReading()
+        var settled = InkReading()
+
+        var ink: WindowInk { WindowInk(onArrival: glass.ink, afterRedraw: settled.ink) }
+
+        var trouble: String { glass.failure ?? settled.failure ?? "it reads \(ink.lowest)" }
 
         struct Column {
             var collapsed: Bool
@@ -57,7 +62,8 @@ enum ArchivedColumnsProbe {
                     + (Bundle.main.bundleIdentifier ?? "nothing")
             )
         }
-        let (window, content) = await harness.window()
+        let window = await harness.columnsWindow()
+        guard let content = window.contentView else { harness.fail("the window has no content") }
         guard let app = ProbeHarness.appModel, let store = app.store else { harness.fail("no app store") }
         app.isInspectorVisible = true
         for _ in 0..<200 where !app.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
@@ -85,7 +91,7 @@ enum ArchivedColumnsProbe {
 
             func look(_ name: String) async -> Drawn {
                 try? await Task.sleep(for: .milliseconds(2_300))
-                let before = await glass(window)
+                let before = await WindowCapture.read(window)
                 window.layoutIfNeeded()
                 content.layoutSubtreeIfNeeded()
                 var drawn = measure(window)
@@ -93,12 +99,12 @@ enum ArchivedColumnsProbe {
                 window.contentView?.needsDisplay = true
                 window.displayIfNeeded()
                 try? await Task.sleep(for: .milliseconds(600))
-                let after = await glass(window)
+                let after = await WindowCapture.read(window)
                 drawn.settled = after
                 var json = drawn.json
                 if case .object(var fields) = json {
-                    fields["glassBefore"] = .number(before)
-                    fields["glassAfter"] = .number(after)
+                    fields["glassBefore"] = before.json
+                    fields["glassAfter"] = after.json
                     fields["window"] = chrome(window)
                     fields["windows"] = .array(NSApp.windows.map { other in
                         .object([
@@ -118,17 +124,15 @@ enum ArchivedColumnsProbe {
             }
 
             func drawsAsMuchAsHome(_ drawn: Drawn, than home: Drawn, _ name: String) {
-                let baseline = WindowInk(onArrival: home.glass, afterRedraw: home.settled)
-                let reading = WindowInk(onArrival: drawn.glass, afterRedraw: drawn.settled)
-                switch reading.verdict(against: baseline) {
+                switch drawn.ink.verdict(against: home.ink) {
                 case .drew:
                     return
                 case .unreadable:
-                    failures.append("the screen could not be read for \(name)")
+                    failures.append("the screen could not be read for \(name): \(drawn.trouble)")
                 case .stoppedDrawing:
                     failures.append(
-                        "\(name) put \(reading.lowest) on the screen where Home puts "
-                            + "\(baseline.lowest), so the window stopped drawing"
+                        "\(name) put \(drawn.ink.lowest) on the screen where Home puts "
+                            + "\(home.ink.lowest), so the window stopped drawing"
                     )
                 }
             }
@@ -160,6 +164,9 @@ enum ArchivedColumnsProbe {
             app.selection = .home
             app.forgetWorkspace(built.archived.id)
             let fromHome = await look("home-first")
+            if !fromHome.ink.carriesSomething {
+                failures.append("Home could not be read off the screen, so nothing is measured against it: \(fromHome.trouble)")
+            }
 
             await app.open(workspaceID: built.archived.id)
             let archivedFromHome = await look("archived-from-home")
@@ -260,3 +267,4 @@ enum ArchivedColumnsProbe {
     }
 
 }
+#endif

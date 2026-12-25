@@ -8,7 +8,7 @@ extension ProbeHarness {
         for attempt in 0..<120 {
             WelcomeWindow.close()
             if let found = NSApp.windows.first(where: { $0.contentView?.mainSplitView() != nil }) {
-                if Self.isPresent("--window-hidden") { found.alphaValue = 0 }
+                await place(found)
                 try? await Task.sleep(for: .seconds(1))
                 return found
             }
