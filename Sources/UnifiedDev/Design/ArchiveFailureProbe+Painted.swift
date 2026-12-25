@@ -34,9 +34,9 @@ extension ArchiveFailureProbe {
             try? await Task.sleep(for: .milliseconds(100))
             share = await paintedShare(ofCentreIn: window, named: name)
         }
-        guard let share else { return "\(name): the centre could not be read off the window server" }
-        harness.log("\(name): centre painted \(share), was \(before), after \(start.duration(to: clock.now))")
-        return share < before / 2 ? "\(name): the centre was still empty 2 seconds after cancelling" : nil
+        guard let last = share else { return "\(name): the centre could not be read off the window server" }
+        harness.log("\(name): centre painted \(last), was \(before), after \(start.duration(to: clock.now))")
+        return last < before / 2 ? "\(name): the centre was still empty 2 seconds after cancelling" : nil
     }
 
     private static func share(of bitmap: NSBitmapImageRep, inCentreOf window: NSWindow) -> Double? {

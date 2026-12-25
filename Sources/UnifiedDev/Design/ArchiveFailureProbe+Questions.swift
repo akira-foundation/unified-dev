@@ -4,7 +4,7 @@ import Core
 #if DEBUG
 extension ArchiveFailureProbe {
     private static let draft = "A draft nobody sent"
-    private static let leavesAFile = "sleep 3; echo notes > left-by-the-script.txt"
+    private static let leavesAFile = "sleep 5; echo notes > left-by-the-script.txt"
     private static let unapproved = #"{"fingerprint":"other","items":[],"skippedScripts":[],"#
         + #""awaitsFirstStart":false,"wasHereBefore":true,"archivesWithoutScript":[]}"#
 
@@ -89,10 +89,11 @@ extension ArchiveFailureProbe {
             let held = shields(in: window.contentView)
             if held != 2 { failures.append("\(held) of the 2 panes are held while the workspace is archived") }
             if menuOffers("New Canvas") { failures.append("a canvas can be made in a workspace being archived") }
-            for shown in [false, true] {
+            for shown in [false, true, false, true] {
                 app.isInspectorVisible = shown
                 try? await Task.sleep(for: .milliseconds(500))
-                if app.isArchiving(workspace.id), !(window.firstResponder is ArchiveInteractionShield.Shield) {
+                guard app.isArchiving(workspace.id) else { return failures.append("the archive ended before the inspector was toggled") }
+                if !(window.firstResponder is ArchiveInteractionShield.Shield) {
                     failures.append("the keyboard left the held panes with the inspector \(shown ? "shown" : "hidden")")
                 }
             }
