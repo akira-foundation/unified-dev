@@ -46,7 +46,8 @@ struct DictationTidyTests {
     func portugueseWords(language: String) {
         for spoken in [
             "Cria um botão", "Um botão e uma lista", "Faz tipo um menu", "Ah, já percebi", "Tem 10 mm",
-            "É uma maçã para o irmão", "Falta um."
+            "É uma maçã para o irmão", "Falta um.", "Tem 3 hm", "Falta um, um botão", "Vê se se pode fechar",
+            "Diz-nos nos comentários"
         ] {
             #expect(tidy(spoken, in: language) == spoken)
         }
@@ -56,7 +57,16 @@ struct DictationTidyTests {
     func portugueseFillers(language: String) {
         #expect(tidy("ãã, cria, hã, um botão, hum. Hmm, e uma lista", in: language) == "Cria um botão. e uma lista")
         #expect(tidy("Ããã abre ahn o ficheiro, hum?", in: language) == "Abre o ficheiro?")
-        #expect(tidy("cria cria um botão", in: language) == "Cria um botão")
+    }
+
+    @Test("each Portuguese sound goes", arguments: ["ãã", "ããã", "ããn", "ãh", "ãhn", "hã", "hãã", "hãn", "ahn", "ahm", "hum", "Hmm"])
+    func portugueseSounds(sound: String) {
+        #expect(tidy("abre \(sound) um ficheiro", in: "pt-PT") == "Abre um ficheiro")
+    }
+
+    @Test("each English sound goes", arguments: ["uh", "uhm", "um", "umm", "er", "erm", "ah", "hm", "Hmm", "mm"])
+    func englishSounds(sound: String) {
+        #expect(tidy("open \(sound) the file") == "Open the file")
     }
 
     @Test("a language without a list keeps everything that was said", arguments: ["fr-FR", "de-DE", "ja-JP"])
