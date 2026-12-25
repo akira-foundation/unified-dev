@@ -211,15 +211,17 @@ enum ArchivedColumnsProbe {
             if centrelessSamples > 0 {
                 failures.append("hiding the sidebar took the centre column away for \(centrelessSamples) of \(samples) samples")
             }
+            let whileHiding = await look("archived-while-hiding")
             expect(
-                await look("archived-while-hiding"),
-                "an archived workspace with the sidebar hidden",
+                whileHiding, "an archived workspace with the sidebar hidden",
                 sidebar: false, inspector: false, archiveView: true
             )
 
             app.selection = .home
+            let homeAlone = await look("home")
+            drawsAsMuchAsHome(whileHiding, than: homeAlone, "an archived workspace with the sidebar hidden")
             expect(
-                await look("home"), "Home with the sidebar hidden",
+                homeAlone, "Home with the sidebar hidden",
                 sidebar: false, inspector: false, archiveView: false
             )
 
@@ -231,8 +233,10 @@ enum ArchivedColumnsProbe {
 
             NotificationCenter.default.post(name: .unifieddevToggleSidebar, object: nil)
             app.openArchived(archived)
+            let cameBack = await look("archived-again")
+            drawsAsMuchAsHome(cameBack, than: fromHome, "an archived workspace after the sidebar came back")
             expect(
-                await look("archived-again"), "an archived workspace after the sidebar came back",
+                cameBack, "an archived workspace after the sidebar came back",
                 sidebar: sidebar, inspector: false, archiveView: true
             )
 

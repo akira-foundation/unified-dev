@@ -34,7 +34,7 @@ ud_wait_for_probe() {
     kill -0 "$waiter" 2>/dev/null || return 0
     sleep 1
   done
-  pkill -f "$app/Contents/MacOS/UnifiedDev" || true
+  pkill -f "${app:a}/Contents/MacOS/UnifiedDev" || true
   cat "$log" >&2 || true
   echo "The probe did not finish within $limit seconds; log: $log" >&2
   return 1

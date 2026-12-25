@@ -13,14 +13,14 @@ for name available size in wide 4000 1600x900 narrow 600 860x700; do
   root="$probe_root/$name"
   app="$root/Unified Dev Archived Columns $name.app"
   mkdir -p "$root"
-  ud_assemble_probe_app "$app" "archived-columns-probe-$name" --archived-columns-probe
+  ud_assemble_probe_app "$app" "archived-columns-probe-$name" --archived-columns-seeded
   open -g -n -W -a "$app" --env "UD_PREVIEW_ROOT=$root" --env "UD_DB_PATH=$root/probe.sqlite" \
     --env "UD_WORKSPACES_ROOT=$root/workspaces" --env "UD_TRANSCRIPT_HOME=$root/transcripts" \
     --stdout "$root/probe.stdout" --stderr "$root/probe.log" \
     --args --archived-columns-probe "$out/$name.json" --window-available-width "$available" \
     --window-size "$size" --window-hidden \
     -onboarding.completed YES -ApplePersistenceIgnoreState YES -preview.holdsSeededQuotas YES &
-  waiters[$name]=$!
+  waiters[$name]="$!"
 done
 
 failed=()
