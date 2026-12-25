@@ -15,10 +15,15 @@ final class DictationRecorder {
     @ObservationIgnored private var finished: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var timeout: Task<Void, Never>?
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var recordingNumber = 0
     @ObservationIgnored private var phrases = DictationPhrases()
 
+    var isIdle: Bool { !isListening && !isStarting && finished == nil }
+
     func start(hints: [String] = []) async {
-        guard !isListening, !isStarting else { return }
+        guard isIdle else { return }
+        self.recordingNumber += 1
+        let recordingNumber = self.recordingNumber
         isStarting = true
         defer { isStarting = false }
         failure = nil
@@ -30,6 +35,7 @@ final class DictationRecorder {
             failure = "Unified Dev needs speech recognition. Allow it in System Settings, Privacy & Security, Speech Recognition."
             return
         }
+        guard recordingNumber == self.recordingNumber else { return }
         guard let recogniser = SFSpeechRecognizer(), recogniser.isAvailable else {
             failure = "Speech recognition is not available right now."
             return
@@ -59,12 +65,13 @@ final class DictationRecorder {
         transcript = ""
         phrases = DictationPhrases()
         self.request = request
-        recognitionTask = recogniser.recognitionTask(with: request, resultHandler: Self.receiving(into: self))
+        recognitionTask = recogniser.recognitionTask(with: request, resultHandler: Self.receiving(into: self, recordingNumber: recordingNumber))
         isListening = true
     }
 
-    func stop() async -> String {
-        guard isListening else { return "" }
+    func stop() async -> String? {
+        guard isListening else { return nil }
+        let recordingNumber = self.recordingNumber
         isListening = false
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
@@ -76,6 +83,8 @@ final class DictationRecorder {
                 self?.finish()
             }
         }
+        guard recordingNumber == self.recordingNumber else { return nil }
+        self.recordingNumber += 1
         recognitionTask?.cancel()
         recognitionTask = nil
         request = nil
@@ -85,14 +94,17 @@ final class DictationRecorder {
     }
 
     func cancel() {
-        guard isListening else { return }
-        isListening = false
-        audioEngine.stop()
-        audioEngine.inputNode.removeTap(onBus: 0)
+        recordingNumber += 1
+        if isListening {
+            isListening = false
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+        }
         recognitionTask?.cancel()
         recognitionTask = nil
         request = nil
         transcript = ""
+        finish()
     }
 
     func dismissFailure() {
@@ -117,14 +129,14 @@ final class DictationRecorder {
     }
 
     private nonisolated static func receiving(
-        into recorder: DictationRecorder
+        into recorder: DictationRecorder, recordingNumber: Int
     ) -> @Sendable (SFSpeechRecognitionResult?, (any Error)?) -> Void {
         { [weak recorder] result, error in
             let text = result?.bestTranscription.formattedString
             let endsPhrase = result?.speechRecognitionMetadata != nil
             let isFinal = result?.isFinal ?? false || error != nil
             Task { @MainActor [recorder] in
-                guard let recorder else { return }
+                guard let recorder, recorder.recordingNumber == recordingNumber else { return }
                 if let text {
                     recorder.heard(text, endsPhrase: endsPhrase, isFinal: isFinal)
                 } else if isFinal {

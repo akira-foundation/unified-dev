@@ -49,6 +49,7 @@ struct ComposerSurface: View {
     var controls: ComposerControls
     var onControlsChange: @MainActor (ComposerControls) -> Void
     var send: ComposerSend
+    var dictation: ComposerDictation
     var conversation = ComposerConversation()
     var onOpenAttachment: @MainActor (PromptAttachment) -> Void
     var onEscape: @MainActor () -> Void
@@ -80,6 +81,7 @@ struct ComposerSurface: View {
             isFloating: true,
             isBusy: conversation.isRunning,
             isDraftLoaded: place.isDraftLoaded,
+            provisionalRange: dictation.provisionalRange,
             accountHomes: reading?.homes
         ) { actions in
             ComposerFooterView(
@@ -93,9 +95,8 @@ struct ComposerSurface: View {
                 intent: send.intent,
                 project: place.project,
                 onAttach: actions.attach,
-                onDictate: { heard, isFinal in
-                    actions.dictate(isFinal ? DictationTidy.tidy(heard) : heard, isFinal)
-                },
+                dictation: dictation.recorder,
+                onDictate: { dictation.toggle(into: dictationTarget, hints: dictationHints) },
                 onQuickPrompt: { fire($0, insert: actions.insert) },
                 projectQuickPrompts: place.projectQuickPrompts,
                 onOpenQuickPrompts: place.onOpenQuickPrompts,
@@ -110,12 +111,24 @@ struct ComposerSurface: View {
                 settingsCloseRequests: settingsCloseRequests
             )
         }
+        .onChange(of: dictation.recorder.transcript) { _, heard in dictation.hear(heard, into: dictationTarget) }
+        .onChange(of: text) { _, _ in dictation.noteDraft(of: dictationTarget) }
+        .onChange(of: place.attachmentKey) { _, _ in dictation.drop() }
+        .onDisappear(perform: dictation.drop)
         .task(id: accountKey) {
             let key = accountKey
             let found = await app.composerAccounts(for: key)
             guard !Task.isCancelled else { return }
             loaded = found
         }
+    }
+
+    private var dictationTarget: ComposerDictationTarget {
+        ComposerDictationTarget(composer: place.attachmentKey, text: $text, caret: $caret)
+    }
+
+    private var dictationHints: [String] {
+        place.project.map { [URL(fileURLWithPath: $0).lastPathComponent] } ?? []
     }
 
     private var accountKey: ComposerAccountKey {
@@ -128,12 +141,17 @@ struct ComposerSurface: View {
 
     private func performSend() {
         settingsCloseRequests.note(.pressedSend(canSend: send.canSend))
+        if send.canSend { dictation.settle(into: dictationTarget) }
         send.perform()
     }
 
     private func fire(_ prompt: QuickPromptPanelRow, insert: @MainActor (QuickPromptPanelRow) -> Void) {
         let delivery = send.onQuickPrompt(prompt, insert)
         settingsCloseRequests.note(.firedQuickPrompt(delivery))
+        switch delivery {
+        case .send, .sendInNewChat: dictation.drop()
+        case .compose, .composeInNewChat: break
+        }
     }
 
     private func handle(key: ComposerKey) -> Bool {

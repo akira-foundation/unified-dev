@@ -143,10 +143,11 @@ struct ComposerTextEditor: NSViewRepresentable {
         }
 
         let rewritesText = refaced
-            || provisionalRange != context.coordinator.appliedProvisionalRange
             || ComposerChipText.draft(of: textView.attributedString()) != text
         if rewritesText {
             context.coordinator.write(text, into: textView, font: font)
+        }
+        if rewritesText || provisionalRange != context.coordinator.appliedProvisionalRange {
             shade(provisionalRange, in: textView)
             context.coordinator.appliedProvisionalRange = provisionalRange
         }
@@ -161,10 +162,13 @@ struct ComposerTextEditor: NSViewRepresentable {
     }
 
     private func shade(_ range: NSRange?, in textView: ComposerTextView) {
-        guard let range, range.length > 0, let storage = textView.textStorage else { return }
+        guard let storage = textView.textStorage else { return }
+        let whole = NSRange(location: 0, length: storage.length)
+        storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: whole)
+        guard let range, range.length > 0 else { return }
         let start = ComposerChipText.storageOffset(forDraft: range.location, in: storage)
         let end = ComposerChipText.storageOffset(forDraft: range.location + range.length, in: storage)
-        let shaded = NSIntersectionRange(NSRange(location: start, length: end - start), NSRange(location: 0, length: storage.length))
+        let shaded = NSIntersectionRange(NSRange(location: start, length: end - start), whole)
         storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: shaded)
     }
 

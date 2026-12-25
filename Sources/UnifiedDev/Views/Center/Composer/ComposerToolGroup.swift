@@ -9,8 +9,7 @@ struct ComposerToolGroup: View {
     var onSideConversation: (@MainActor () -> Void)?
     var onAttach: @MainActor () -> Void
     var dictation: DictationRecorder?
-    var onDictate: (@MainActor (String, Bool) -> Void)?
-    var dictationHints: [String] = []
+    var onDictate: (@MainActor () -> Void)?
     var usesCLIChat: Binding<Bool>?
     var supportsCLIChat: Bool
     var height: CGFloat?
@@ -87,7 +86,7 @@ struct ComposerToolGroup: View {
                 .accessibilityLabel("Attach a file")
         case .dictate:
             if let dictation {
-                Button { toggle(dictation) } label: {
+                Button { onDictate?() } label: {
                     glyph(dictation.isListening ? "mic.fill" : "mic", isOn: dictation.isListening)
                         .symbolEffect(.pulse, isActive: dictation.isListening)
                 }
@@ -113,16 +112,6 @@ struct ComposerToolGroup: View {
             .accessibilityLabel("Open chat in CLI")
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(isOn ? "On" : "Off")
-        }
-    }
-
-    private func toggle(_ dictation: DictationRecorder) {
-        Task {
-            guard dictation.isListening else {
-                await dictation.start(hints: dictationHints)
-                return
-            }
-            onDictate?(await dictation.stop(), true)
         }
     }
 

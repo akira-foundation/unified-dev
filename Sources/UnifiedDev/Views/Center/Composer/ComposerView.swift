@@ -28,6 +28,7 @@ struct ComposerView: View {
     @State private var codexContextWindow = CodexContextWindow.modelDefault
     @State private var draftSaveTask: Task<Void, Never>?
     @State private var isClearingChat = false
+    @State private var dictation = ComposerDictation()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,7 +55,7 @@ struct ComposerView: View {
             .opacity(0)
 
             TurnHistoryNotice(transcript: transcript)
-            ComposerPlansView(transcript: transcript, model: model, controls: controls)
+            ComposerPlansView(transcript: transcript, model: model, controls: controls, onRefine: settleDictation)
             composer
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { total in
@@ -91,6 +92,7 @@ struct ComposerView: View {
             controls: controls,
             onControlsChange: apply(controls:),
             send: ComposerSend(canSend: canSend, perform: send, onQuickPrompt: fire),
+            dictation: dictation,
             conversation: ComposerConversation(
                 reviewComments: reviewComments,
                 onRemoveReviewComment: remove(reviewComment:),
@@ -166,6 +168,12 @@ struct ComposerView: View {
     }
 
     private var canSend: Bool { hasBody || !reviewComments.isEmpty || !transcript.replyQuotes.isEmpty }
+
+    private func settleDictation() {
+        dictation.settle(into: ComposerDictationTarget(
+            composer: transcript.session.id.rawValue, text: $transcript.draft, caret: $caret
+        ))
+    }
 
     private func escape() {
         if let onDismiss { onDismiss() } else { isFocused = false }

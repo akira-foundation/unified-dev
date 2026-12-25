@@ -12,6 +12,7 @@ struct NewWorkspaceComposer: View {
     @State private var isFocused = false
     @State private var contentHeight = ComposerTextEditor.lineHeight
     @State private var isAskingToDiscard = false
+    @State private var dictation = ComposerDictation()
 
     private static let placeholder = "Describe the task, @mention files, run /commands"
     private static let minimumLines: CGFloat = 3
@@ -66,6 +67,7 @@ struct NewWorkspaceComposer: View {
                 usesCLIChat: usesCLIChat,
                 supportsCLIChat: supportsCLIChat
             ),
+            dictation: dictation,
             onOpenAttachment: { NSWorkspace.shared.open($0.url(in: staging)) },
             onEscape: escape
         )

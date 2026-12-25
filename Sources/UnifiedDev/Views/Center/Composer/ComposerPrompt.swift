@@ -28,13 +28,13 @@ struct ComposerPrompt<Footer: View>: View {
     var isFloating = false
     var isBusy = false
     var isDraftLoaded = true
+    var provisionalRange: NSRange?
     var accountHomes: ComposerAccountHomes?
     @ViewBuilder var footer: (ComposerPromptActions) -> Footer
 
     @Environment(AppModel.self) private var app
 
     @State private var hoveredPath: String?
-    @State private var dictationRange: NSRange?
     @State private var isDropTarget = false
     @State private var boxWidth: CGFloat = 0
     @State private var boxTop: CGFloat = 0
@@ -111,7 +111,7 @@ struct ComposerPrompt<Footer: View>: View {
                 promptEditor(attachments: attachments)
             }
 
-            footer(ComposerPromptActions(attach: attachFiles, insert: insert(quickPrompt:), dictate: dictate(_:isFinal:)))
+            footer(ComposerPromptActions(attach: attachFiles, insert: insert(quickPrompt:)))
         }
         .composerBox(
             isFocused: $isFocused,
@@ -215,7 +215,7 @@ struct ComposerPrompt<Footer: View>: View {
             dropOwner: { currentDropOwner },
             handle: editor,
             placeholder: placeholder,
-            provisionalRange: dictationRange
+            provisionalRange: provisionalRange
         )
     }
 
@@ -382,15 +382,6 @@ struct ComposerPrompt<Footer: View>: View {
         caret = draft.caretAfterBackspace
         isCommandPreviewed = false
         return true
-    }
-
-    private func dictate(_ heard: String, isFinal: Bool) {
-        var draft = command
-        let insertion = DictationInsertion.writing(heard, into: draft.body, replacing: dictationRange, caret: caret)
-        draft.body = insertion.text
-        text = draft.text
-        caret = insertion.caret
-        dictationRange = isFinal ? nil : insertion.heardRange
     }
 
     private func insert(quickPrompt: QuickPromptPanelRow) {
