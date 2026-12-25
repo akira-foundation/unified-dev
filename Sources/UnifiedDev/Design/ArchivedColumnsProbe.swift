@@ -233,6 +233,11 @@ enum ArchivedColumnsProbe {
             )
 
             NotificationCenter.default.post(name: .unifieddevToggleSidebar, object: nil)
+            expect(
+                await look("live-with-the-sidebar-back"), "a live workspace after the sidebar came back",
+                sidebar: sidebar, inspector: true, archiveView: false
+            )
+
             app.openArchived(archived)
             let cameBack = await look("archived-again")
             drawsAsMuchAsHome(cameBack, than: fromHome, "an archived workspace after the sidebar came back")
