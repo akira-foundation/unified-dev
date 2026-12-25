@@ -41,11 +41,11 @@ struct PreviewAccountSeedTests {
         #expect(written == 1)
 
         let place = AgentAccountHome.defaultHome(for: .claudeCode, home: home)!
-        let identity = AgentAccountIdentities.read([place])[place.id]
-        #expect(identity?.email == "ada@lovelace.dev")
-        #expect(identity?.organisationName == "Lantern")
-        #expect(identity?.plan == "Max")
-        #expect(identity?.isEmpty == false)
+        let identity = AccountFixture.identityOnDisk(of: place)
+        #expect(identity.email == "ada@lovelace.dev")
+        #expect(identity.organisationName == "Lantern")
+        #expect(identity.plan == "Max")
+        #expect(identity.isEmpty == false)
     }
 
     @Test("a seeded Claude account can carry either rate limit tier")
@@ -58,7 +58,7 @@ struct PreviewAccountSeedTests {
                 at: now
             )
             let place = AgentAccountHome.defaultHome(for: .claudeCode, home: home)!
-            #expect(AgentAccountIdentities.read([place])[place.id]?.plan == plan)
+            #expect(AccountFixture.identityOnDisk(of: place).plan == plan)
         }
     }
 
@@ -67,7 +67,7 @@ struct PreviewAccountSeedTests {
         let home = URL(filePath: TestScratch.unique("account-home"), directoryHint: .isDirectory)
         _ = try seeder().seedAgentAccounts(scenario([.init(email: "ada@lovelace.dev")]), home: home, at: now)
         let place = AgentAccountHome.defaultHome(for: .claudeCode, home: home)!
-        #expect(AgentAccountIdentities.read([place])[place.id]?.plan == "Max")
+        #expect(AccountFixture.identityOnDisk(of: place).plan == "Max")
     }
 
     @Test("a scenario account decodes its tier, and reads without one")
@@ -112,10 +112,10 @@ struct PreviewAccountSeedTests {
         )
 
         let place = AgentAccountHome.defaultHome(for: .codex, home: home)!
-        let identity = AgentAccountIdentities.read([place])[place.id]
-        #expect(identity?.email == "ada@lovelace.dev")
-        #expect(identity?.plan == "Pro 20x")
-        #expect(identity?.expiresAt ?? now > now)
+        let identity = AccountFixture.identityOnDisk(of: place)
+        #expect(identity.email == "ada@lovelace.dev")
+        #expect(identity.plan == "Pro 20x")
+        #expect(identity.expiresAt ?? now > now)
     }
 
     @Test("a seeded account carries no credential of its own")
@@ -167,11 +167,11 @@ struct PreviewAccountSeedTests {
         let place = try #require(PreviewScenarioSeeder.place(
             of: .init(provider: .grok, email: "ada@lovelace.dev", label: "lab"), home: home
         ))
-        let identity = AgentAccountIdentities.read([place])[place.id]
+        let identity = AccountFixture.identityOnDisk(of: place)
         let file = try String(contentsOf: place.credentialPath, encoding: .utf8)
-        #expect(identity?.email == "ada@lovelace.dev")
-        #expect(identity?.displayName == "Ada")
-        #expect(identity?.expiresAt ?? now > now)
+        #expect(identity.email == "ada@lovelace.dev")
+        #expect(identity.displayName == "Ada")
+        #expect(identity.expiresAt ?? now > now)
         #expect(!file.contains("key"))
         #expect(!file.contains("token"))
     }
@@ -221,7 +221,7 @@ struct PreviewAccountSeedTests {
 
         let client = try #require(PreviewScenarioSeeder.place(of: seeded.accounts[1], home: home))
         let gone = try #require(PreviewScenarioSeeder.place(of: seeded.accounts[2], home: home))
-        #expect(AgentAccountIdentities.read([client])[client.id]?.email == "ada@client.invalid")
+        #expect(AccountFixture.identityOnDisk(of: client).email == "ada@client.invalid")
         #expect(!FileManager.default.fileExists(atPath: gone.directory.path))
         let rows = try await store.agentAccounts()
         #expect(Set(rows.map(\.id)).isSuperset(of: [client.id, gone.id]))

@@ -9,7 +9,7 @@ public enum AgentAccountInventory {
         await AgentAccountRoster.standings(
             rows: rows,
             defaults: defaults,
-            read: read,
+            read: { read($0) },
             codexStorageMode: codexStorageMode(among: defaults),
             exists: directoryExists,
             report: report
@@ -55,11 +55,13 @@ public enum AgentAccountInventory {
             && isDirectory.boolValue
     }
 
-    static func read(_ home: AgentAccountHome) -> (identity: Data?, credential: Data?) {
-        (
-            identity: try? Data(contentsOf: home.identityPath),
-            credential: try? Data(contentsOf: home.credentialPath)
-        )
+    static func read(
+        _ home: AgentAccountHome,
+        contents: (URL) -> Data? = { try? Data(contentsOf: $0) }
+    ) -> (identity: Data?, credential: Data?) {
+        let identity = contents(home.identityPath)
+        guard home.credentialPath != home.identityPath else { return (identity, identity) }
+        return (identity, contents(home.credentialPath))
     }
 
     public static func codexStorageMode(among defaults: [AgentAccountHome]) -> CodexAuthStorageMode {

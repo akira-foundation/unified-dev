@@ -87,6 +87,25 @@ struct AgentAccountInventoryTests {
         #expect(standings.first?.identity.email == "work@client.com")
     }
 
+    @Test func aFileServingTwoRolesIsOpenedOnlyOnce() {
+        let codex = AccountFixture.defaultCodex
+        var opened: [URL] = []
+        let files = AgentAccountInventory.read(codex) { path in
+            opened.append(path)
+            return Data("both".utf8)
+        }
+        #expect(opened == [codex.identityPath])
+        #expect(files.identity == Data("both".utf8))
+        #expect(files.credential == Data("both".utf8))
+    }
+
+    @Test func aClaudeAccountOpensItsIdentityAndItsCredentialApart() {
+        let claude = AccountFixture.defaultClaude
+        let files = AgentAccountInventory.read(claude) { Data($0.path.utf8) }
+        #expect(files.identity == Data(claude.identityPath.path.utf8))
+        #expect(files.credential == Data(claude.credentialPath.path.utf8))
+    }
+
     @Test func theCodexStorageModeComesFromTheDefaultCodexHome() async throws {
         let codexHome = try makeDirectory("codex-home")
         try Data("cli_auth_credentials_store = \"keyring\"\n".utf8)

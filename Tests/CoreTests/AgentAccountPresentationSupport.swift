@@ -19,6 +19,11 @@ enum AccountFixture {
         )
     }
 
+    static func identityOnDisk(of home: AgentAccountHome) -> AgentAccountIdentity {
+        let files = AgentAccountInventory.read(home)
+        return AgentAccountIdentity.read(home, identity: files.identity, credential: files.credential)
+    }
+
     static func extra(_ name: String, provider: AgentKind = .claudeCode) -> AgentAccountHome {
         AgentAccountHome(
             provider: provider,
