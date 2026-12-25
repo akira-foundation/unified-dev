@@ -8,7 +8,7 @@ struct OpenSocket {
     var closesOnExec: Bool { fcntl(descriptor, F_GETFD) & FD_CLOEXEC != 0 }
 
     static func all(at path: String) -> [OpenSocket] {
-        HeldDescriptors.of(getpid()).compactMap { descriptor in
+        HeldSockets.of(getpid()).compactMap { descriptor in
             let isBoundHere = name(of: descriptor, reading: getsockname) == path
             let isConnecting = name(of: descriptor, reading: getpeername) == path
             guard isBoundHere || isConnecting else { return nil }

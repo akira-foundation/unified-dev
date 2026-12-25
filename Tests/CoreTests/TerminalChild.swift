@@ -42,7 +42,7 @@ struct TerminalChild {
         return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) == Self.program
     }
 
-    var descriptors: Set<Int32> { HeldDescriptors.of(pid) }
+    var sockets: Set<Int32> { HeldSockets.of(pid) }
 
     func stop() {
         kill(pid, SIGKILL)

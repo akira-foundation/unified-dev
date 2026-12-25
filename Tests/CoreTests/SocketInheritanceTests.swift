@@ -69,18 +69,21 @@ struct SocketInheritanceTests {
         defer { terminal.stop() }
         await waitUntil("the terminal runs its program") { terminal.isRunningItsProgram }
 
-        let held = terminal.descriptors
+        let held = terminal.sockets
         #expect(held.contains(inheritable))
         #expect(held.isDisjoint(with: sockets))
     }
 
-    @Test("a connection the app closes ends for its caller while a terminal is still open", .timeLimit(.minutes(1)))
+    @Test("a connection the app closes ends for its caller although a terminal holds a copy of it", .timeLimit(.minutes(1)))
     func aClosedConnectionEnds() async throws {
         let bridge = try await Bridge()
         defer { bridge.close() }
+        let accepted = try #require(OpenSocket.all(at: bridge.path).first { !$0.isListening && !$0.isConnecting })
+        try #require(fcntl(accepted.descriptor, F_SETFD, 0) == 0)
         let terminal = try TerminalChild(sleepingFor: 30)
         defer { terminal.stop() }
         await waitUntil("the terminal runs its program") { terminal.isRunningItsProgram }
+        try #require(terminal.sockets.contains(accepted.descriptor))
 
         let closedAt = ContinuousClock.now
         bridge.closeAccepted()
