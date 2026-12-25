@@ -55,6 +55,15 @@ struct PixelDifferenceTests {
         #expect(PixelDifference.share(padded, other) == 0)
     }
 
+    @Test func rowsAreComparedInPlaceWhenTheStridesDiffer() {
+        let tight = grid([white, white, black, black, white, white])
+        let padded = grid([white, white, black, white, white, white], padding: 4)
+
+        #expect(PixelDifference.share(tight, padded) == 1.0 / 6)
+        #expect(PixelDifference.share(padded, tight) == 1.0 / 6)
+        #expect(PixelDifference.share(tight, grid([white, white, black, black, white, white], padding: 4)) == 0)
+    }
+
     @Test func gridsOfDifferentSizesCannotBeCompared() {
         let narrow = grid([white, white], width: 1)
         let wide = grid([white, white], width: 2)
