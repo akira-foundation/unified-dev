@@ -4,7 +4,7 @@ public enum PaletteMeaning: CaseIterable, Sendable {
     case warning
     case negative
     case positive
-    case running
+    case news
     case merged
 
     public var ink: PaletteInk.Pair {
@@ -12,7 +12,7 @@ public enum PaletteMeaning: CaseIterable, Sendable {
         case .warning: PaletteInk.warning
         case .negative: PaletteInk.negative
         case .positive: PaletteInk.positive
-        case .running: PaletteInk.running
+        case .news: PaletteInk.news
         case .merged: PaletteInk.merged
         }
     }

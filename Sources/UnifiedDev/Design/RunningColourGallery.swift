@@ -4,10 +4,18 @@ import Core
 struct RunningColourGallery: View {
     private static let states: [Mark] = [
         Mark(status: .running, name: "Working"),
+        Mark(status: .unread, name: "Unread"),
+        Mark(status: .pullRequestOpen, name: "Pull request open"),
         Mark(status: .checksPassed, name: "Checks passed"),
         Mark(status: .checksRunning, name: "Checks running"),
         Mark(status: .checksFailing, name: "Checks failing"),
         Mark(status: .merged, name: "Merged"),
+    ]
+
+    private static let needingAttention: [Mark] = [
+        Mark(status: .awaitingPermission, name: "Awaiting permission"),
+        Mark(status: .conflicted, name: "Conflicted"),
+        Mark(status: .setupFailed, name: "Setup failed"),
     ]
 
     private struct Mark: Identifiable {
@@ -44,21 +52,26 @@ struct RunningColourGallery: View {
                 .font(Typo.label)
                 .foregroundStyle(Palette.textSecondary)
             VStack(spacing: 0) {
-                ForEach(Self.states) { mark in
-                    HStack(spacing: Metrics.spacing) {
-                        WorkspaceStatusGlyph(status: mark.status)
-                        Text(mark.name)
-                            .font(Typo.body)
-                            .foregroundStyle(Palette.textPrimary)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(width: Metrics.sidebarWidth, height: 32)
+                ForEach(Self.states + Self.needingAttention) { mark in
+                    sidebarRow(mark.name) { WorkspaceStatusGlyph(status: mark.status) }
                 }
+                sidebarRow("Orchestrator") { WorkspaceRoleGlyph(symbol: SidebarRoleMark.orchestrator) }
             }
             .background(Palette.controlStrip)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
+    }
+
+    private func sidebarRow<Glyph: View>(_ name: String, @ViewBuilder glyph: () -> Glyph) -> some View {
+        HStack(spacing: Metrics.spacing) {
+            glyph()
+            Text(name)
+                .font(Typo.body)
+                .foregroundStyle(Palette.textPrimary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .frame(width: Metrics.sidebarWidth, height: 32)
     }
 
     private var enlarged: some View {
@@ -136,7 +149,8 @@ struct RunningColourGallery: View {
                 .font(Typo.label)
                 .foregroundStyle(Palette.textSecondary)
             HStack(spacing: 12) {
-                swatch("running", Palette.running, PaletteInk.running)
+                swatch("running", Palette.running)
+                swatch("news", Palette.news, PaletteInk.news)
                 swatch("positive", Palette.positive, PaletteInk.positive)
                 swatch("warning", Palette.warning, PaletteInk.warning)
                 swatch("negative", Palette.negative, PaletteInk.negative)
@@ -147,7 +161,7 @@ struct RunningColourGallery: View {
         }
     }
 
-    private func swatch(_ name: String, _ colour: Color, _ ink: PaletteInk.Pair) -> some View {
+    private func swatch(_ name: String, _ colour: Color, _ ink: PaletteInk.Pair? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(colour)
@@ -155,7 +169,7 @@ struct RunningColourGallery: View {
             Text(name)
                 .font(Typo.micro)
                 .foregroundStyle(Palette.textSecondary)
-            Text(Self.hex(ink.member(dark: colorScheme == .dark)))
+            Text(ink.map { Self.hex($0.member(dark: colorScheme == .dark)) } ?? "the accent")
                 .font(Typo.codeTiny)
                 .foregroundStyle(Palette.textTertiary)
         }
@@ -171,7 +185,7 @@ extension Gallery {
     static let runningColour = Gallery(
         name: "running-colour",
         title: "Running, against what it sits beside",
-        size: CGSize(width: 900, height: 1100),
+        size: CGSize(width: 1_000, height: 1_240),
         needsFocus: false,
         view: { _ in AnyView(RunningColourGallery()) }
     )

@@ -37,7 +37,7 @@ struct PaletteContrastTests {
     func meaningMarksClearTheNonTextFloor() {
         let inks: [(String, PaletteInk.Pair)] = [
             ("negative", PaletteInk.negative),
-            ("running", PaletteInk.running),
+            ("news", PaletteInk.news),
             ("merged", PaletteInk.merged),
             ("workspaceMessage", PaletteInk.workspaceMessage),
         ]
@@ -162,52 +162,6 @@ struct PaletteContrastTests {
             #expect(
                 onTrack >= 1.2,
                 "the chosen cell on its track, \(appearance): \(onTrack.rounded(to: 2)) to 1"
-            )
-        }
-    }
-
-    @Test("running is a hue of its own, and far enough from the four it is read beside")
-    func runningIsNotAnyoneElse() {
-        for (appearance, isDark) in Self.appearances {
-            let running = PaletteInk.running.member(dark: isDark)
-            let positive = PaletteInk.positive.member(dark: isDark)
-            let warning = PaletteInk.warning.member(dark: isDark)
-            let negative = PaletteInk.negative.member(dark: isDark)
-
-            #expect(running != positive, "running is \(appearance)'s positive again")
-
-            let confusable = Contrast.deltaE(running, positive)
-            let bar = Contrast.deltaE(warning, negative)
-            #expect(
-                confusable >= bar,
-                "running against positive, \(appearance): \(confusable.rounded(to: 1)) against \(bar.rounded(to: 1))"
-            )
-
-            let others: [(String, UInt32)] = [
-                ("warning", warning),
-                ("negative", negative),
-                ("merged", PaletteInk.merged.member(dark: isDark)),
-            ]
-            for (name, other) in others {
-                let measured = Contrast.deltaE(running, other)
-                #expect(
-                    measured >= bar / 2,
-                    "running against \(name), \(appearance): \(measured.rounded(to: 1)) against \(bar.rounded(to: 1) / 2)"
-                )
-            }
-        }
-    }
-
-    @Test("the busy mark cannot be mistaken for a dim one")
-    func runningIsNotTheQuietInk() {
-        let distinctFloor = 20.0
-        for (appearance, isDark) in Self.appearances {
-            let running = PaletteInk.running.member(dark: isDark)
-            let quiet = PaletteInk.textTertiary.member(dark: isDark)
-            let measured = Contrast.deltaE(running, quiet)
-            #expect(
-                measured >= distinctFloor,
-                "running against textTertiary, \(appearance): \(measured.rounded(to: 1)) against \(distinctFloor)"
             )
         }
     }

@@ -39,6 +39,7 @@ enum FormFooterProbe {
         case profileSheetEnd
         case projectAgents
         case conditionalFooters
+        case runningColour
         case accountTwins
     }
 
@@ -167,6 +168,7 @@ enum FormFooterProbe {
             Scene(name: "project-none", screen: .projectAgents, start: neither),
             Scene(name: "project-failure", screen: .projectAgents, start: Shown(failure: failure)),
             Scene(name: "project-appear", screen: .projectAgents, start: neither, end: Shown(failure: failure)),
+            Scene(name: "running-colour", screen: .runningColour, start: neither),
             Scene(name: "account-twins", screen: .accountTwins, start: neither),
         ]
     }
@@ -176,6 +178,7 @@ enum FormFooterProbe {
         case .profileSheet, .profileSheetEnd: AnyView(ProfileSheetScreen(notes: notes))
         case .projectAgents: AnyView(ProjectAgentsScreen(notes: notes))
         case .conditionalFooters: AnyView(ConditionalFootersScreen(notes: notes))
+        case .runningColour: AnyView(RunningColourGallery())
         case .accountTwins: AnyView(AccountTwinsScreen())
         }
     }
@@ -185,6 +188,7 @@ enum FormFooterProbe {
         case .profileSheet, .profileSheetEnd: CGSize(width: ProfileSheetMetrics.width, height: ProfileSheetMetrics.editHeight)
         case .projectAgents: CGSize(width: 620, height: 340)
         case .conditionalFooters: CGSize(width: 520, height: 520)
+        case .runningColour: Gallery.runningColour.size
         case .accountTwins: AccountTwinsScreen.size
         }
     }
