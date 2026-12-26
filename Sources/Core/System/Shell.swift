@@ -189,11 +189,12 @@ public enum Shell {
         guard let path = which(executable) else {
             throw ShellError(command: executable, status: 127, stderr: "\(executable) not found on PATH")
         }
-        spawnTally?.add()
-        return try await CapturedProcess(
+        let process = CapturedProcess(
             executable: path, arguments: arguments, cwd: cwd, environment: environment,
             input: stdin, timeout: timeout, outputLimit: outputLimit, qualityOfService: qualityOfService
-        ).run()
+        )
+        guard let spawnTally else { return try await process.run() }
+        return try await spawnTally.record(([executable] + arguments).joined(separator: " "), process.run)
     }
 
     @discardableResult

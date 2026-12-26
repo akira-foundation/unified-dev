@@ -15,13 +15,13 @@ struct TurnSnapshotReuseFixture {
         service = TurnCheckpointStore(store: try makeTestStore(label))
     }
 
-    func begin(_ startSeq: Int, counting tally: SpawnTally = SpawnTally()) async throws -> TurnCheckpoint {
+    func begin(_ startSeq: Int, counting tally: SpawnTally = Shell.spawnTally ?? SpawnTally()) async throws -> TurnCheckpoint {
         try await Shell.$spawnTally.withValue(tally) {
             try await service.begin(sessionID: session, cwd: repo.path, startSeq: startSeq)
         }
     }
 
-    func finish(_ checkpoint: TurnCheckpoint, counting tally: SpawnTally = SpawnTally()) async throws -> TurnCheckpoint {
+    func finish(_ checkpoint: TurnCheckpoint, counting tally: SpawnTally = Shell.spawnTally ?? SpawnTally()) async throws -> TurnCheckpoint {
         try await Shell.$spawnTally.withValue(tally) {
             try await service.finish(id: checkpoint.id, sessionID: session, cwd: repo.path, endSeq: checkpoint.startSeq + 1)
         }
