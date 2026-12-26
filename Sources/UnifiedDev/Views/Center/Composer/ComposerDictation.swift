@@ -61,7 +61,8 @@ final class ComposerDictation {
 
     private func finish(_ transcript: String, into target: ComposerDictationTarget) {
         target.write(session?.finish(
-            transcript, in: target.composer, draft: target.draft.body, caret: target.caret.wrappedValue
+            transcript, heardIn: recorder.locale, in: target.composer,
+            draft: target.draft.body, caret: target.caret.wrappedValue
         ))
         session = nil
     }

@@ -29,13 +29,15 @@ public struct DictationSession: Equatable, Sendable {
     }
 
     public mutating func finish(
-        _ transcript: String, in composer: String, draft: String, caret: Int
+        _ transcript: String, heardIn locale: Locale?, in composer: String, draft: String, caret: Int
     ) -> DictationInsertion.Result? {
         guard composer == self.composer else { return nil }
         noteDraft(draft)
         defer { provisionalRange = nil }
         guard !transcript.isEmpty else { return nil }
-        let tidied = DictationTidy.tidy(unsettled(in: transcript), opensSentence: settledTranscript.isEmpty)
+        let tidied = DictationTidy.tidy(
+            unsettled(in: transcript), heardIn: locale, opensSentence: settledTranscript.isEmpty
+        )
         return write(tidied, into: draft, caret: caret)
     }
 

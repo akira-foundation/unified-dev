@@ -4,6 +4,7 @@ import Testing
 
 private struct Desk {
     var session = DictationSession(composer: "chat")
+    var locale = Locale(identifier: "en-US")
     var draft = ""
     var caret = 0
 
@@ -21,7 +22,7 @@ private struct Desk {
     }
 
     mutating func finish(_ transcript: String, in composer: String = "chat") {
-        take(session.finish(transcript, in: composer, draft: draft, caret: caret))
+        take(session.finish(transcript, heardIn: locale, in: composer, draft: draft, caret: caret))
     }
 
     mutating func edit(_ old: String, to new: String) {
@@ -57,6 +58,15 @@ struct DictationSessionTests {
         desk.finish("fix the um bug")
         #expect(desk.draft == "Please Fix the bug now")
         #expect(desk.session.provisionalRange == nil)
+    }
+
+    @Test("the hesitations removed at the end are those of the language that was heard")
+    func heardInPortuguese() {
+        var desk = Desk()
+        desk.locale = Locale(identifier: "pt-PT")
+        desk.hear("cria hã um botão")
+        desk.finish("cria hã um botão")
+        #expect(desk.draft == "Cria um botão")
     }
 
     @Test("deleting mid-dictation and speaking again does not restore the deleted text")
