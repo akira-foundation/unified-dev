@@ -131,6 +131,17 @@ cd "$WORK"
 
 export UD_LOGIN_SHELL_PATH=0
 
+width="${UD_TEST_WIDTH:-8}"
+if [[ "$width" != <-> ]]; then
+  print -ru2 -- "==> UD_TEST_WIDTH must be a whole number, not '$width'"
+  exit 1
+fi
+if (( width > 0 )); then
+  export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="$width"
+else
+  unset SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+fi
+
 export UD_SETTINGS_HOME="$WORK/home"
 mkdir -p "$UD_SETTINGS_HOME"
 

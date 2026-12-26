@@ -54,6 +54,7 @@ cat > "$fake/swift" <<'SWIFT'
 for arg in "$@"; do
   if [[ "$arg" == --show-bin-path ]]; then print -r -- "$FAKE_SWIFT_BIN"; exit 0; fi
 done
+[[ -n "${FAKE_SWIFT_WIDTH:-}" && "$1" == test ]] && print -r -- "${SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:-unlimited}" >"$FAKE_SWIFT_WIDTH"
 print -r -- "$*" | sed -n 's/.*--scratch-path \([^ ]*\).*/\1/p' >>"$FAKE_SWIFT_LOG"
 SWIFT
 chmod +x "$fake/swift"
@@ -99,6 +100,18 @@ log="$work/ci-named.log"
 run_script test-core.sh "$log" CI=true UD_TEST_ID=coverage >"$work/ci-named.out" 2>&1 || fail "a named run on CI failed"
 [[ "$(cat "$log" | sort -u)" == "$work/tmp/unifieddev-core-build-coverage" && -d "$work/tmp/unifieddev-core-build-coverage" ]] \
   && pass "on CI a run named by UD_TEST_ID keeps its build directory" || fail "on CI the named run used or removed: $(cat "$log")"
+
+width_of() {
+  rm -f "$work/width"
+  run_script test-core.sh "$work/width.log" FAKE_SWIFT_WIDTH="$work/width" "$@" >"$work/width.out" 2>&1 || true
+  cat "$work/width" 2>/dev/null || print -r -- "no run"
+}
+unset UD_TEST_WIDTH SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+for setting expected in "" 8 UD_TEST_WIDTH=3 3 UD_TEST_WIDTH=0 unlimited UD_TEST_WIDTH=many "no run"; do
+  got="$(width_of ${setting:+"$setting"})"
+  [[ "$got" == "$expected" ]] && pass "${setting:-no setting} runs test cases with a width of $expected" \
+    || fail "${setting:-no setting} gave a width of '$got', not '$expected': $(tail -3 "$work/width.out")"
+done
 
 id="$(test_id "$ROOT")"
 for script kind in test-core.sh core test-browser-scripts.sh browser; do
