@@ -11,7 +11,7 @@ public final class UnixSocketListener: Sendable {
         self.path = path
 
         var address = try UnixSocketAddress.make(path: path)
-        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        let descriptor = ClosedOnExecSocket.open(family: AF_UNIX)
         guard descriptor >= 0 else { throw UnixSocketError.couldNotOpen(code: errno) }
         self.descriptor = descriptor
 
@@ -40,7 +40,7 @@ public final class UnixSocketListener: Sendable {
         )
         source.setEventHandler { [descriptor] in
             while true {
-                let accepted = Darwin.accept(descriptor, nil, nil)
+                let accepted = ClosedOnExecSocket.accept(on: descriptor)
                 guard accepted >= 0 else { return }
                 handler(UnixSocketConnection(descriptor: accepted))
             }

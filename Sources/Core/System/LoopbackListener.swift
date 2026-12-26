@@ -2,9 +2,8 @@ import Foundation
 
 enum LoopbackListener {
     static func open(backlog: Int32) -> (descriptor: Int32, port: UInt16)? {
-        let opened = socket(AF_INET, SOCK_STREAM, 0)
+        let opened = ClosedOnExecSocket.open(family: AF_INET)
         guard opened >= 0 else { return nil }
-        _ = fcntl(opened, F_SETFD, FD_CLOEXEC)
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
