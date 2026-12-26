@@ -1,0 +1,24 @@
+import Foundation
+
+#if DEBUG
+@MainActor
+enum ReviewLandingReport {
+    private(set) static var isSettled = false
+    private static var events: [(at: Date, name: String)] = []
+
+    static var summary: String {
+        guard let first = events.first?.at else { return "the review was never asked to jump" }
+        return events.map { String(format: "%.1fs %@", $0.at.timeIntervalSince(first), $0.name) }.joined(separator: ", ")
+    }
+
+    static func restart() {
+        isSettled = false
+        events = []
+    }
+
+    static func report(_ event: String, isSettled: Bool) {
+        self.isSettled = isSettled
+        events.append((.now, event))
+    }
+}
+#endif
