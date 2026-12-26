@@ -171,22 +171,22 @@ final class TranscriptHistory {
             pendingRewind = journal
             try await finishRewind(journal, transcript: transcript, app: app, store: store)
         } catch {
-            failure = "Rewind could not finish: \(error.readableMessage)"
-            if var journal = pendingRewind {
-                journal.failure = failure
-                pendingRewind = journal
-                try? await service.markRewind(journal)
-            }
+            await rewindFailed("Rewind could not finish: \(error.readableMessage)", transcript: transcript, service: service)
         }
     }
 
     func recover(transcript: TranscriptModel, app: AppModel) async {
-        guard let journal = pendingRewind, let workspace = transcript.workspace, let store = app.store,
-              let turnID = journal.checkpoint.providerTurnID,
-              !isRewinding, HistoryWorkspaceGate.shared.begin(workspace.id, worktree: transcript.cwd) else { return }
+        guard pendingRewind != nil, let workspace = transcript.workspace, let store = app.store, !isRewinding,
+              HistoryWorkspaceGate.shared.begin(workspace.id, worktree: transcript.cwd) else { return }
         isRewinding = true
         defer { endRewind(in: workspace.id, app: app) }
+        let service = TurnCheckpointStore(store: store)
         do {
+            guard let journal = try await service.pendingRewind(sessionID: transcript.session.id) else {
+                await settleRewind(transcript: transcript)
+                return
+            }
+            guard let turnID = journal.checkpoint.providerTurnID else { throw ConversationRewindError.missingTurn }
             try await requireIdleWorkspace(transcript: transcript, app: app, store: store)
             let decision: CheckpointRewind.RecoveryDecision = journal.stage == .providerReverted
                 ? .completeRewind
@@ -207,7 +207,17 @@ final class TranscriptHistory {
                 failure = decision == .undoUnproven ? CheckpointRewind.unprovenRecoveryNotice : nil
                 HistoryWorkspaceGate.shared.mark(workspace.id, unresolved: false)
             }
-        } catch { failure = "Could not resolve the interrupted rewind: \(error)" }
+        } catch {
+            await rewindFailed("Could not resolve the interrupted rewind: \(error)", transcript: transcript, service: service)
+        }
+    }
+
+    private func rewindFailed(_ message: String, transcript: TranscriptModel, service: TurnCheckpointStore) async {
+        if let journal = pendingRewind {
+            pendingRewind = await service.recordFailure(message, of: journal)
+            if pendingRewind == nil { return await settleRewind(transcript: transcript) }
+        }
+        failure = message
     }
 
     private func endRewind(in workspaceID: WorkspaceID, app: AppModel) {
@@ -221,8 +231,13 @@ final class TranscriptHistory {
         try await TurnCheckpointStore(store: store).removeAfter(
             sessionID: transcript.session.id, seq: journal.checkpoint.startSeq, cwd: transcript.cwd
         )
+        await settleRewind(transcript: transcript)
+    }
+
+    private func settleRewind(transcript: TranscriptModel) async {
         await transcript.reloadAfterRewind()
         pendingRewind = nil
+        blockingSessionID = nil
         failure = nil
         if let workspace = transcript.workspace {
             HistoryWorkspaceGate.shared.mark(workspace.id, unresolved: false)
