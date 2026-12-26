@@ -13,7 +13,7 @@ struct ComposerFooterView: View {
     var adaptsToWidth: Bool = true
     var project: String?
     var onAttach: @MainActor () -> Void
-    var dictation: ComposerDictationControl?
+    var dictation: ComposerDictationControl
     var onQuickPrompt: (@MainActor (QuickPromptPanelRow) -> Void)?
     var projectQuickPrompts: [ProjectQuickPrompt] = []
     var onOpenQuickPrompts: (@MainActor () -> Void)?
@@ -223,9 +223,7 @@ struct ComposerFooterView: View {
                 ComposerStopButton(onStop: onStop)
             }
 
-            if let dictation {
-                ComposerDictationButton(control: dictation, height: controlHeight)
-            }
+            ComposerDictationButton(control: dictation, height: controlHeight)
 
             ComposerSendButton(
                 intent: intent,

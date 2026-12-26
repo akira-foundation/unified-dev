@@ -1,6 +1,5 @@
 import AppKit
 import Core
-import ScreenCaptureKit
 import SwiftUI
 
 #if DEBUG
@@ -72,7 +71,7 @@ enum ComposerDictationProbe {
                         complaints += drawn.complaints
                         if let glyph = drawn.glyph { glyphs.append(glyph) }
                     }
-                    if glyphs.count == 2, PixelDifference.isSame(glyphs[0], glyphs[1]) {
+                    if glyphs.count != 2 || PixelDifference.isSame(glyphs[0], glyphs[1]) {
                         complaints.append("\(composer.rawValue)-\(Int(width))-\(scheme): listening looks like resting")
                     }
                 }
@@ -150,6 +149,12 @@ enum ComposerDictationProbe {
         if after.count != 1 || after.first?.label.hasPrefix(scene.composer.intent.title) != true {
             complaints.append("after the microphone comes \(after.map(\.label)) and not the send button alone")
         }
+        if let send = after.first, !stands(shown[place], before: send) {
+            complaints.append("the microphone at \(shown[place].frame) is not beside the send button at \(send.frame)")
+        }
+        if let fast = shown.first(where: { $0.label == "Fast mode" }), fast.frame.height != shown[place].frame.height {
+            complaints.append("the microphone is \(shown[place].frame.height) high and the fast mode \(fast.frame.height)")
+        }
         let inset = ComposerLayout.horizontalInset + Metrics.gutter
         let room = inset...(scene.width - inset)
         complaints += shown.filter { !room.contains($0.frame.minX.rounded()) || !room.contains($0.frame.maxX.rounded()) }
@@ -157,6 +162,10 @@ enum ComposerDictationProbe {
         complaints += zip(shown, shown.dropFirst()).filter { $0.frame.maxX > $1.frame.minX + 1 }
             .map { "\($0.label) runs into \($1.label)" }
         return complaints
+    }
+
+    private static func stands(_ microphone: Element, before send: Element) -> Bool {
+        send.frame.minX - microphone.frame.maxX <= Metrics.pane && abs(send.frame.midY - microphone.frame.midY) <= 1
     }
 
     private static func elements(in root: Any, of window: NSWindow) -> [Element] {
@@ -192,27 +201,9 @@ enum ComposerDictationProbe {
     }
 
     private static func photograph(_ view: NSView, in window: NSWindow, named name: String) async -> Bool {
-        let captured = await captured(window)
-        let bitmap = captured.map(NSBitmapImageRep.init(cgImage:)) ?? drawing(of: view.bounds, in: view)
+        let bitmap = await WindowCapture.image(of: window).map(NSBitmapImageRep.init(cgImage:)) ?? drawing(of: view.bounds, in: view)
         guard let png = bitmap?.representation(using: .png, properties: [:]) else { return false }
         return (try? png.write(to: URL(filePath: "\(directory)/\(name).png"))) != nil
-    }
-
-    private static func captured(_ window: NSWindow) async -> CGImage? {
-        do {
-            guard let target = try await WindowCapture.own(window) else { return nil }
-            let configuration = SCStreamConfiguration()
-            configuration.width = Int(window.frame.width) * 2
-            configuration.height = Int(window.frame.height) * 2
-            configuration.showsCursor = false
-            configuration.ignoreShadowsSingleWindow = true
-            return try await SCScreenshotManager.captureImage(
-                contentFilter: SCContentFilter(desktopIndependentWindow: target), configuration: configuration
-            )
-        } catch {
-            FileHandle.standardError.write(Data("photographed without the glass: \(error)\n".utf8))
-            return nil
-        }
     }
 }
 #endif
