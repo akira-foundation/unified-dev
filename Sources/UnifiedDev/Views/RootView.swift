@@ -77,6 +77,7 @@ struct RootView: View {
                     )
             }
             .draws(columns)
+            .animation(reduceMotion ? nil : Motion.pane, value: app.isSidebarHidden)
             .navigationTitle(WindowTitleMark.decorate(app.menuWorkspace?.name ?? WindowTitleMark.defaultTitle))
             .toolbar(removing: WindowToolbar.showsTabs(in: app) ? .title : nil)
             .keepsToolbarGroundAtToolbarHeight()
@@ -241,9 +242,7 @@ struct RootView: View {
     }
 
     private func toggleSidebar() {
-        withAnimation(reduceMotion ? nil : Motion.pane) {
-            app.isSidebarHidden.toggle()
-        }
+        app.isSidebarHidden.toggle()
     }
 
     private static let probedWidth = ProbeHarness.value(for: "--window-available-width")

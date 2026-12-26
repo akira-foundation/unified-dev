@@ -238,6 +238,11 @@ enum ArchivedColumnsProbe {
                 sidebar: sidebar, inspector: true, archiveView: false
             )
 
+            if let failure = await sameTurnFailure(
+                app: app, window: window, archived: archived, live: built.live, sidebar: sidebar
+            ) { failures.append(failure) }
+
+            NotificationCenter.default.post(name: .unifieddevToggleSidebar, object: nil)
             app.openArchived(archived)
             let cameBack = await look("archived-again")
             drawsAsMuchAsHome(cameBack, than: fromHome, "an archived workspace after the sidebar came back")
