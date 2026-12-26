@@ -171,7 +171,7 @@ unless it may reach another and names it, which is [Reaching another profile](#r
 | Caller | Its profile |
 | --- | --- |
 | `workspace`, an orchestrator included | The profile of the project its workspace belongs to |
-| `owner`, an Ask chat during a turn | The profile active when that turn started |
+| `owner`, an Ask chat during a turn | The profile active when the owner's message started that turn, or the one its runner was last readied in when the agent started the turn itself |
 | `owner`, the standalone token, or an Ask chat between turns | `Store.activeProfileID()`, read on each call |
 
 A `workspace` identity whose workspace or project row has gone has no profile, and its scope is empty.
@@ -179,7 +179,7 @@ A `workspace` identity whose workspace or project row has gone has no profile, a
 An Ask chat's pin is held in `BridgeRegistry`, in memory, by the chat's session. `TranscriptModel` sets it
 when the chat starts running, whether the owner sent a message or the agent started the turn itself, and
 releases it when the turn ends. A chat already running keeps the pin it has, so a switch of profile mid
-turn does not move what the chat is doing, and the next turn takes the profile active then. A pinned profile deleted during
+turn does not move what the chat is doing, and the next message the owner sends takes the profile active then. A pinned profile deleted during
 the turn leaves the scope empty rather than falling back to the active one.
 `reveal` is refused while the pin is not the active profile: the answer names the profile the workspace
 is in, and the window does not move.
