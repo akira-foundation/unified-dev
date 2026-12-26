@@ -22,8 +22,9 @@ import Testing
     @Test func eachChildGetsABoundedDeadlineAndConcurrencyIsLimited() async {
         let state = Mutex((active: 0, peak: 0, completed: 0))
         let children = Dictionary(uniqueKeysWithValues: (0..<20).map { ("child-\($0)", "turn-\($0)") })
-        await CodexFamilyStop.interrupt(children, budget: .seconds(60), concurrency: 3) { _, _, timeout in
-            #expect(timeout > .zero && timeout <= .seconds(3))
+        let start = ContinuousClock.now
+        await CodexFamilyStop.interrupt(children, budget: .seconds(60), concurrency: 3, now: { start }) { _, _, timeout in
+            #expect(timeout == .seconds(3))
             state.withLock { $0.active += 1; $0.peak = max($0.peak, $0.active) }
             await Task.yield()
             state.withLock { $0.active -= 1; $0.completed += 1 }
@@ -32,6 +33,20 @@ import Testing
         #expect(result.peak <= 3)
         #expect(result.completed == 20)
     }
+
+    @Test func aBudgetThatRunsOutPartWayShortensTheLastDeadlineAndStartsNoMoreChildren() async {
+        let clock = Mutex(ContinuousClock.now)
+        let timeouts = Mutex<[Duration]>([])
+        let children = Dictionary(uniqueKeysWithValues: (0..<5).map { ("child-\($0)", "turn-\($0)") })
+        await CodexFamilyStop.interrupt(
+            children, budget: .seconds(5), concurrency: 1, now: { clock.withLock { $0 } }
+        ) { _, _, timeout in
+            timeouts.withLock { $0.append(timeout) }
+            clock.withLock { $0 = $0.advanced(by: timeout) }
+        }
+        #expect(timeouts.withLock { $0 } == [.seconds(3), .seconds(2)])
+    }
+
     @Test func anExpiredBudgetNeverStartsChildRequests() async {
         let calls = Mutex(0)
         await CodexFamilyStop.interrupt(["child": "turn"], budget: .zero) { _, _, _ in

@@ -12,14 +12,15 @@ public enum CodexFamilyStop {
         _ turns: [String: String],
         budget: Duration = .seconds(10),
         concurrency: Int = 8,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
         send: @escaping @Sendable (String, String, Duration) async -> Void
     ) async {
-        let deadline = ContinuousClock.now.advanced(by: budget)
+        let deadline = now().advanced(by: budget)
         await withTaskGroup(of: Void.self) { group in
             var pending = turns.makeIterator()
             func add(_ child: (key: String, value: String)) {
                 group.addTask {
-                    let remaining = ContinuousClock.now.duration(to: deadline)
+                    let remaining = now().duration(to: deadline)
                     guard remaining > .zero, !Task.isCancelled else { return }
                     await send(child.key, child.value, min(.seconds(3), remaining))
                 }
@@ -28,7 +29,7 @@ public enum CodexFamilyStop {
                 if let child = pending.next() { add(child) }
             }
             while await group.next() != nil {
-                guard ContinuousClock.now < deadline, !Task.isCancelled else {
+                guard now() < deadline, !Task.isCancelled else {
                     group.cancelAll()
                     return
                 }
