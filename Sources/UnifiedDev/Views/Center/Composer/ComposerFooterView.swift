@@ -13,8 +13,7 @@ struct ComposerFooterView: View {
     var adaptsToWidth: Bool = true
     var project: String?
     var onAttach: @MainActor () -> Void
-    var dictation: DictationRecorder?
-    var onDictate: (@MainActor () -> Void)?
+    var dictation: ComposerDictationControl?
     var onQuickPrompt: (@MainActor (QuickPromptPanelRow) -> Void)?
     var projectQuickPrompts: [ProjectQuickPrompt] = []
     var onOpenQuickPrompts: (@MainActor () -> Void)?
@@ -211,8 +210,6 @@ struct ComposerFooterView: View {
                 onOpenQuickPrompts: onOpenQuickPrompts,
                 onSideConversation: onSideConversation,
                 onAttach: onAttach,
-                dictation: dictation,
-                onDictate: onDictate,
                 usesCLIChat: usesCLIChat,
                 supportsCLIChat: supportsCLIChat,
                 height: controlHeight
@@ -224,6 +221,10 @@ struct ComposerFooterView: View {
 
             if isRunning {
                 ComposerStopButton(onStop: onStop)
+            }
+
+            if let dictation {
+                ComposerDictationButton(control: dictation, height: controlHeight)
             }
 
             ComposerSendButton(
