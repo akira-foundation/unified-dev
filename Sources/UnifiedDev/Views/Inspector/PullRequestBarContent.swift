@@ -50,7 +50,7 @@ struct PullRequestBarContent: View {
 
         case .acting(let button):
             action(button)
-                .disabled(!branchActions.isAllowed)
+                .disabled(!branchActions.isAllowed || button.isBlocked)
 
         case .nothing:
             EmptyView()

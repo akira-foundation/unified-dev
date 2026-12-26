@@ -100,6 +100,7 @@ extension AppModel {
             present: presentConfirmation
         )
 
+        async let pullRequests = checkOpenPullRequests(of: current)
         let check: ArchiveCheck
         var report = WorkspaceSafetyReport()
         do {
@@ -122,6 +123,18 @@ extension AppModel {
                 problem: "Unified Dev could not check this workspace for unsaved work. \(trouble.sentence)"
             )
         }
+
+        let standing = await pullRequests
+        if let refusal = standing.refusal {
+            let step = ArchiveSequence.refusing(workspace, because: refusal, allowsConfirmation: allowsConfirmation)
+            play(step.updates, present: presentConfirmation)
+            if allowsConfirmation {
+                notice = Notice(message: "\(workspace.name) was not archived. \(refusal)", tone: .warning)
+            }
+            return .refused(refusal)
+        }
+        hazards.arePullRequestsUnchecked = standing == .unchecked
+        hazards.isAgentMidTurn = isAgentMidTurn(workspace)
 
         let step = ArchiveSequence.afterChecking(
             check, workspace: workspace, deleteBranch: deleteBranch, hazards: hazards,
@@ -211,19 +224,22 @@ extension AppModel {
             )
             return
         }
+        async let pullRequests = checkOpenPullRequests(of: request.workspace)
         let fresh = try? await manager?.safetyReport(
             workspace: request.workspace, repo: repo,
             mergedPullRequestHead: request.hazards.mergedPullRequestHead
         )
+        let standing = await pullRequests
         switch ArchiveDecisionGate.resolve(
             pressedWhileChecking: request.isChecking,
             request: request,
             report: fresh,
-            isAgentMidTurn: isAgentMidTurn(request.workspace)
+            isAgentMidTurn: isAgentMidTurn(request.workspace),
+            pullRequests: standing
         ) {
         case .refuse(let sentence):
             Log.archive.notice(
-                "\(request.workspace.name, privacy: .public) was not archived: an agent started a turn while the question was open"
+                "\(request.workspace.name, privacy: .public) was not archived: \(sentence, privacy: .public)"
             )
             notice = Notice(
                 message: ArchiveNotice.afterFailing(

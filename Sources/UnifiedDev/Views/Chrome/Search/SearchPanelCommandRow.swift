@@ -4,6 +4,7 @@ import Core
 struct SearchPanelCommandRow: View {
     var hit: SearchPanelCommandHit
     var isEnabled: Bool
+    var blockedReason: String?
     var isSelected: Bool
     var onPick: @MainActor () -> Void
     var onHover: @MainActor () -> Void
@@ -20,7 +21,7 @@ struct SearchPanelCommandRow: View {
 
                 Spacer(minLength: Metrics.gutter)
 
-                if let keyText = hit.item.keyText {
+                if let keyText = blockedReason ?? hit.item.keyText {
                     Text(keyText)
                         .font(Typo.body)
                         .searchPanelInk(SearchPanelRowInk.detail(isEnabled: isEnabled))
@@ -33,7 +34,7 @@ struct SearchPanelCommandRow: View {
         .buttonStyle(SearchPanelUndimmedButtonStyle())
         .disabled(!isEnabled)
         .accessibilityLabel(hit.item.title)
-        .accessibilityValue(hit.item.keyText ?? "")
+        .accessibilityValue(blockedReason ?? hit.item.keyText ?? "")
         .searchPanelRowPlate(isSelected: isSelected, isHovered: isHovered)
         .onHoverChange { hovering in
             isHovered = hovering

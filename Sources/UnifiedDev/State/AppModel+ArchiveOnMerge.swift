@@ -6,6 +6,7 @@ extension AppModel {
               let workspace = workspaces.first(where: { $0.id == id }),
               let repo = repo(for: workspace),
               !isArchiving(id) else { return }
+        noteForOpenPullRequests(pullRequest, of: workspace)
 
         let isCommandRunning = pullRequest.isMerged ? await isRunningCommand(in: id) : false
         let decision = try? await MergeArchiveRead.note(
@@ -25,7 +26,9 @@ extension AppModel {
         } ?? false
         switch decision {
         case .archiveNow:
-            await archiveOnMerge(workspace, mergedHead: pullRequest.headCommit)
+            await archiveOnMerge(workspace, merge: WorkspacePullRequestRecord.Merge(
+                number: pullRequest.number, head: pullRequest.headCommit, ownBranch: workspace.branch
+            ))
         case .archiveAfterTurn:
             Log.archive.info(
                 "\(workspace.name, privacy: .public) merged mid turn and will be archived when the turn ends"
@@ -55,26 +58,37 @@ extension AppModel {
         )
         switch settlement {
         case .notWaiting:
-            return
+            guard wasStopped,
+                  pullRequestRecords[workspace.id]?.hasNothingLeftOpen == true else { return }
+            await stopWaitingToArchive(workspace)
+            noticeStoppedAfterMerging(workspace)
         case .keepWaiting:
             watchMergeWaits()
         case .dropMoved:
+            await stopWaitingToArchive(workspace)
             try? await store?.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
         case .dropStopped:
+            await stopWaitingToArchive(workspace)
             try? await store?.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
-            notice = Notice(
-                message: "\(workspace.name) merged while work was still running in it. You stopped a "
-                    + "turn there, so it was not archived.",
-                tone: .warning
-            )
+            noticeStoppedAfterMerging(workspace)
         case .archive(let number):
             guard let store,
                   let repo = repo(for: workspace),
                   SettingsLoader.load(repo: repo.path).archiveOnMerge,
                   (try? await store.takePullRequestSeenOpen(number, workspaceID: workspace.id)) == true
             else { return }
-            await archiveOnMerge(workspace, mergedHead: mergedHead)
+            await archiveOnMerge(workspace, merge: WorkspacePullRequestRecord.Merge(
+                number: number, head: mergedHead, ownBranch: workspace.branch
+            ))
         }
+    }
+
+    private func noticeStoppedAfterMerging(_ workspace: Workspace) {
+        notice = Notice(
+            message: "\(workspace.name) merged while work was still running in it. You stopped a "
+                + "turn there, so it was not archived.",
+            tone: .warning
+        )
     }
 
     private func isRunningCommand(in id: WorkspaceID) async -> Bool {
@@ -117,10 +131,48 @@ extension AppModel {
         }
     }
 
-    private func archiveOnMerge(_ workspace: Workspace, mergedHead: String?) async {
+    func archiveOnMerge(_ workspace: Workspace, merge: WorkspacePullRequestRecord.Merge) async {
         guard let store, !isArchiving(workspace.id) else { return }
+        do {
+            try await store.startWaitingToArchive(merge, workspaceID: workspace.id)
+        } catch {
+            refuseArchiveOnMerge(workspace, because: error.readableMessage)
+            return
+        }
+        await readPullRequestRecord(of: workspace.id)
+        await archiveOnceSettled(workspace, announces: true)
+    }
+
+    func archiveOnceSettled(_ workspace: Workspace, announces: Bool) async {
+        guard let store, let repo = repo(for: workspace), !isArchiving(workspace.id),
+              let record = pullRequestRecords[workspace.id],
+              settlingMergeIDs.insert(workspace.id).inserted else { return }
+        defer { settlingMergeIDs.remove(workspace.id) }
+
+        let pullRequests = await checkOpenPullRequests(of: workspace)
+        let isCommandRunning = await isRunningCommand(in: workspace.id)
+        switch MergeArchiveSettlement.decide(
+            record,
+            workspaceBranch: workspaces.first { $0.id == workspace.id }?.branch ?? workspace.branch,
+            isEnabled: SettingsLoader.load(repo: repo.path).archiveOnMerge,
+            pullRequests: pullRequests,
+            isBusy: isAgentMidTurn(workspace) || isCommandRunning
+        ) {
+        case .notWaiting:
+            return
+        case .stopWaiting:
+            await stopWaitingToArchive(workspace)
+        case .keepWaiting:
+            guard announces, let message = pullRequests.noticeAfterMerging(workspace.name) else { return }
+            notice = Notice(message: message, tone: .information)
+        case .archive(let merge):
+            await archiveMerged(workspace, mergedHead: merge.head, announces: announces, store: store)
+        }
+    }
+
+    private func archiveMerged(_ workspace: Workspace, mergedHead: String?, announces: Bool, store: Store) async {
         if let objection = await WorkspaceArchiveSafety.objection(to: workspace, excusing: nil, store: store) {
-            refuseArchiveOnMerge(workspace, because: objection)
+            await giveUpArchiveOnMerge(workspace, because: objection)
             return
         }
         let inFlight = await MergeArchiveInFlightRead.objection(worktree: workspace.path, mergedHead: mergedHead)
@@ -129,14 +181,35 @@ extension AppModel {
             Log.archive.info(
                 "\(workspace.name, privacy: .public) merged and was held back: \(inFlight, privacy: .private)"
             )
-            refuseArchiveOnMerge(workspace, because: inFlight)
+            await holdArchiveOnMerge(workspace, because: inFlight, announces: announces)
             return
         }
         Log.archive.info("\(workspace.name, privacy: .public) merged and is being archived")
         guard case .refused(let reason) = await archive(
             workspace, deleteBranch: nil, allowsConfirmation: false
         ) else { return }
+        await holdArchiveOnMerge(workspace, because: reason, announces: announces)
+    }
+
+    private func holdArchiveOnMerge(
+        _ workspace: Workspace, because reason: String, announces: Bool
+    ) async {
+        let open = archiveBlockers(of: workspace.id)
+        guard MergeArchiveSettlement.isWorthRetrying(reason, openPullRequests: open) else {
+            await giveUpArchiveOnMerge(workspace, because: reason)
+            return
+        }
+        if announces { refuseArchiveOnMerge(workspace, because: reason) }
+    }
+
+    private func giveUpArchiveOnMerge(_ workspace: Workspace, because reason: String) async {
+        await stopWaitingToArchive(workspace)
         refuseArchiveOnMerge(workspace, because: reason)
+    }
+
+    private func stopWaitingToArchive(_ workspace: Workspace) async {
+        try? await store?.stopWaitingToArchive(workspaceID: workspace.id)
+        await readPullRequestRecord(of: workspace.id)
     }
 
     private func refuseArchiveOnMerge(_ workspace: Workspace, because reason: String) {

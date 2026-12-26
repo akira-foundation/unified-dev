@@ -37,6 +37,12 @@ public enum ArchiveSequence {
         return [.offer(.checking(workspace: workspace, hazards: hazards))]
     }
 
+    public static func refusing(
+        _ workspace: Workspace, because refusal: String, allowsConfirmation: Bool
+    ) -> ArchiveStep {
+        ArchiveStep(updates: allowsConfirmation ? [.withdraw(workspace.id)] : [], refusal: refusal)
+    }
+
     public static func afterChecking(
         _ check: ArchiveCheck,
         workspace: Workspace,
@@ -57,7 +63,8 @@ public enum ArchiveSequence {
                 deletingBranch: hazards.isDeletingBranch,
                 isPullRequestMerged: hazards.isPullRequestMerged
             )
-            guard !isSafe || hazards.isAgentMidTurn || !hazards.canvasLosses.isEmpty || alwaysConfirm else {
+            guard !isSafe || hazards.isAgentMidTurn || !hazards.canvasLosses.isEmpty
+                || hazards.arePullRequestsUnchecked || alwaysConfirm else {
                 return ArchiveStep(updates: allowsConfirmation ? [.withdraw(workspace.id)] : [])
             }
             request = ArchiveRequest(

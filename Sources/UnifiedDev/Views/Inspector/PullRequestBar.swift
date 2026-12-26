@@ -16,7 +16,9 @@ struct PullRequestBar: View {
         nonmutating set { model.pullRequestNotice = newValue }
     }
 
-    private var standing: PullRequestStanding { model.pullRequestStanding }
+    private var standing: PullRequestStanding {
+        model.pullRequestStanding(openPullRequests: app.archiveBlockers(of: model.workspace.id))
+    }
 
     var body: some View {
         strip

@@ -12,6 +12,20 @@ public enum ForgePullRequests {
         }
     }
 
+    public static func pullRequest(number: Int, in worktree: String) async throws -> PullRequest? {
+        switch await Forge.kind(forDirectory: worktree) {
+        case .gitHub: try await GitHub.snapshot(forNumber: number, worktree: worktree, maxAge: .zero)?.pullRequest
+        case .bitbucket: try await Bitbucket.pullRequest(number: number, in: worktree)
+        }
+    }
+
+    static func pullRequestsWithHead(_ branch: String, worktree: String) async throws -> [PullRequestHeadMatch] {
+        switch await Forge.kind(forDirectory: worktree) {
+        case .gitHub: try await GitHub.pullRequestsWithHead(branch, worktree: worktree)
+        case .bitbucket: try await Bitbucket.pullRequestsWithHead(branch, worktree: worktree)
+        }
+    }
+
     public static func checks(for workspace: Workspace) async throws -> [CheckRun]? {
         switch await Forge.kind(forDirectory: workspace.path) {
         case .gitHub:

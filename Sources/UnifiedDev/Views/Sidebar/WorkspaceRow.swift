@@ -40,7 +40,9 @@ struct WorkspaceRow: View {
             isAwaitingPermission: isAwaitingPermission,
             isStarting: isStarting
         )
-        let statusDescription = status.summary(pullRequest: pullRequest)
+        let openPullRequests = app.openPullRequestMark(of: workspace.id, current: pullRequest)
+        let statusDescription = [status.summary(pullRequest: pullRequest), openPullRequests?.label]
+            .compactMap(\.self).joined(separator: ", ")
 
         Label {
             HStack(spacing: Metrics.spacing) {
@@ -111,12 +113,23 @@ struct WorkspaceRow: View {
                         Label("\(subagentFailures)", systemImage: "xmark")
                             .font(Typo.micro)
                             .monospacedDigit()
-                            .labelStyle(SubagentFailureLabelStyle())
+                            .labelStyle(RowCountLabelStyle())
                             .foregroundStyle(isEmphasized ? Palette.textInverted : Palette.negative)
                             .opacity(isHovered ? 0 : 1)
                             .accessibilityLabel(subagentFailures == 1
                                 ? "1 subagent failed this turn"
                                 : "\(subagentFailures) subagents failed this turn")
+                    }
+
+                    if let openPullRequests {
+                        Label(openPullRequests.count, systemImage: OpenPullRequestMark.symbol)
+                            .font(Typo.micro)
+                            .monospacedDigit()
+                            .labelStyle(RowCountLabelStyle())
+                            .foregroundStyle(isEmphasized ? Palette.textInverted : Palette.textSecondary)
+                            .opacity(isHovered ? 0 : 1)
+                            .help(openPullRequests.help)
+                            .accessibilityLabel(openPullRequests.label)
                     }
 
                     if workspace.hasDiff {
@@ -228,7 +241,8 @@ struct WorkspaceRow: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(isEmphasized ? Palette.textInverted : Palette.textSecondary)
-        .help(MenuBarCatalogue[.archive].help("Archive workspace"))
+        .disabled(!app.archiveBlockers(of: workspace.id).isEmpty)
+        .help(app.archiveRefusal(of: workspace.id) ?? MenuBarCatalogue[.archive].help("Archive workspace"))
         .accessibilityLabel("Archive \(workspace.name)")
         .archiveConfirmation($archiveRequest, arrowEdge: .leading, onConfirm: onConfirmArchive)
     }
@@ -244,7 +258,7 @@ struct WorkspaceRow: View {
     }
 }
 
-private struct SubagentFailureLabelStyle: LabelStyle {
+private struct RowCountLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Metrics.spacingTight) {
             configuration.icon

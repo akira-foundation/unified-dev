@@ -620,6 +620,7 @@ public struct WorkspaceManager: Sendable {
         if report?.preservedFolderPath != nil {
             try await store.update(workspaceID: workspace.id) { $0.archive() }
             try await store.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
+            try await store.forgetPullRequestRecord(workspaceID: workspace.id)
             return nil
         }
 
@@ -670,6 +671,7 @@ public struct WorkspaceManager: Sendable {
 
         try await store.update(workspaceID: workspace.id) { $0.archive() }
         try await store.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
+        try await store.forgetPullRequestRecord(workspaceID: workspace.id)
         return keptBranch
     }
 
