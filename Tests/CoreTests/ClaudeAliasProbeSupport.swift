@@ -107,6 +107,7 @@ func probeWorkRoot() -> String {
 func scriptedProbe(
     _ launches: ProbeLaunches,
     timeout: Duration = .seconds(5),
+    sleep: @escaping @Sendable (Duration) async -> Void = ClaudeAliasProbe.taskSleep,
     exitGrace: Duration = .milliseconds(100),
     inherited: [String: String] = [:],
     managed: ClaudeManagedSettings? = nil,
@@ -116,13 +117,19 @@ func scriptedProbe(
 ) -> ClaudeAliasProbe {
     ClaudeAliasProbe(
         executable: "claude", workRoot: probeWorkRoot(), environment: inherited, timeout: timeout,
-        exitGrace: exitGrace, managed: managed ?? unmanaged(), activity: activity,
+        sleep: sleep, exitGrace: exitGrace, managed: managed ?? unmanaged(), activity: activity,
         makeProcess: { launch in
             let process = ScriptedProbe(printing: output(probedAlias(of: launch)), ignoresTerminate: ignoresTerminate)
             launches.record(launch, process)
             return process
         }
     )
+}
+
+func deadlineNeverReached(_: Duration) async {
+    let (elapsed, clock) = AsyncStream<Void>.makeStream()
+    for await _ in elapsed {}
+    clock.finish()
 }
 
 final class AwaitedAnswer<Value: Sendable>: Sendable {

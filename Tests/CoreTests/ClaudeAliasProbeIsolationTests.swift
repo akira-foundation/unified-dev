@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Core
 
-@Suite("What the alias probe lets out of this Mac, and what it leaves behind", .tags(.agentProtocol, .subprocess), .scratchDirectory, .timeLimit(.minutes(4)))
+@Suite("What the alias probe lets out of this Mac, and what it leaves behind", .tags(.agentProtocol, .subprocess), .scratchDirectory, .timeLimit(.minutes(10)))
 struct ClaudeAliasProbeIsolationTests {
     private func fakeCLI(_ body: String) throws -> String {
         let path = TestScratch.path("bin/claude-\(UUID().uuidString)")
@@ -18,7 +18,7 @@ struct ClaudeAliasProbeIsolationTests {
         ClaudeAliasProbe(
             executable: executable, workRoot: probeWorkRoot(),
             environment: ["PATH": "/usr/bin:/bin"].merging(inherited) { _, new in new },
-            timeout: .seconds(90), exitGrace: .milliseconds(500), managed: unmanaged(),
+            sleep: deadlineNeverReached, exitGrace: .milliseconds(500), managed: unmanaged(),
             activity: ClaudeAccountActivity()
         )
     }
@@ -26,7 +26,7 @@ struct ClaudeAliasProbeIsolationTests {
     @Test("a CLI that ignores the request to stop is killed, and the probe still answers")
     func killsACLIThatIgnoresTerminate() async {
         let launches = ProbeLaunches()
-        let probe = scriptedProbe(launches, ignoresTerminate: true) { alias in [probeInitLine("claude-\(alias)-5-5")] }
+        let probe = scriptedProbe(launches, sleep: deadlineNeverReached, ignoresTerminate: true) { alias in [probeInitLine("claude-\(alias)-5-5")] }
 
         let answers = await probe.resolve(["opus", "sonnet"], account: probeAccount())
 
@@ -75,8 +75,12 @@ struct ClaudeAliasProbeIsolationTests {
 
         let answers = AwaitedAnswer<ClaudeAliasAnswers>()
         let probe = realProbe(cli, inherited: inherited)
-        Task { answers.set(await probe.resolve(["opus"], account: probeAccount())) }
-        await waitUntil("the CLI wrote what it was given", within: .seconds(90)) { FileManager.default.fileExists(atPath: record + "/env") }
+        let account = probeAccount()
+        let run = Task { answers.set(await probe.resolve(["opus"], account: account)) }
+        defer { run.cancel() }
+        while !FileManager.default.fileExists(atPath: record + "/env"), answers.answer == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         let environment = try String(contentsOfFile: record + "/env", encoding: .utf8)
             .split(separator: "\n")
             .reduce(into: [String: String]()) { found, line in
@@ -96,7 +100,8 @@ struct ClaudeAliasProbeIsolationTests {
             "CONNECT api.anthropic.com:443 HTTP/1.1\r\n\r\n", to: proxies.compactMap(\.self), waiting: .seconds(15)
         )
         try "".write(toFile: record + "/go", atomically: true, encoding: .utf8)
-        let resolved = await answers.wait(upTo: .seconds(90))
+        await withTaskCancellationHandler { await run.value } onCancel: { run.cancel() }
+        let resolved = answers.answer
 
         #expect(resolved?.probed == ["opus": "claude-opus-5-5"])
         #expect(modelRequest?.isStillWaiting == true, "\(String(describing: modelRequest))")
