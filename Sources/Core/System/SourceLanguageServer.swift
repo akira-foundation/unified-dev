@@ -16,8 +16,8 @@ public actor SourceLanguageServer {
     private var root: String?
     private var fileRegistrations: Set<String> = []
     private var child: WatchedChild?
-    private let input = Pipe()
-    private let output = Pipe()
+    private let input = Pipe.closedOnExec()
+    private let output = Pipe.closedOnExec()
     private var reader: Task<Void, Never>?
     private var pending: [Int: CheckedContinuation<JSONValue, Error>] = [:]
     private var timers: [Int: Task<Void, Never>] = [:]

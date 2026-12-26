@@ -4,7 +4,7 @@ import Core
 #if DEBUG
 extension ArchiveFailureProbe {
     private static let draft = "A draft nobody sent"
-    private static let leavesAFile = "sleep 3; echo notes > left-by-the-script.txt"
+    private static let leavesAFile = "sleep 5; echo notes > left-by-the-script.txt"
     private static let unapproved = #"{"fingerprint":"other","items":[],"skippedScripts":[],"#
         + #""awaitsFirstStart":false,"wasHereBefore":true,"archivesWithoutScript":[]}"#
 
@@ -46,6 +46,15 @@ extension ArchiveFailureProbe {
         if before.tab != .chat(second.id) { failures.append("the second chat's tab could not be opened") }
         if before.draft != draft { failures.append("the second chat holds no draft to keep") }
         harness.photograph(window, named: "01-before-archiving")
+        let readsTheScreen = canReadTheScreen(of: window)
+        var painted = 0.0
+        if readsTheScreen {
+            painted = await paintedShare(ofCentreIn: window, named: "01-before-archiving-screen") ?? -1
+            if painted < 0 { failures.append("the centre could not be read off the window server") }
+            if (0..<0.02).contains(painted) { failures.append("the centre was empty before anything was archived") }
+        } else {
+            harness.log("the window is hidden, so whether the centre is drawn was not checked")
+        }
 
         func settle(_ name: String, until holds: () -> Bool) async {
             for _ in 0..<600 {
@@ -61,6 +70,9 @@ extension ArchiveFailureProbe {
             app.cancelPendingArchive()
             app.alert = nil
             try? await Task.sleep(for: .milliseconds(600))
+            if readsTheScreen, let problem = await emptyCentre(
+                in: window, asMuchAs: painted, named: "\(name)-cancelled-screen"
+            ) { failures.append(problem) }
             if place() != before { failures.append("\(name): cancelling left the window on \(place())") }
             if app.isArchiving(workspace.id) { failures.append("\(name): cancelling left the workspace being archived") }
             if !app.workspaces.contains(where: { $0.id == workspace.id }) {
@@ -77,6 +89,14 @@ extension ArchiveFailureProbe {
             let held = shields(in: window.contentView)
             if held != 2 { failures.append("\(held) of the 2 panes are held while the workspace is archived") }
             if menuOffers("New Canvas") { failures.append("a canvas can be made in a workspace being archived") }
+            for shown in [false, true, false, true] {
+                app.isInspectorVisible = shown
+                try? await Task.sleep(for: .milliseconds(500))
+                guard app.isArchiving(workspace.id) else { return failures.append("the archive ended before the inspector was toggled") }
+                if !(window.firstResponder is ArchiveInteractionShield.Shield) {
+                    failures.append("the keyboard left the held panes with the inspector \(shown ? "shown" : "hidden")")
+                }
+            }
         }
 
         let loose = URL(filePath: workspace.path).appendingPathComponent("loose.txt")
@@ -90,12 +110,18 @@ extension ArchiveFailureProbe {
         if place() != before { failures.append("an agent's refused archive moved the window") }
         try FileManager.default.removeItem(at: loose)
 
+        let composer = Self.composer(in: window.contentView)
+        if composer == nil || !window.makeFirstResponder(composer) { failures.append("the composer could not take the keyboard") }
         let archiving = Task { await app.archive(workspace, deleteBranch: false) }
         await checkHeld()
+        if window.firstResponder === composer { failures.append("the composer kept the keyboard while archiving") }
         await settle("03-script-left-a-file", until: { app.pendingArchive != nil })
         _ = await archiving.value
         if !menuOffers("New Canvas") { failures.append("the menus did not come back after the archive was refused") }
         await cancel("03-script-left-a-file")
+        if composer == nil || window.firstResponder !== composer {
+            failures.append("the refused archive left the keyboard with \(String(describing: window.firstResponder))")
+        }
         try? FileManager.default.removeItem(
             at: URL(filePath: workspace.path).appendingPathComponent("left-by-the-script.txt")
         )
@@ -142,6 +168,12 @@ extension ArchiveFailureProbe {
     private static func shields(in view: NSView?) -> Int {
         guard let view else { return 0 }
         return view.subviews.reduce(view is ArchiveInteractionShield.Shield ? 1 : 0) { $0 + shields(in: $1) }
+    }
+
+    private static func composer(in view: NSView?) -> ComposerTextView? {
+        guard let view else { return nil }
+        if let composer = view as? ComposerTextView { return composer }
+        return view.subviews.lazy.compactMap { composer(in: $0) }.first
     }
 
     private static func enabledItem(_ title: String) -> (menu: NSMenu, index: Int)? {

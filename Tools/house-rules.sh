@@ -725,6 +725,12 @@ if hits="$(git grep --untracked -n -I -E "$async_default" -- 'Sources/Core/*.swi
   report "An async closure literal as a default argument is copied into every client and can abort the test process (swiftlang/swift#92017). Name it as a static let and default to that."
 fi
 
+echo "==> a pipe the app makes is not inherited by its terminals"
+if hits="$(git grep --untracked -n -I -E '(^|[^A-Za-z0-9_])Pipe(\.init)?\(\)' -- 'Sources/Core/*.swift' 'Sources/UnifiedDev/*.swift' ':!Sources/Core/System/Pipe+ClosedOnExec.swift' || true)" && [ -n "$hits" ]; then
+  echo "$hits" | show
+  report "A terminal started by forkpty inherits every open descriptor, so a plain Pipe() stays open for as long as the terminal lives. Use Pipe.closedOnExec()."
+fi
+
 echo "==> an extension of a debug-only type is debug-only too"
 debug_types="$(git grep --untracked -l -I '^#if DEBUG' -- 'Sources/*.swift' | xargs grep -h -oE '^(public |final |@MainActor )*(struct|enum|class|actor) [A-Z][A-Za-z0-9]*' 2>/dev/null | awk '{print $NF}' | sort -u || true)"
 for type in $debug_types; do

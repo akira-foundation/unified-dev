@@ -43,9 +43,6 @@ public enum HunkDiscard {
 
     public static let discardTheWholeFile = "Discard the whole file to put it back the way git has it."
 
-    public static let draftIsOpen =
-        "Save or throw away your unsaved edits to this file before discarding a single hunk"
-
     public static func offers(_ file: ChangedFile, in diff: FileDiff? = nil) -> Bool {
         guard !file.isBinary else { return false }
         if let diff, diff.oldMode == gitlinkMode || diff.newMode == gitlinkMode { return false }
@@ -61,7 +58,7 @@ public enum HunkDiscard {
     ) -> Availability {
         guard offers(file, in: diff) else { return .hidden }
         if let blocker { return .disabled(blocker) }
-        if hasUnsavedEdits { return .disabled(draftIsOpen) }
+        if hasUnsavedEdits { return .disabled(UnsavedEdits.refusal(filename: file.filename)) }
         if ignoringWhitespace { return .disabled(whitespaceIsHidden) }
         if let refusal = refusal(staged) { return .disabled(refusal) }
         return .enabled

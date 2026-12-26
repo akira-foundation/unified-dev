@@ -53,7 +53,7 @@ struct HunkDiscardTests {
         ) == turn)
         #expect(HunkDiscard.refusal(
             file: modified, ignoringWhitespace: false, blocker: nil, hasUnsavedEdits: true
-        ) == HunkDiscard.draftIsOpen)
+        ) == UnsavedEdits.refusal(filename: "a.txt"))
         #expect(HunkDiscard.refusal(
             file: modified, ignoringWhitespace: true, blocker: nil, hasUnsavedEdits: false
         ) == HunkDiscard.whitespaceIsHidden)
@@ -66,10 +66,10 @@ struct HunkDiscardTests {
     func disabledWithAReason() {
         let turn = FileBarControls.revertWhileAgentWorks
         #expect(offer(.modified, blocker: turn) == .disabled(turn))
-        #expect(offer(.modified, unsaved: true) == .disabled(HunkDiscard.draftIsOpen))
+        #expect(offer(.modified, unsaved: true) == .disabled(UnsavedEdits.refusal(filename: "a.txt")))
         #expect(offer(.modified, whitespace: true) == .disabled(HunkDiscard.whitespaceIsHidden))
         #expect(offer(.modified, whitespace: true, blocker: turn, unsaved: true) == .disabled(turn))
-        #expect(offer(.modified, whitespace: true, unsaved: true) == .disabled(HunkDiscard.draftIsOpen))
+        #expect(offer(.modified, whitespace: true, unsaved: true) == .disabled(UnsavedEdits.refusal(filename: "a.txt")))
         #expect(offer(.added, blocker: turn) == .hidden)
     }
 

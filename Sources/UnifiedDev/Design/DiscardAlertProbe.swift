@@ -35,6 +35,7 @@ enum DiscardAlertProbe {
                 failures += await shoot(alert, named: "\(name)-\(scheme)", appearance: appearance)
             }
         }
+        failures += await DiscardAlertPress.failures()
         for failure in failures {
             FileHandle.standardError.write(Data((failure + "\n").utf8))
         }
@@ -112,7 +113,7 @@ enum DiscardAlertProbe {
         return failures
     }
 
-    private static func buttons(in view: NSView) -> [NSButton] {
+    static func buttons(in view: NSView) -> [NSButton] {
         (view as? NSButton).map { [$0] } ?? view.subviews.flatMap(buttons(in:))
     }
 
@@ -131,6 +132,10 @@ enum DiscardAlertProbe {
             ChangedFile(path: "Sources/Hull/Paint.swift", change: .modified, additions: 14, deletions: 3),
             base: "main", hasDraft: true
         )),
+        ("edits", .edits(to: "Paint.swift")),
+        ("diff-edit", .diffEdit),
+        ("comment", .comment(.writing)),
+        ("comment-rewrite", .comment(.rewriting)),
     ]
 }
 #endif
