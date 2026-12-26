@@ -8,6 +8,7 @@ final class DictationRecorder {
     private(set) var isListening = false
     private(set) var failure: String?
     private(set) var transcript = ""
+    private(set) var endedByItself = false
     private(set) var locale: Locale?
 
     @ObservationIgnored private let audioEngine = AVAudioEngine()
@@ -64,6 +65,7 @@ final class DictationRecorder {
         }
 
         transcript = ""
+        endedByItself = false
         locale = recogniser.locale
         phrases = DictationPhrases()
         self.request = request
@@ -74,9 +76,7 @@ final class DictationRecorder {
     func stop() async -> String? {
         guard isListening else { return nil }
         let recordingNumber = self.recordingNumber
-        isListening = false
-        audioEngine.stop()
-        audioEngine.inputNode.removeTap(onBus: 0)
+        releaseMicrophone()
         request?.endAudio()
         await withCheckedContinuation { continuation in
             finished = continuation
@@ -97,15 +97,12 @@ final class DictationRecorder {
 
     func cancel() {
         recordingNumber += 1
-        if isListening {
-            isListening = false
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
-        }
+        if isListening { releaseMicrophone() }
         recognitionTask?.cancel()
         recognitionTask = nil
         request = nil
         transcript = ""
+        endedByItself = false
         finish()
     }
 
@@ -116,7 +113,26 @@ final class DictationRecorder {
     private func heard(_ text: String, endsPhrase: Bool, isFinal: Bool) {
         phrases.hear(text, endsPhrase: endsPhrase, isFinal: isFinal)
         transcript = phrases.transcript
-        if isFinal { finish() }
+    }
+
+    private func ended(_ error: (any Error)?) {
+        switch DictationEnding.of(isListening: isListening, error: error) {
+        case .asked:
+            finish()
+        case .byItself(let failure):
+            recordingNumber += 1
+            releaseMicrophone()
+            recognitionTask = nil
+            request = nil
+            self.failure = failure
+            endedByItself = true
+        }
+    }
+
+    private func releaseMicrophone() {
+        isListening = false
+        audioEngine.stop()
+        audioEngine.inputNode.removeTap(onBus: 0)
     }
 
     private func finish() {
@@ -139,11 +155,8 @@ final class DictationRecorder {
             let isFinal = result?.isFinal ?? false || error != nil
             Task { @MainActor [recorder] in
                 guard let recorder, recorder.recordingNumber == recordingNumber else { return }
-                if let text {
-                    recorder.heard(text, endsPhrase: endsPhrase, isFinal: isFinal)
-                } else if isFinal {
-                    recorder.finish()
-                }
+                if let text { recorder.heard(text, endsPhrase: endsPhrase, isFinal: isFinal) }
+                if isFinal { recorder.ended(error) }
             }
         }
     }
