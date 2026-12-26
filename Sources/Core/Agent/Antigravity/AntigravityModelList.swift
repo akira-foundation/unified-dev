@@ -6,7 +6,7 @@ public enum AntigravityModelList {
     public static let timeout = Duration.seconds(20)
 
     public static func run(
-        _ executable: String, priority: AgentLaunchPriority = .chosen
+        _ executable: String, priority: AgentLaunchPriority = .chosen, timeout: Duration? = timeout
     ) async throws -> ShellResult {
         try await Shell.run(
             executable,

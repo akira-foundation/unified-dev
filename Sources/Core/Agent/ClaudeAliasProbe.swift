@@ -3,11 +3,13 @@ import Foundation
 public struct ClaudeAliasProbe: Sendable {
     public static let timeout: Duration = .seconds(20)
     static let exitGrace = ClaudeAccountActivity.exitGrace
+    static let taskSleep: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
 
     private let executable: String
     private let workRoot: String
     private let environment: [String: String]?
     private let timeout: Duration
+    private let sleep: @Sendable (Duration) async -> Void
     private let exitGrace: Duration
     private let managed: ClaudeManagedSettings
     private let activity: ClaudeAccountActivity
@@ -19,6 +21,7 @@ public struct ClaudeAliasProbe: Sendable {
         workRoot: String = NSTemporaryDirectory(),
         environment: [String: String]? = nil,
         timeout: Duration = ClaudeAliasProbe.timeout,
+        sleep: @escaping @Sendable (Duration) async -> Void = ClaudeAliasProbe.taskSleep,
         exitGrace: Duration = ClaudeAliasProbe.exitGrace,
         managed: ClaudeManagedSettings = .system,
         activity: ClaudeAccountActivity = .shared,
@@ -29,6 +32,7 @@ public struct ClaudeAliasProbe: Sendable {
         self.workRoot = workRoot
         self.environment = environment
         self.timeout = timeout
+        self.sleep = sleep
         self.exitGrace = exitGrace
         self.managed = managed
         self.activity = activity
@@ -168,19 +172,19 @@ public struct ClaudeAliasProbe: Sendable {
         let process = makeProcess(launch)
         let lines = process.lines
         process.closeStdin()
-        let model = await Self.first(within: timeout) { await Self.firstInitModel(in: lines) }
+        let model = await first(within: timeout) { await Self.firstInitModel(in: lines) }
         await process.end(within: exitGrace)
         return model
     }
 
-    private static func first<Answer: Sendable>(
+    private func first<Answer: Sendable>(
         within deadline: Duration,
         _ work: @escaping @Sendable () async -> Answer?
     ) async -> Answer? {
         await withTaskGroup(of: Answer?.self) { group in
             group.addTask { await work() }
             group.addTask {
-                try? await Task.sleep(for: deadline)
+                await sleep(deadline)
                 return nil
             }
             let first = await group.next()
