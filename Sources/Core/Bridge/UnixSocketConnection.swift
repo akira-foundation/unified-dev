@@ -20,12 +20,12 @@ public final class UnixSocketConnection: Sendable {
         )
         (lines, continuation) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .unbounded)
 
-        var on: Int32 = 1
-        setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        let isProtected = ClosedOnExecSocket.failsWritesQuietly(descriptor)
         _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL, 0) & ~O_NONBLOCK)
 
         source.setEventHandler { [weak self] in self?.readAvailable() }
         source.setCancelHandler { Darwin.close(descriptor) }
+        if !isProtected { close() }
         source.resume()
     }
 
