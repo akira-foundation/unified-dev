@@ -153,6 +153,9 @@ final class AppModel {
     var mergeArchiveWaits = MergeArchiveWaits()
     var terminalRunningWorkspaceIDs: Set<WorkspaceID> = []
     @ObservationIgnored var mergeArchiveWatch: Task<Void, Never>?
+    @ObservationIgnored var settlingMergeIDs: Set<WorkspaceID> = []
+    var pullRequestRecords: [WorkspaceID: WorkspacePullRequestRecord] = [:]
+    @ObservationIgnored var openPullRequestSchedule = OpenPullRequestPollSchedule()
 
     func bookArchive(of id: WorkspaceID, after sessionID: SessionID) {
         archiveBookings[id] = sessionID
@@ -889,6 +892,7 @@ final class AppModel {
         workspaceModels[id] = nil
         archiveBookings[id] = nil
         mergeArchiveWaits.forget(id)
+        pullRequestRecords[id] = nil
         storedActivity.removeAll { $0.workspaceID == id }
         crewRows[id] = nil
         BranchKeptNotices.shared.dismiss(id)

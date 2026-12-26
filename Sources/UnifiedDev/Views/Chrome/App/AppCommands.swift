@@ -327,7 +327,8 @@ struct AppCommands: Commands {
                 guard let workspace = workspace(for: .archive) else { return }
                 archive(workspace)
             }
-            .disabled(workspace(for: .archive) == nil || isTypingProse == true)
+            .disabled(workspace(for: .archive) == nil || isTypingProse == true || !archiveBlockers.isEmpty)
+            if !archiveBlockers.isEmpty { Text(OpenPullRequestStanding.stillOpen(archiveBlockers)) }
 
             MenuCommand(.restore) {
                 guard let workspace = restorableWorkspace else { return }
@@ -694,6 +695,10 @@ struct AppCommands: Commands {
     private var subjectModel: WorkspaceModel? {
         guard let id = subject?.liveID else { return nil }
         return model.existingModel(for: id)
+    }
+
+    private var archiveBlockers: [Int] {
+        workspace(for: .archive).map { model.archiveBlockers(of: $0.id) } ?? []
     }
 
     private func archive(_ workspace: Workspace) {

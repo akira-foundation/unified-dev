@@ -11,7 +11,8 @@ public extension PullRequestStanding {
         localWork: LocalWork? = nil,
         hasRemote: Bool = true,
         continued: ContinuedBranch? = nil,
-        checkRuns: [CheckRun] = []
+        checkRuns: [CheckRun] = [],
+        openPullRequests: [Int] = []
     ) -> PullRequestStanding {
         let count = aheadSentence(ahead, base: baseBranch, isCapped: aheadIsCapped)
 
@@ -35,7 +36,7 @@ public extension PullRequestStanding {
         }
 
         let target = pullRequest.targetBranch(or: baseBranch)
-        if pullRequest.isMerged { return merged(pullRequest, baseBranch: target) }
+        if pullRequest.isMerged { return merged(pullRequest, baseBranch: target, stillOpen: openPullRequests.filter { $0 != pullRequest.number }) }
         if pullRequest.isClosed { return closed(pullRequest) }
 
         return open(pullRequest, baseBranch: target, localWork: localWork, checkRuns: checkRuns)
@@ -74,19 +75,25 @@ public extension PullRequestStanding {
     }
 
     private static func merged(
-        _ pullRequest: PullRequest, baseBranch: String
+        _ pullRequest: PullRequest, baseBranch: String, stillOpen: [Int]
     ) -> PullRequestStanding {
-        PullRequestStanding(
+        let blocked = OpenPullRequestStanding.open(stillOpen)
+        return PullRequestStanding(
             headline: pullRequest.title,
-            secondary: "Merged into \(baseBranch)",
+            secondary: stillOpen.isEmpty
+                ? "Merged into \(baseBranch)"
+                : "Merged, \(OpenPullRequestStanding.stillOpen(stillOpen))",
             number: pullRequest.number,
             url: pullRequest.url,
             state: "Merged",
             tone: .merged,
             button: Button(
                 act: .archive,
-                sentence: "Remove this workspace's worktree. #\(pullRequest.number) is merged into"
-                    + " \(baseBranch), so this asks first only when something here exists nowhere else."
+                sentence: stillOpen.isEmpty
+                    ? "Remove this workspace's worktree. #\(pullRequest.number) is merged into"
+                        + " \(baseBranch), so this asks first only when something here exists nowhere else."
+                    : blocked.refusal ?? "",
+                isBlocked: !stillOpen.isEmpty
             ),
             sentence: "#\(pullRequest.number) \(pullRequest.title) is merged into \(baseBranch)."
         )

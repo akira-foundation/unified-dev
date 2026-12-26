@@ -645,7 +645,10 @@ terminal" from forking a second terminal.
 
 `workspace_archive` runs the app's normal archive lifecycle, including the project archive script.
 The worktree is removed; the branch, notes and chat history are kept. Running agents, queued
-messages, uncommitted work, local files at risk and failed safety checks refuse the call. There is
+messages, uncommitted work, local files at risk and failed safety checks refuse the call. So does a
+pull request opened from the workspace that is still open: the refusal names every one, and it is
+given during the call, before anything is booked. When the pull requests cannot be read the call is
+refused as well, because there is nobody there to read a warning. There is
 no force or branch-deletion argument. Already archived workspaces are a no-op. This tool is not
 self-approved for either role: removing a worktree is a question a person answers, and `reveal` can
 show candidates before the owner chooses which to archive.
@@ -675,6 +678,30 @@ nothing excused: another agent still running in the workspace or a message still
 and the refusal reaches the owner as a notice, because by then there is no agent left to tell. The
 first check, made during the call, excuses only the asking chat's own running turn, and never its
 queue. See `WorkspaceArchiveSafety`, which is the one place both checks are written.
+
+### A workspace with an open pull request is not archived
+
+`OpenPullRequestGate` is the one rule for every route: the menus, the row's button, the keyboard, the
+search panel, `workspace_archive`, and archive on merge.
+
+- **What counts.** An open pull request belongs to a workspace when its head commit was written in that
+  worktree, when its branch had a commit written on it there, or when it is the workspace's own
+  recorded branch and this clone committed on it. The worktree's `HEAD` reflog says which, so a branch
+  the agent has since left or deleted still counts. A branch that was only checked out does not, nor
+  does the base branch, a long lived branch, or a fork that is not one of the clone's remotes.
+- **What it cannot see.** A commit made in another worktree nested inside this one, a branch pushed
+  under another name whose head was then moved on the hosting service, and work brought in without a
+  commit made here, such as a branch restored from its remote.
+- **After a merge.** The workspace stays in the sidebar with a count of what is open, and is archived
+  once the last is merged or closed, on whichever branch the worktree is by then. The wait is written
+  in the `settings` table, so it survives a restart.
+- **When the service does not answer.** The last known state decides. If something was open, the archive
+  is refused. If nothing was, archiving by hand asks first and says it could not check, and anything
+  with nobody there to ask waits. A project with no remote archives without the question. So does
+  one on a host that is neither GitHub nor Bitbucket. A GitHub Enterprise host is told from those by
+  having "github" in its name, so one without it, with `gh` signed out, is not noticed.
+- **What it costs.** One list of open pull requests per project, every two minutes while a workspace is
+  held and every five otherwise, and one more when somebody archives.
 
 Nothing a rename touches is on disk. `workspace_rename` writes one column of one row: the branch,
 the worktree, the pull request and the directory keep the names they have. That is worth saying out
