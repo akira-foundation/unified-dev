@@ -13,6 +13,9 @@ enum StreamLayoutProbe {
     private static var chunk: Int { ProbeHarness.count("--stream-layout-chunk", or: 20) }
     private static var width: CGFloat { ProbeHarness.points("--stream-layout-width", or: 560) }
     private static let passGrowthLimit = 1.5
+    private static let layoutGrowthLimit = 3.0
+    private static let allowance = 0.5
+    private static let controlPairs = 20
 
     static func runAndExit() -> Never {
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -24,66 +27,44 @@ enum StreamLayoutProbe {
 
     private static func run() async {
         let text = StreamMarkdownProbe.reply(characters: characters)
-        let window = NSWindow(
-            contentRect: NSRect(x: -9000, y: -9000, width: width, height: 900),
-            styleMask: [.borderless], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        func answer(_ shown: String, streaming: Bool) -> AnyView {
-            AnyView(MarkdownSelectionProbe.root(actions: TranscriptLinkActions(), text: shown, isStreaming: streaming))
-        }
-        let host = NSHostingView(rootView: answer("", streaming: true))
-        host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-
-        var layoutSeconds = 0.0, parseSeconds = 0.0
-        MarkdownTextView.probeLayoutTap = { layoutSeconds += $0 }
-        MarkdownStreamSlot.probeTap = { _, _, seconds in parseSeconds += seconds }
-        var stageSeconds: [MarkdownStreamStages.Stage: Double] = [:]
-        var hostLayouts = 0
-        MarkdownStreamStages.tap = { stage, seconds in
-            stageSeconds[stage, default: 0] += seconds
-            if stage == .hosts { hostLayouts += 1 }
-        }
+        let long = Stream(of: text, width: width, chunk: chunk)
+        let short = Stream(of: text, width: width, chunk: chunk)
+        let tenth = text.count / 10
         var samples: [Sample] = []
-        var cursor = text.startIndex
-        while cursor < text.endIndex {
-            cursor = text.index(cursor, offsetBy: max(1, chunk), limitedBy: text.endIndex) ?? text.endIndex
-            host.rootView = answer(String(text[..<cursor]), streaming: true)
-            layoutSeconds = 0
-            parseSeconds = 0
-            stageSeconds = [:]
-            hostLayouts = 0
-            let started = ProcessInfo.processInfo.systemUptime
-            host.layoutSubtreeIfNeeded()
-            let pass = ProcessInfo.processInfo.systemUptime - started
-            samples.append(Sample(
-                length: text.distance(from: text.startIndex, to: cursor),
-                layout: layoutSeconds * 1000, parse: parseSeconds * 1000, pass: pass * 1000,
-                stages: stageSeconds.mapValues { $0 * 1000 }, hostLayouts: hostLayouts
-            ))
-        }
-        MarkdownTextView.probeLayoutTap = nil
-        MarkdownStreamSlot.probeTap = nil
-        MarkdownStreamStages.tap = nil
+        while long.shown < tenth * 9 { samples.append(long.flush()) }
+        while short.shown < tenth { _ = short.flush() }
 
+        var passes = PairedTiming(), layouts = PairedTiming(), wholeParses = PairedTiming()
+        while !long.isFinished {
+            let shortFirst = passes.pairs.isMultiple(of: 2)
+            let before = shortFirst ? short.flush() : nil
+            let late = long.flush()
+            let early = before ?? short.flush()
+            samples.append(late)
+            passes.add(early: early.pass, late: late.pass)
+            layouts.add(early: early.layout, late: late.layout)
+        }
+        for _ in 0..<controlPairs { wholeParses.add(early: short.wholeParse(), late: long.wholeParse()) }
+
+        let host = long.host
         let views = MarkdownSelectionProbe.textViews(in: host)
         let streamed = views.first?.textStorage?.string ?? ""
         let streamedHeight = views.first?.frame.height ?? 0
         let heights = shownAndMeasured(views.first)
-        host.rootView = answer(text, streaming: false)
-        host.layoutSubtreeIfNeeded()
+        long.finish()
         let finished = MarkdownSelectionProbe.textViews(in: host).first
         let tenths = buckets(samples)
-        let first = tenths.first?.layout ?? 0, last = tenths.last?.layout ?? 0
-        let passStart = tenths.prefix(2).map(\.passMedian).min() ?? 0, passEnd = tenths.last?.passMedian ?? 0
-        let passHolds = passEnd <= passStart * passGrowthLimit + 0.5
+        let passHolds = passes.holds(limit: passGrowthLimit, allowance: allowance)
+        let layoutHolds = layouts.holds(limit: layoutGrowthLimit, allowance: allowance)
+        let growthIsSeen = wholeParses.growth > passGrowthLimit
         let matches = streamed == finished?.textStorage?.string && streamedHeight == finished?.frame.height
             && heights.shown == heights.measured && heights.shown == streamedHeight
         harness.write(.object([
-            "passed": .bool(matches && views.count == 1 && last <= first * 3 + 0.5 && passHolds),
-            "passGrowth": .number(passStart > 0 ? passEnd / passStart : 0),
+            "passed": .bool(matches && views.count == 1 && layoutHolds && passHolds && growthIsSeen),
+            "passGrowth": .number(passes.growth),
+            "passPairs": .integer(passes.pairs),
+            "layoutGrowth": .number(layouts.growth),
+            "wholeParseGrowth": .number(wholeParses.growth),
             "passGrowthLimit": .number(passGrowthLimit),
             "characters": .integer(text.count),
             "flushes": .integer(samples.count),
@@ -101,7 +82,6 @@ enum StreamLayoutProbe {
             "parseMsTotal": .number(samples.reduce(0) { $0 + $1.parse }),
             "byLength": .array(tenths.map(\.report)),
         ]), echo: true)
-        window.close()
         exit(0)
     }
 
@@ -113,13 +93,76 @@ enum StreamLayoutProbe {
         return (shown, overlay.measuring.height(at: Double(container.containerSize.width), of: storage))
     }
 
+    @MainActor
+    private final class Stream {
+        let host: NSHostingView<AnyView>
+        private let text: String
+        private let chunk: Int
+        private let window: NSWindow
+        private var cursor: String.Index
+        private(set) var shown = 0
+
+        init(of text: String, width: CGFloat, chunk: Int) {
+            self.text = text
+            self.chunk = max(1, chunk)
+            cursor = text.startIndex
+            let frame = NSRect(x: -9000, y: -9000, width: width, height: 900)
+            window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            host = NSHostingView(rootView: Self.answer("", streaming: true))
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+        }
+
+        var isFinished: Bool { cursor == text.endIndex }
+
+        func flush() -> Sample {
+            cursor = text.index(cursor, offsetBy: chunk, limitedBy: text.endIndex) ?? text.endIndex
+            shown = text.distance(from: text.startIndex, to: cursor)
+            host.rootView = Self.answer(String(text[..<cursor]), streaming: true)
+            var sample = Sample(length: shown)
+            MarkdownTextView.probeLayoutTap = { sample.layout += $0 * 1000 }
+            MarkdownStreamSlot.probeTap = { _, _, seconds in sample.parse += seconds * 1000 }
+            MarkdownStreamStages.tap = { stage, seconds in
+                sample.stages[stage, default: 0] += seconds * 1000
+                if stage == .hosts { sample.hostLayouts += 1 }
+            }
+            sample.pass = StreamLayoutProbe.milliseconds { host.layoutSubtreeIfNeeded() }
+            MarkdownTextView.probeLayoutTap = nil
+            MarkdownStreamSlot.probeTap = nil
+            MarkdownStreamStages.tap = nil
+            return sample
+        }
+
+        func wholeParse() -> Double {
+            let written = String(text[..<cursor])
+            return StreamLayoutProbe.milliseconds { _ = MarkdownParser.parse(written) }
+        }
+
+        func finish() {
+            host.rootView = Self.answer(text, streaming: false)
+            host.layoutSubtreeIfNeeded()
+        }
+
+        private static func answer(_ shown: String, streaming: Bool) -> AnyView {
+            AnyView(MarkdownSelectionProbe.root(actions: TranscriptLinkActions(), text: shown, isStreaming: streaming))
+        }
+    }
+
+    private static func milliseconds(of work: () -> Void) -> Double {
+        let started = ProcessInfo.processInfo.systemUptime
+        work()
+        return (ProcessInfo.processInfo.systemUptime - started) * 1000
+    }
+
     private struct Sample {
         var length: Int
-        var layout: Double
-        var parse: Double
-        var pass: Double
-        var stages: [MarkdownStreamStages.Stage: Double]
-        var hostLayouts: Int
+        var layout = 0.0
+        var parse = 0.0
+        var pass = 0.0
+        var stages: [MarkdownStreamStages.Stage: Double] = [:]
+        var hostLayouts = 0
     }
 
     private struct Bucket {
