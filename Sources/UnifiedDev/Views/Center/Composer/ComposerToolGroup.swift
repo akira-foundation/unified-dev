@@ -8,8 +8,6 @@ struct ComposerToolGroup: View {
     var onOpenQuickPrompts: (@MainActor () -> Void)?
     var onSideConversation: (@MainActor () -> Void)?
     var onAttach: @MainActor () -> Void
-    var dictation: DictationRecorder?
-    var onDictate: (@MainActor () -> Void)?
     var usesCLIChat: Binding<Bool>?
     var supportsCLIChat: Bool
     var height: CGFloat?
@@ -21,7 +19,6 @@ struct ComposerToolGroup: View {
         case quickPrompts
         case sideConversation
         case attach
-        case dictate
         case cliChat
     }
 
@@ -30,7 +27,6 @@ struct ComposerToolGroup: View {
         if showsAgentControls, onQuickPrompt != nil { tools.append(.quickPrompts) }
         if onSideConversation != nil { tools.append(.sideConversation) }
         if showsAgentControls { tools.append(.attach) }
-        if dictation != nil, onDictate != nil { tools.append(.dictate) }
         if usesCLIChat != nil { tools.append(.cliChat) }
         return tools
     }
@@ -44,11 +40,7 @@ struct ComposerToolGroup: View {
                     segment(tool)
                 }
             }
-            .buttonStyle(.plain)
-            .frame(height: height ?? Metrics.barHeight)
-            .clipShape(Capsule())
-            .glassEffect(.regular, in: Capsule())
-            .overlay { Capsule().strokeBorder(Palette.border, lineWidth: Metrics.outline) }
+            .composerCapsule(height: height)
         }
     }
 
@@ -84,24 +76,6 @@ struct ComposerToolGroup: View {
             Button(action: onAttach) { glyph("paperclip", isOn: false) }
                 .help("Attach a file")
                 .accessibilityLabel("Attach a file")
-        case .dictate:
-            if let dictation {
-                Button { onDictate?() } label: {
-                    glyph(dictation.isListening ? "mic.fill" : "mic", isOn: dictation.isListening)
-                        .symbolEffect(.pulse, isActive: dictation.isListening)
-                }
-                .help(dictation.isListening ? "Stop dictating" : "Dictate")
-                .accessibilityLabel("Dictate")
-                .accessibilityAddTraits(.isToggle)
-                .accessibilityValue(dictation.isListening ? "Listening" : "Off")
-                .alert(
-                    dictation.failure ?? "",
-                    isPresented: Binding(
-                        get: { dictation.failure != nil },
-                        set: { isShown in if !isShown { dictation.dismissFailure() } }
-                    )
-                ) {}
-            }
         case .cliChat:
             let isOn = usesCLIChat?.wrappedValue ?? false
             Button { usesCLIChat?.wrappedValue.toggle() } label: {
@@ -116,12 +90,6 @@ struct ComposerToolGroup: View {
     }
 
     private func glyph(_ symbol: String, isOn: Bool) -> some View {
-        Image(systemName: symbol)
-            .font(Typo.label)
-            .foregroundStyle(isOn ? Palette.accent : Palette.textSecondary)
-            .padding(.horizontal, Metrics.spacing + Metrics.spacingSmall)
-            .padding(.vertical, Metrics.spacingSmall)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+        ComposerCapsuleGlyph(symbol: symbol, tint: isOn ? Palette.accent : Palette.textSecondary)
     }
 }

@@ -405,6 +405,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Check the microphone stands before the send button
+        timeout-minutes: 5
+        run: ./Tools/composer-dictation-probe.sh "$RUNNER_TEMP/composer-dictation-probe"
+
+      - name: Keep the microphone photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: composer-dictation-probe
+          path: ${{ runner.temp }}/composer-dictation-probe
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Check the window's floor and when the sidebar folds
         timeout-minutes: 5
         run: ./Tools/window-fold-probe.sh "$RUNNER_TEMP/window-fold-probe"

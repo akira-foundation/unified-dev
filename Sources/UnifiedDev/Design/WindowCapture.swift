@@ -30,6 +30,24 @@ enum WindowCapture {
         }
     }
 
+    static func image(of window: NSWindow) async -> CGImage? {
+        do {
+            guard let target = try await own(window) else { return nil }
+            let filter = SCContentFilter(desktopIndependentWindow: target)
+            let configuration = SCStreamConfiguration()
+            configuration.width = Int(window.frame.width * window.backingScaleFactor)
+            configuration.height = Int(window.frame.height * window.backingScaleFactor)
+            configuration.showsCursor = false
+            configuration.ignoreShadowsSingleWindow = true
+            return try await SCScreenshotManager.captureImage(
+                contentFilter: filter, configuration: configuration
+            )
+        } catch {
+            FileHandle.standardError.write(Data("Own-window capture failed: \(error.localizedDescription)\n".utf8))
+            return nil
+        }
+    }
+
     static func own(_ window: NSWindow) async throws -> SCWindow? {
         guard let number = CGWindowID(exactly: window.windowNumber) else { return nil }
         let shareable = try await SCShareableContent.currentProcess
