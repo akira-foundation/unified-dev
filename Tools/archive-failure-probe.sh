@@ -26,11 +26,15 @@ if ! grep -q -- 'archive-failure-probe' "$probe_app/Contents/MacOS/UnifiedDev"; 
   exit 1
 fi
 
+hidden=(--window-hidden)
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  hidden=()
+fi
 rm -f "$out"/*.png(N) "$out/report.json"
 open -g -n -W -a "$probe_app" --env "UD_DB_PATH=$probe_root/probe.sqlite" \
   --env "UD_WORKSPACES_ROOT=$probe_root/workspaces" \
   --stdout "$probe_root/probe.stdout" --stderr "$probe_root/probe.log" \
-  --args --archive-failure-probe "$out/report.json" --window-hidden \
+  --args --archive-failure-probe "$out/report.json" "${hidden[@]}" \
   -onboarding.completed YES -ApplePersistenceIgnoreState YES -preview.holdsSeededQuotas YES &
 waiter=$!
 for _ in {1..150}; do
