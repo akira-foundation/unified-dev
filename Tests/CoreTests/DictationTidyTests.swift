@@ -17,7 +17,44 @@ struct DictationTidyTests {
     func repeats() {
         #expect(tidy("fix the the login bug") == "Fix the login bug")
         #expect(tidy("I want to I want to fix it") == "I want to fix it")
-        #expect(tidy("where, where the token expires") == "Where the token expires")
+    }
+
+    @Test("a word that needs a noun after it is a stutter when it is repeated", arguments: [
+        ("open the, the file", "Open the file"), ("the the the file", "The file"), ("The the file", "The file"),
+        ("Done. The the file", "Done. The file"), ("the um the file", "The file"), ("add a a button", "Add a button"),
+        ("it needs an an icon", "It needs an icon"), ("open your your settings", "Open your settings"),
+        ("look in the in the folder", "Look in the folder"), ("click on the, on the button", "Click on the button"),
+        ("In the in the folder", "In the folder")
+    ])
+    func stutters(spoken: String, written: String) {
+        #expect(tidy(spoken) == written)
+    }
+
+    @Test("a phrase that needs a verb after it is a stutter when it is repeated", arguments: [
+        ("I want to I want to I want to fix it", "I want to fix it"),
+        ("I'm going to I'm going to fix it", "I'm going to fix it"),
+        ("so we need to we need to fix it", "So we need to fix it")
+    ])
+    func stutteredPhrases(spoken: String, written: String) {
+        #expect(tidy(spoken) == written)
+    }
+
+    @Test("a repeat that is good English stays", arguments: [
+        "It is very very slow", "He had had enough", "I know that that works", "What it is is a bug",
+        "Log in in the morning", "Turn it on on Monday", "Give her her key", "The page it links to to check",
+        "He tried again and again and then gave up", "It fails again and again and again", "Go step by step by step",
+        "They went door to door to sell it", "We met face to face to face", "I want to want to learn",
+        "No no no no", "Move plan A a week", "So did I I think", "If I need to, I need to ask", "The the."
+    ])
+    func repeatsOnPurpose(spoken: String) {
+        #expect(tidy(spoken) == spoken)
+    }
+
+    @Test("a repeat that may be a stutter or may be meant is kept", arguments: [
+        "Where, where the token expires", "I think I think it works", "Fix fix the bug", "I I want it"
+    ])
+    func unclearRepeats(spoken: String) {
+        #expect(tidy(spoken) == spoken)
     }
 
     @Test("a filler next to a full stop or question mark leaves the sentence ending alone")
