@@ -312,9 +312,7 @@ final class TranscriptModel {
         guard let store, let workspace else { return false }
         do {
             guard let journal = try await store.pendingCheckpointRewind(workspaceID: workspace.id) else { return false }
-            HistoryWorkspaceGate.shared.mark(workspace.id, unresolved: true)
-            history.blockingSessionID = journal.checkpoint.sessionID
-            history.failure = "Resolve the interrupted rewind in its conversation before sending more messages."
+            HistoryWorkspaceGate.shared.block(workspace.id, by: journal)
             if journal.checkpoint.sessionID == session.id { history.pendingRewind = journal }
             return true
         } catch {

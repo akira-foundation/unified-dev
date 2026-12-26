@@ -6,25 +6,26 @@ import Core
 @Observable
 final class HistoryWorkspaceGate {
     static let shared = HistoryWorkspaceGate()
-    private(set) var held: Set<WorkspaceID> = []
-    private(set) var unresolved: Set<WorkspaceID> = []
+    private var state = RewindHolds()
     @ObservationIgnored private var leases: [WorkspaceID: WorkspaceOperationLease] = [:]
 
-    func holds(_ id: WorkspaceID) -> Bool { held.contains(id) || unresolved.contains(id) }
+    func holds(_ id: WorkspaceID) -> Bool { state.holds(id) }
+    func blockingChat(for sessionID: SessionID, in id: WorkspaceID) -> SessionID? {
+        state.blockingChat(for: sessionID, in: id)
+    }
     func begin(_ id: WorkspaceID, worktree: String) -> Bool {
-        guard !held.contains(id), let lease = WorkspaceOperationLease.acquire(in: worktree, operation: .rewind) else { return false }
+        guard !state.isWorking(in: id), let lease = WorkspaceOperationLease.acquire(in: worktree, operation: .rewind) else { return false }
         leases[id] = lease
-        held.insert(id)
+        state.begin(id)
         return true
     }
     func lease(for id: WorkspaceID) -> WorkspaceOperationLease? { leases[id] }
     func end(_ id: WorkspaceID) {
         leases.removeValue(forKey: id)?.release()
-        held.remove(id)
+        state.end(id)
     }
-    func mark(_ id: WorkspaceID, unresolved value: Bool) {
-        if value { unresolved.insert(id) } else { unresolved.remove(id) }
-    }
+    func block(_ id: WorkspaceID, by journal: CheckpointRewind) { state.block(id, by: journal) }
+    func settle(_ id: WorkspaceID) { state.settle(id) }
 }
 
 @MainActor
@@ -34,7 +35,6 @@ final class TranscriptHistory {
     var pendingRewind: CheckpointRewind?
     var failure: String?
     @ObservationIgnored var report: (String) -> Void = { _ in }
-    var blockingSessionID: SessionID?
     private(set) var isCapturing = false
     var isFinalisingTurn = false
     private(set) var isRewinding = false
@@ -47,10 +47,11 @@ final class TranscriptHistory {
             checkpoints = try await store.turnCheckpoints(sessionID: sessionID)
             let journal = try await store.checkpointRewind(sessionID: sessionID)
             pendingRewind = journal?.stage == .complete ? nil : journal
-            if let workspaceID, pendingRewind != nil {
-                HistoryWorkspaceGate.shared.mark(workspaceID, unresolved: true)
-            }
         } catch { report("Could not load this conversation's turn history. \(error.readableMessage)") }
+        guard let workspaceID else { return }
+        let stored = try? await store.pendingCheckpointRewind(workspaceID: workspaceID)
+        if let stored, stored.checkpoint.sessionID == sessionID { pendingRewind = stored }
+        if let blocking = pendingRewind ?? stored { HistoryWorkspaceGate.shared.block(workspaceID, by: blocking) }
     }
 
     func cleanupRetired(store: Store, sessionID: SessionID, cwd: String) async {
@@ -158,7 +159,7 @@ final class TranscriptHistory {
                 providerThreadID: providerThreadID, operationLease: HistoryWorkspaceGate.shared.lease(for: workspace.id)
             )
             pendingRewind = journal
-            HistoryWorkspaceGate.shared.mark(workspace.id, unresolved: true)
+            HistoryWorkspaceGate.shared.block(workspace.id, by: journal)
             if restoringFiles {
                 try await Git.restoreSnapshot(checkpoint.before, in: transcript.cwd)
                 journal.stage = .filesRestored
@@ -203,9 +204,8 @@ final class TranscriptHistory {
                 resolved.failure = nil
                 try await store.saveCheckpointRewind(resolved)
                 pendingRewind = nil
-                blockingSessionID = nil
                 failure = decision == .undoUnproven ? CheckpointRewind.unprovenRecoveryNotice : nil
-                HistoryWorkspaceGate.shared.mark(workspace.id, unresolved: false)
+                HistoryWorkspaceGate.shared.settle(workspace.id)
             }
         } catch {
             await rewindFailed("Could not resolve the interrupted rewind: \(error)", transcript: transcript, service: service)
@@ -237,10 +237,9 @@ final class TranscriptHistory {
     private func settleRewind(transcript: TranscriptModel) async {
         await transcript.reloadAfterRewind()
         pendingRewind = nil
-        blockingSessionID = nil
         failure = nil
         if let workspace = transcript.workspace {
-            HistoryWorkspaceGate.shared.mark(workspace.id, unresolved: false)
+            HistoryWorkspaceGate.shared.settle(workspace.id)
         }
     }
 

@@ -8,10 +8,10 @@ struct TurnHistoryNotice: View {
 
     private static let rewindTitle = "A rewind needs recovery before this workspace can continue."
 
-    private var recoveryModel: (session: SessionID, model: WorkspaceModel)? {
-        guard let id = transcript.history.blockingSessionID, let workspace = transcript.workspace,
-              let model = app.existingModel(for: workspace.id) else { return nil }
-        return (id, model)
+    private var blockingChat: SessionID? {
+        transcript.workspace.flatMap {
+            HistoryWorkspaceGate.shared.blockingChat(for: transcript.session.id, in: $0.id)
+        }
     }
 
     var body: some View {
@@ -45,6 +45,22 @@ struct TurnHistoryNotice: View {
                 Text("Unified Dev checks the agent's history, completes the rewind if it can confirm the agent went back, and otherwise restores the saved files and staging. Later file edits may be replaced. Stop terminal commands first.")
             }
         } else {
+            refusalNotice
+        }
+    }
+
+    @ViewBuilder
+    private var refusalNotice: some View {
+        if let blockingChat {
+            errorNotice(RewindHolds.blockedSentence) {
+                if let workspace = transcript.workspace, let model = app.existingModel(for: workspace.id) {
+                    Button("Open Recovery Chat") {
+                        WorkspaceTabsStore.shared.reveal(.chat(blockingChat), in: model)
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+        } else {
             failureNotice
         }
     }
@@ -52,27 +68,23 @@ struct TurnHistoryNotice: View {
     @ViewBuilder
     private var failureNotice: some View {
         if let failure = transcript.history.failure {
-            let recovery = recoveryModel
-            NoticePiece(
-                tone: .error,
-                announcement: NoticeTone.error.spoken(failure),
-                onDismiss: recovery == nil ? { transcript.history.failure = nil } : nil
-            ) {
-                Text(failure)
-                    .font(Typo.label)
-                    .foregroundStyle(Palette.textPrimary)
-                    .layoutPriority(1)
-                    .textSelection(.enabled)
-            } actions: {
-                if let recovery {
-                    Button("Open Recovery Chat") {
-                        WorkspaceTabsStore.shared.reveal(.chat(recovery.session), in: recovery.model)
-                    }
-                        .buttonStyle(.glass)
-                }
-            }
-            .noticeMaterial(.error)
+            errorNotice(failure, onDismiss: { transcript.history.failure = nil }, actions: { EmptyView() })
         }
+    }
+
+    private func errorNotice(
+        _ message: String, onDismiss: (() -> Void)? = nil, @ViewBuilder actions: () -> some View
+    ) -> some View {
+        NoticePiece(tone: .error, announcement: NoticeTone.error.spoken(message), onDismiss: onDismiss) {
+            Text(message)
+                .font(Typo.label)
+                .foregroundStyle(Palette.textPrimary)
+                .layoutPriority(1)
+                .textSelection(.enabled)
+        } actions: {
+            actions()
+        }
+        .noticeMaterial(.error)
     }
 }
 
