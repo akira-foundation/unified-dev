@@ -80,7 +80,7 @@ struct TurnSnapshotView: View {
             Spacer(minLength: 0)
             if checkpoint.providerTurnID != nil, transcript.session.agentKind == .codex {
                 Button("Edit From Here") { confirmsRewind = true }
-                    .disabled(transcript.isRunning || transcript.history.isRewinding)
+                    .disabled(transcript.isRunning || transcript.history.isRewinding || isWorkspaceHeld)
                     .help("Rewind to before this turn and return its prompt to the composer")
             }
         }
@@ -94,6 +94,10 @@ struct TurnSnapshotView: View {
         } message: {
             Text("The agent's later conversation will be removed. The original prompt and attachments return to your draft. Restoring files also replaces later file changes and staging. Stop terminal commands before restoring files.")
         }
+    }
+
+    private var isWorkspaceHeld: Bool {
+        transcript.workspace.map { HistoryWorkspaceGate.shared.holds($0.id) } ?? false
     }
 
     private func loadPatch() async {
