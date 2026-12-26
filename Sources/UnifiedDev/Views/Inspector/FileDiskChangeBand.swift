@@ -24,7 +24,7 @@ struct FileDiskChangeBand: View {
         }
         .padding(InspectorLayout.inset)
         .sheet(isPresented: $comparing) { comparison }
-        .discardDraftDialog(filename: filename, isPresented: $isConfirmingReload) {
+        .discardConfirmation(isPresented: $isConfirmingReload, alert: { .edits(to: filename) }) {
             Task { await session.reload(path: absolutePath) }
         }
     }
@@ -67,20 +67,5 @@ struct FileDiskChangeBand: View {
                 Text(reason).foregroundStyle(Palette.negative).font(Typo.caption)
             }
         }.padding(Metrics.inset).frame(width: 950, height: 580)
-    }
-}
-
-extension View {
-    func discardDraftDialog(
-        filename: String, isPresented: Binding<Bool>, discard: @escaping () -> Void
-    ) -> some View {
-        confirmationDialog(
-            "Discard your edits to \(filename)?", isPresented: isPresented, titleVisibility: .visible
-        ) {
-            Button("Discard and reload", role: .destructive, action: discard)
-            Button("Keep editing", role: .cancel) {}
-        } message: {
-            Text("The file on disk replaces what you typed. There is no undo for this.")
-        }
     }
 }

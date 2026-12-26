@@ -47,7 +47,7 @@ struct FileEditPane: View {
         .focusedValue(\.saveAction, canEdit ? SaveAction(subject: absolutePath, isEnabled: controls.canSave, perform: save) : nil)
         .focusedValue(\.isTypingProse, isEditable)
         .onDisappear { state.navigationTask?.cancel() }
-        .discardDraftDialog(filename: filename, isPresented: $isConfirmingReload) {
+        .discardConfirmation(isPresented: $isConfirmingReload, alert: { .edits(to: filename) }) {
             Task { await session.reload(path: absolutePath) }
         }
         .task(id: absolutePath) {
