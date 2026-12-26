@@ -110,7 +110,7 @@ contribute for free.
 | Pin / Unpin | | a live workspace that is not the project's orchestrator is the subject |
 | Mark as Unread / Mark as Read | | a live workspace is the subject |
 | Colour > None and ten colours | | a live workspace is the subject |
-| Archive Workspace | `⇧⌘⌫` | a live workspace is the subject |
+| Archive Workspace | `⇧⌘⌫` | a live workspace with no open pull request is the subject; the open ones are named under it |
 | Restore Workspace | | an archived workspace is the subject |
 | Open in Editor | `⇧⌘E` | a live workspace is the subject |
 | Reveal in Finder | `⇧⌘R` | a live workspace is the subject |
@@ -215,7 +215,7 @@ only by trying it.
 | Mark as Read / Mark as Unread | **no** | none |
 | Colour > None and ten colours | **no** | none |
 | Rename | yes | none |
-| Archive | yes | `⇧⌘⌫` |
+| Archive, disabled while a pull request opened from the workspace is open | yes | `⇧⌘⌫` |
 
 An archived row (`HomeRowMenu`) offers Open, Restore Workspace and Copy Branch Name. Restore and
 Copy Branch Name are in the menu bar; **Open, which opens an archived transcript for reading, is
