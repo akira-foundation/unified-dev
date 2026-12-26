@@ -15,19 +15,11 @@ struct ComposerFastModeToggle: View {
         if availability != .unavailable {
             let isOn = controls.isFast(codexSpeed: codexSpeed)
             Button { onChange(!isOn) } label: {
-                Image(systemName: isOn ? "bolt.fill" : "bolt")
-                    .font(Typo.label)
-                    .foregroundStyle(isOn ? Palette.warning : Palette.textSecondary)
-                    .padding(.horizontal, Metrics.spacing + Metrics.spacingSmall)
-                    .padding(.vertical, Metrics.spacingSmall)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
+                ComposerCapsuleGlyph(
+                    symbol: isOn ? "bolt.fill" : "bolt", tint: isOn ? Palette.warning : Palette.textSecondary
+                )
             }
-            .buttonStyle(.plain)
-            .frame(height: height ?? Metrics.barHeight)
-            .clipShape(Capsule())
-            .glassEffect(.regular, in: Capsule())
-            .overlay { Capsule().strokeBorder(Palette.border, lineWidth: Metrics.outline) }
+            .composerCapsule(height: height)
             .disabled(availability == .loading)
             .help(controls.fastModeHelp(availability: availability))
             .accessibilityLabel("Fast mode")

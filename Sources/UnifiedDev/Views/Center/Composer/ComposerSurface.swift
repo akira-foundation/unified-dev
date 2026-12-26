@@ -95,8 +95,7 @@ struct ComposerSurface: View {
                 intent: send.intent,
                 project: place.project,
                 onAttach: actions.attach,
-                dictation: dictation.recorder,
-                onDictate: { dictation.toggle(into: dictationTarget, hints: dictationHints) },
+                dictation: dictationControl,
                 onQuickPrompt: { fire($0, insert: actions.insert) },
                 projectQuickPrompts: place.projectQuickPrompts,
                 onOpenQuickPrompts: place.onOpenQuickPrompts,
@@ -121,6 +120,15 @@ struct ComposerSurface: View {
             guard !Task.isCancelled else { return }
             loaded = found
         }
+    }
+
+    private var dictationControl: ComposerDictationControl {
+        ComposerDictationControl(
+            isListening: dictation.recorder.isListening,
+            failure: dictation.recorder.failure,
+            onToggle: { dictation.toggle(into: dictationTarget, hints: dictationHints) },
+            onDismissFailure: dictation.recorder.dismissFailure
+        )
     }
 
     private var dictationTarget: ComposerDictationTarget {

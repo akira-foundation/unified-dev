@@ -15,6 +15,7 @@ The `build` job of `.github/workflows/test.yml` runs these on every pull request
 | `about-panel-probe.sh` | what the About panel says |
 | `transcript-click-probes.sh` | clicks on an answer's code blocks and the reply card |
 | `form-footer-probe.sh` | settings forms whose notes come and go |
+| `composer-dictation-probe.sh` | the microphone in its own capsule right before the send button, at the narrowest width too |
 | `window-fold-probe.sh` | the window's floor and when the sidebar folds |
 | `archived-columns-probe.sh` | the columns and the drawing of a window showing an archived workspace |
 | `spend-screen-probe.sh` | what the spend screen says when the accounts were not read or failed; its other states are only photographed |

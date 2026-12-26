@@ -28,6 +28,7 @@ struct UnifiedDevApp: App {
         if AboutPanelProbe.isRequested { AboutPanelProbe.runAndExit() }
         if ArchiveRetentionProbe.isRequested { ArchiveRetentionProbe.runAndExit() }
         if ProfileProbe.isRequested { ProfileProbe.runAndExit() }
+        if ComposerDictationProbe.isRequested { ComposerDictationProbe.runAndExit() }
         if FormFooterProbe.isRequested { FormFooterProbe.runAndExit() }
         if NotificationBellProbe.isRequested { NotificationBellProbe.runAndExit() }
         if ProfileToolbarProbe.isRequested { ProfileToolbarProbe.runAndExit() }
