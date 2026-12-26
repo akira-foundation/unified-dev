@@ -47,6 +47,11 @@ The shim exits with distinct statuses because the CLI prints them, and "exited 1
 "Unified Dev is not running" does not say better: `64` nothing to connect to, `69` could not reach Unified Dev
 or Unified Dev went away mid-answer, `70` refused at the handshake.
 
+Every socket fails a write to a caller that has gone with an ordinary error, from the moment it is
+opened, and `UnixSocketConnection.writeLine` answers false for a line that could not be written. The
+bridge stops serving that caller: when the welcome cannot be written nothing is run, and when a
+reply cannot be written no later request is.
+
 ## 2. Who is calling, and how Unified Dev knows
 
 Two roles, in `BridgeIdentity.swift`.
