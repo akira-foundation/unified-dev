@@ -39,11 +39,15 @@ public struct AntigravityQuotaSource: AgentQuotaSource {
         self.loginShellReady = loginShellReady
     }
 
-    public static let shell: Run = { executable, arguments, cwd in
-        try? await Shell.run(
-            executable, arguments, cwd: cwd, env: ACPDialect.antigravity.quietEnvironment, timeout: timeout,
-            qualityOfService: AgentLaunchPriority.chosen.qualityOfService
-        )
+    public static let shell: Run = shell(timeout: timeout)
+
+    static func shell(timeout: Duration?) -> Run {
+        { executable, arguments, cwd in
+            try? await Shell.run(
+                executable, arguments, cwd: cwd, env: ACPDialect.antigravity.quietEnvironment, timeout: timeout,
+                qualityOfService: AgentLaunchPriority.chosen.qualityOfService
+            )
+        }
     }
 
     public var holder: QuotaHolder { QuotaHolder(provider: Self.provider, home: account) }

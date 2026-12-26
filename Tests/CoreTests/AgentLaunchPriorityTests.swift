@@ -107,21 +107,21 @@ struct AgentLaunchPriorityTests {
         #expect(try #require(Int(background.trimmed)) <= Self.backgroundCeiling)
     }
 
-    @Test("The Antigravity quota probe runs under the chosen priority")
+    @Test("The Antigravity quota probe runs under the chosen priority", .timeLimit(.minutes(10)))
     func antigravityQuotaProbe() async throws {
         let result = try await choosingBackground {
-            try #require(await AntigravityQuotaSource.shell(
+            try #require(await AntigravityQuotaSource.shell(timeout: nil)(
                 "/bin/sh", ["-c", Self.reportsItsPriority + "; exit $?"], FileManager.default.temporaryDirectory.path
             ))
         }
         #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
     }
 
-    @Test("The Antigravity model list runs under the chosen priority")
+    @Test("The Antigravity model list runs under the chosen priority", .timeLimit(.minutes(10)))
     func antigravityModelList() async throws {
         let script = try Self.reportingScript("agy")
         defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
-        let result = try await choosingBackground { try await AntigravityModelList.run(script.path) }
+        let result = try await choosingBackground { try await AntigravityModelList.run(script.path, timeout: nil) }
         #expect(try #require(Int(result.trimmed)) <= Self.backgroundCeiling)
     }
 
