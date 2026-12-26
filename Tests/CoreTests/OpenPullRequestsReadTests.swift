@@ -47,6 +47,24 @@ struct OpenPullRequestsReadTests {
         #expect(try await fixture.record().isEmpty)
     }
 
+    @Test("a project folder that is not there keeps what was last seen open")
+    func missingProjectFolder() async throws {
+        let fixture = try await OpenPullRequestFixture()
+        defer { fixture.cleanUp() }
+        let elsewhere = TestScratch.unique("unmounted")
+        let open = [OpenPullRequest(number: 12, branch: "fix/1-own")]
+        #expect(await OpenPullRequestGate.check(
+            [fixture.workspace], repoPath: elsewhere, store: fixture.store, maxAge: .zero
+        )[fixture.workspace.id] == .clear)
+        try await fixture.store.updatePullRequestRecord(workspaceID: fixture.workspace.id) {
+            $0.adopt(open, ownBranch: "fix/1-own")
+        }
+        #expect(await OpenPullRequestGate.check(
+            [fixture.workspace], repoPath: elsewhere, store: fixture.store, maxAge: .zero
+        )[fixture.workspace.id] == .lastSeenOpen([12]))
+        #expect(try await fixture.record().open == [12])
+    }
+
     @Test("a worktree whose history cannot be read is unchecked, never clear")
     func unreadableHistory() async throws {
         let fixture = try await OpenPullRequestFixture()

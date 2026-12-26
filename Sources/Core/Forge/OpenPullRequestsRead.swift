@@ -24,6 +24,7 @@ public enum OpenPullRequestsRead: Sendable, Equatable {
     }
 
     private static func ask(repoPath: String) async throws -> OpenPullRequestsRead {
+        guard FileManager.default.fileExists(atPath: repoPath) else { return .noService }
         guard isRepository(repoPath) else { return .noRemote }
         let context = try await Git.repositoryContext(in: repoPath)
         guard !context.remoteURLs.isEmpty else { return .noRemote }

@@ -145,12 +145,13 @@ extension AppModel {
 
     func archiveOnceSettled(_ workspace: Workspace, announces: Bool) async {
         guard let store, let repo = repo(for: workspace), !isArchiving(workspace.id),
-              let record = pullRequestRecords[workspace.id],
+              pullRequestRecords[workspace.id] != nil,
               settlingMergeIDs.insert(workspace.id).inserted else { return }
         defer { settlingMergeIDs.remove(workspace.id) }
 
         let pullRequests = await checkOpenPullRequests(of: workspace)
         let isCommandRunning = await isRunningCommand(in: workspace.id)
+        guard let record = pullRequestRecords[workspace.id] else { return }
         switch MergeArchiveSettlement.decide(
             record,
             workspaceBranch: workspaces.first { $0.id == workspace.id }?.branch ?? workspace.branch,
@@ -176,7 +177,8 @@ extension AppModel {
             return
         }
         let inFlight = await MergeArchiveInFlightRead.objection(worktree: workspace.path, mergedHead: mergedHead)
-        guard !isArchiving(workspace.id) else { return }
+        guard !isArchiving(workspace.id),
+              pullRequestRecords[workspace.id]?.isWaitingToArchive == true else { return }
         if let inFlight {
             Log.archive.info(
                 "\(workspace.name, privacy: .public) merged and was held back: \(inFlight, privacy: .private)"
