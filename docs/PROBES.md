@@ -16,7 +16,7 @@ The `build` job of `.github/workflows/test.yml` runs these on every pull request
 | `transcript-click-probes.sh` | clicks on an answer's code blocks and the reply card |
 | `form-footer-probe.sh` | settings forms whose notes come and go |
 | `window-fold-probe.sh` | the window's floor and when the sidebar folds |
-| `archived-columns-probe.sh` | the columns and the drawing of a window showing an archived workspace |
+| `archived-columns-probe.sh` | the columns and the drawing of a window showing an archived workspace, also when it is opened as the sidebar comes back |
 | `spend-screen-probe.sh` | what the spend screen says when the accounts were not read or failed; its other states are only photographed |
 | `start-hold-probe.sh` | the setting up mark |
 | `review-run-probe.sh` | diff scrolling, comment focus and folding |
