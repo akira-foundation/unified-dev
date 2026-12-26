@@ -112,6 +112,7 @@ struct ComposerSurface: View {
             )
         }
         .onChange(of: dictation.recorder.transcript) { _, heard in dictation.hear(heard, into: dictationTarget) }
+        .onChange(of: dictation.recorder.endedByItself) { _, _ in dictation.finishByItself(into: dictationTarget) }
         .onChange(of: text) { _, _ in dictation.noteDraft(of: dictationTarget) }
         .onChange(of: place.attachmentKey) { _, _ in dictation.drop() }
         .onDisappear(perform: dictation.drop)

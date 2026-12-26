@@ -45,6 +45,12 @@ final class ComposerDictation {
         ))
     }
 
+    func finishByItself(into target: ComposerDictationTarget) {
+        guard recorder.endedByItself else { return }
+        finish(recorder.transcript, into: target)
+        recorder.cancel()
+    }
+
     func noteDraft(of target: ComposerDictationTarget) {
         session?.noteDraft(target.draft.body)
     }
