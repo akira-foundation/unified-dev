@@ -65,7 +65,7 @@ struct SocketInheritanceTests {
         try #require(inheritable >= 0)
         defer { close(inheritable) }
 
-        let terminal = try TerminalChild(sleepingFor: 60)
+        let terminal = try InheritingChild(sleepingFor: 60)
         defer { terminal.stop() }
         await waitUntil("the terminal runs its program") { terminal.isRunningItsProgram }
 
@@ -80,7 +80,7 @@ struct SocketInheritanceTests {
         defer { bridge.close() }
         let accepted = try #require(OpenSocket.all(at: bridge.path).first { !$0.isListening && !$0.isConnecting })
         try #require(fcntl(accepted.descriptor, F_SETFD, 0) == 0)
-        let terminal = try TerminalChild(sleepingFor: 30)
+        let terminal = try InheritingChild(sleepingFor: 30)
         defer { terminal.stop() }
         await waitUntil("the terminal runs its program") { terminal.isRunningItsProgram }
         try #require(terminal.sockets.contains(accepted.descriptor))
