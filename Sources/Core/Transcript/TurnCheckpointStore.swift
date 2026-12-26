@@ -106,6 +106,17 @@ public actor TurnCheckpointStore {
         try await store.saveCheckpointRewind(journal)
     }
 
+    public func recordFailure(_ failure: String, of journal: CheckpointRewind) async -> CheckpointRewind? {
+        var failed = journal
+        do {
+            guard let stored = try await pendingRewind(sessionID: journal.checkpoint.sessionID) else { return nil }
+            failed = stored
+            failed.failure = failure
+            try await markRewind(failed)
+        } catch { failed.failure = failure }
+        return failed
+    }
+
     public func pendingRewind(sessionID: SessionID) async throws -> CheckpointRewind? {
         let journal = try await store.checkpointRewind(sessionID: sessionID)
         return journal?.stage == .complete ? nil : journal
