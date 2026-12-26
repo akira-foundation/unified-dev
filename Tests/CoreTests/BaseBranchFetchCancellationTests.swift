@@ -46,7 +46,7 @@ struct BaseBranchFetchCancellationTests {
                 await second.pass()
                 return true
             }
-            try? await Task.sleep(for: .seconds(30))
+            for await _ in AsyncStream<Never>.makeStream().stream {}
             await calls.noteCancelledEnding()
             await windDown.pass()
             return false
