@@ -24,7 +24,10 @@ struct DictationTidyTests {
         ("Done. The the file", "Done. The file"), ("the um the file", "The file"), ("add a a button", "Add a button"),
         ("it needs an an icon", "It needs an icon"), ("open your your settings", "Open your settings"),
         ("look in the in the folder", "Look in the folder"), ("click on the, on the button", "Click on the button"),
-        ("In the in the folder", "In the folder")
+        ("In the in the folder", "In the folder"), ("open the the the file", "Open the file"),
+        ("read our our notes", "Read our notes"), ("close their their tabs", "Close their tabs"),
+        ("keep its its name", "Keep its name"), ("Ready? The the file", "Ready? The file"),
+        ("um take me back to the take me back to the top", "Take me back to the top")
     ])
     func stutters(spoken: String, written: String) {
         #expect(tidy(spoken) == written)
@@ -33,7 +36,10 @@ struct DictationTidyTests {
     @Test("a phrase that needs a verb after it is a stutter when it is repeated", arguments: [
         ("I want to I want to I want to fix it", "I want to fix it"),
         ("I'm going to I'm going to fix it", "I'm going to fix it"),
-        ("so we need to we need to fix it", "So we need to fix it")
+        ("so we need to we need to fix it", "So we need to fix it"),
+        ("um I'm trying to I'm trying to fix it", "I'm trying to fix it"),
+        ("It works, but I’d like to I’d like to fix it", "It works, but I’d like to fix it"),
+        ("Done! I would really like to I would really like to fix it", "Done! I would really like to fix it")
     ])
     func stutteredPhrases(spoken: String, written: String) {
         #expect(tidy(spoken) == written)
@@ -44,7 +50,8 @@ struct DictationTidyTests {
         "Log in in the morning", "Turn it on on Monday", "Give her her key", "The page it links to to check",
         "He tried again and again and then gave up", "It fails again and again and again", "Go step by step by step",
         "They went door to door to sell it", "We met face to face to face", "I want to want to learn",
-        "No no no no", "Move plan A a week", "So did I I think", "If I need to, I need to ask", "The the."
+        "No no no no", "Move plan A a week", "So did I I think", "If I need to, I need to ask", "The the.",
+        "If I need to I need to ask", "The thing I need to I need to do today", "Add pizza a day"
     ])
     func repeatsOnPurpose(spoken: String) {
         #expect(tidy(spoken) == spoken)

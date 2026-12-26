@@ -15,11 +15,13 @@ public enum DictationTidy {
         let word = #"[\w'’]+\s+"#
         let beforeNoun = "((?:\(word)){0,4}(?:the|a|an|your|our|their|its)),?"
         let beforeVerb = "((?:\(word)){1,3}(?:want|need|going|trying|like)\\s+to)"
+        let sentenceStart = #"(?i)(?:^\s*|(?<=[.?!]\s))"#
         let midSentence = #"(?<![\w'’/.-])"#
-        let sentenceStart = #"(?i)(?:^|(?<=[.?!]\s))"#
-        return [beforeNoun, beforeVerb].flatMap { unfinished in
-            [midSentence, sentenceStart].map { $0 + unfinished + #"\s+\1(?=\s+\w)"# }
-        }
+        let clauseStart = #"(?<=\b(?:[Ss]o|[Bb]ut)\s)"#
+        return [
+            sentenceStart + beforeNoun, midSentence + beforeNoun,
+            sentenceStart + beforeVerb, clauseStart + beforeVerb
+        ].map { $0 + #"\s+\1(?=\s+\w)"# }
     }()
 
     public static func tidy(_ spoken: String, heardIn locale: Locale?, opensSentence: Bool = true) -> String {
