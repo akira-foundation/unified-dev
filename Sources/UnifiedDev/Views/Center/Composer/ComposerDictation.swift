@@ -27,13 +27,14 @@ final class ComposerDictation {
     var provisionalRange: NSRange? { session?.provisionalRange }
 
     func toggle(into target: ComposerDictationTarget, hints: [String]) {
+        let isStopping = recorder.isListening
         Task {
-            if recorder.isListening {
+            if isStopping {
                 guard let heard = await recorder.stop() else { return }
                 finish(heard, into: target)
                 return
             }
-            guard recorder.isIdle else { return }
+            guard recorder.isIdle, !recorder.endedByItself else { return }
             session = DictationSession(composer: target.composer)
             await recorder.start(hints: hints)
         }
