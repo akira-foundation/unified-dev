@@ -29,6 +29,11 @@ enum ComposerDictationProbe {
         case withoutAgentControls = "without-agent-controls"
 
         var intent: ComposerIntent { self == .newWorkspace ? .create : .send }
+
+        var onSideConversation: (@MainActor () -> Void)? {
+            guard self == .chat else { return nil }
+            return {}
+        }
     }
 
     private struct Scene {
@@ -96,7 +101,7 @@ enum ComposerDictationProbe {
             ),
             onQuickPrompt: { _ in },
             onSend: {},
-            onSideConversation: scene.composer == .chat ? {} : nil,
+            onSideConversation: scene.composer.onSideConversation,
             showsAgentControls: scene.composer != .withoutAgentControls,
             usesCLIChat: scene.composer == .newWorkspace ? .constant(false) : nil,
             settingsCloseRequests: ComposerSettingsCloseRequests()
