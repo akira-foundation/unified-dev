@@ -21,7 +21,7 @@ extension Trait where Self == IssueHandlingTrait {
         .compactMapIssues { issue in
             guard let journal = Shell.spawnTally else { return issue }
             var named = issue
-            named.comments.append("commands run by this test:\n\(journal)")
+            named.comments.append("commands run outside a count of its own:\n\(journal)")
             return named
         }
     }

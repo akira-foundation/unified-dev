@@ -38,10 +38,11 @@ struct SpawnTallyTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: failing)
         let tally = SpawnTally()
 
-        _ = try await Shell.$executableLookup.withValue({ $0 == "git" ? failing : nil }) {
+        let next = try await Shell.$executableLookup.withValue({ $0 == "git" ? failing : nil }) {
             try await fixture.begin(3, counting: tally)
         }
 
+        #expect(try await fixture.files(next.before.worktreeRef).contains("agent.txt"))
         #expect(tally.count > 5, "\(tally)")
         #expect(tally.description.split(separator: "\n").contains { $0.contains("--modified") && $0.contains("-> exit 9 after ") })
     }

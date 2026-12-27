@@ -60,6 +60,7 @@ struct BaseBranchFetchCancellationTests {
         await waitUntil("the earlier fetch has started") { await calls.count == 1 }
         earlier.cancel()
         await waitUntil("the earlier fetch is winding down") { await calls.cancelledEnding }
+        guard await calls.cancelledEnding else { return }
 
         async let cut = fetches.refresh("main", in: "/repo", remote: "origin", acceptingWithin: .seconds(120))
         try? await Task.sleep(for: .milliseconds(50))

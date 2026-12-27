@@ -15,6 +15,7 @@
 #                       checkout's path, so a second run in the same worktree is incremental;
 #                       on CI it is the process id and both directories go when the run ends
 #   UD_TEST_RUNS     how many times to run the suite (default 1)
+#   UD_TEST_WIDTH    how many test cases run at once (default 8, 0 for no limit)
 #   UD_LOCAL_AGENTS  =1 asserts which agent CLIs exist on this machine
 #   UD_LOCAL_SETTINGS=1 parses the .conductor/settings.toml files on this machine
 #   UD_SETTINGS_HOME is set by this script to an empty directory, so the home settings files
