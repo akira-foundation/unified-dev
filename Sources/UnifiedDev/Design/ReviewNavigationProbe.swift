@@ -174,6 +174,7 @@ enum ReviewNavigationProbe {
         await settle(window) { hasLanded(index: index, host: host) }
         guard !hasLanded(index: index, host: host) else { return check(true, "") }
         let missed = missedLanding(index: index, host: host)
+        ReviewRunProbe.save(host, name: "missed-file\(index)")
         let arrival = await lateArrival(index: index, host: host, window: window)
         check(false, "\(missed); \(arrival); \(ReviewLandingReport.summary)")
     }

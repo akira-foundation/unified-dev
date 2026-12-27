@@ -39,6 +39,7 @@ struct AllFilesReviewView: View {
                                     onNavigationLayout: { landed in
                                         guard pendingDestination == file.path else { return }
                                         landing.observe(landed: landed)
+                                        reportLanding(landed ? "seen in place" : "seen elsewhere")
                                         follow(file.path, using: reader)
                                     },
                                     onPrepared: {

@@ -18,6 +18,7 @@ enum ReviewLandingReport {
 
     static func report(_ event: String, isSettled: Bool) {
         self.isSettled = isSettled
+        guard events.last?.name != event else { return }
         events.append((.now, event))
     }
 }
