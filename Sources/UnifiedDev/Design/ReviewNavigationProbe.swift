@@ -23,23 +23,23 @@ enum ReviewNavigationProbe {
 
         for index in [6, 2, 7, 0, 6, 6, 3] {
             let path = String(format: "File%02d.swift", index)
+            ReviewLandingReport.restart()
             model.selectedFilePath = path
             FileReview.setShowsAllFiles(true, in: model)
-            await settle(window) { hasLanded(index: index, host: host) }
+            await checkLanding(index: index, host: host, window: window, check: check)
             check(model.selectedFilePath == path,
                   "requested \(path), but the inspector selected \(model.selectedFilePath ?? "nil")")
-            checkLanding(index: index, host: host, check: check)
         }
         for width: CGFloat in [420, 1100, 600] {
+            ReviewLandingReport.restart()
             window.setContentSize(NSSize(width: width, height: 600))
-            await settle(window) { hasLanded(index: 3, host: host) }
-            checkLanding(index: 3, host: host, check: check)
+            await checkLanding(index: 3, host: host, window: window, check: check)
         }
         await checkKeyboardScrolling(host: host, window: window, check: check)
+        ReviewLandingReport.restart()
         model.selectedFilePath = "File03.swift"
         FileReview.setShowsAllFiles(true, in: model)
-        await settle(window) { hasLanded(index: 3, host: host) }
-        checkLanding(index: 3, host: host, check: check)
+        await checkLanding(index: 3, host: host, window: window, check: check)
         await checkDefinitionNavigation(model: model, host: host, window: window, check: check)
         await checkSettledDestination(model: model, host: host, window: window, check: check)
         await checkFileTreeRestoration(model: model, check: check)
@@ -81,6 +81,7 @@ enum ReviewNavigationProbe {
 
     private static func checkSettledDestination(model: WorkspaceModel, host: NSView, window: NSWindow,
                                                 check: (Bool, String) -> Void) async {
+        ReviewLandingReport.restart()
         model.selectedFilePath = "File03.swift"
         FileReview.setShowsAllFiles(true, in: model)
         await settle(window) { hasLanded(index: 3, host: host) }
@@ -90,7 +91,7 @@ enum ReviewNavigationProbe {
             let details = textViews(in: host).map { String($0.string.prefix(24)) }
             check(false, "settled destination fixture is missing its views: scroll=\(scrollView(in: host) != nil) "
                 + "selected=\(model.selectedFilePath ?? "nil") reviews=\(reviews) texts=\(details) "
-                + "prepared \(ReviewRunProbe.preparedLayouts)")
+                + "prepared \(ReviewRunProbe.preparedLayouts); \(ReviewLandingReport.summary)")
             return
         }
         let landed = scroll.contentView.bounds.origin.y
@@ -115,14 +116,15 @@ enum ReviewNavigationProbe {
               "the changes refresh did not pick up the edit to File05.swift")
         check(abs(scroll.contentView.bounds.origin.y - reading) < 2,
               "a changes refresh pulled a settled review from \(reading) to \(scroll.contentView.bounds.origin.y)")
+        ReviewLandingReport.restart()
         window.setContentSize(NSSize(width: 800, height: 600))
-        await settle(window) { hasLanded(index: 3, host: host) }
-        checkLanding(index: 3, host: host, check: check)
+        await checkLanding(index: 3, host: host, window: window, check: check)
     }
 
     private static func checkDefinitionNavigation(model: WorkspaceModel, host: NSView, window: NSWindow,
                                                   check: (Bool, String) -> Void) async {
         let destination = CodeLocation(path: "File06.swift", line: 19, column: 5)
+        ReviewLandingReport.restart()
         await FileReview.openFromDiff(destination, in: model, newTab: false)
         await settle(window) { textViews(in: host).contains { $0.string.hasPrefix("let file6Line18 =") } }
         check(CenterTabStore.shared.review(for: model.workspace.id)?.showsAllFiles == true, "definition left the all-files diff")
@@ -167,15 +169,34 @@ enum ReviewNavigationProbe {
         } catch { check(false, "could not create the outside-diff fixture: \(error)") }
     }
 
-    private static func checkLanding(index: Int, host: NSView, check: (Bool, String) -> Void) {
-        guard let top = firstLineTop(index: index, host: host) else {
-            let details = textViews(in: host).map { String($0.string.prefix(24)) }
-            let offset = scrollView(in: host)?.contentView.bounds.origin.y ?? -1
-            check(false, "file \(index) did not render its first line at offset \(offset): \(details), prepared \(ReviewRunProbe.preparedLayouts)")
-            return
+    private static func checkLanding(index: Int, host: NSView, window: NSWindow,
+                                     check: (Bool, String) -> Void) async {
+        await settle(window) { hasLanded(index: index, host: host) }
+        guard !hasLanded(index: index, host: host) else { return check(true, "") }
+        let missed = missedLanding(index: index, host: host)
+        ReviewRunProbe.save(host, name: "missed-file\(index)")
+        let arrival = await lateArrival(index: index, host: host, window: window)
+        check(false, "\(missed); \(arrival); \(ReviewLandingReport.summary)")
+    }
+
+    private static func missedLanding(index: Int, host: NSView) -> String {
+        if let top = firstLineTop(index: index, host: host) {
+            return "file \(index) landed with its first line at \(top), expected just below header \(InspectorLayout.reviewHeaderHeight)"
         }
-        check(hasLanded(index: index, host: host),
-              "file \(index) landed with its first line at \(top), expected just below header \(InspectorLayout.reviewHeaderHeight)")
+        let details = textViews(in: host).map { String($0.string.prefix(24)) }
+        let offset = scrollView(in: host)?.contentView.bounds.origin.y ?? -1
+        return "file \(index) did not render its first line at offset \(offset): \(details), prepared \(ReviewRunProbe.preparedLayouts)"
+    }
+
+    private static func lateArrival(index: Int, host: NSView, window: NSWindow) async -> String {
+        let missedAt = Date.now
+        while Date.now.timeIntervalSince(missedAt) < 10 {
+            await settle(window)
+            if hasLanded(index: index, host: host) {
+                return String(format: "it arrived %.1fs after the check gave up", Date.now.timeIntervalSince(missedAt))
+            }
+        }
+        return "it had not arrived 10s after the check gave up"
     }
 
     private static func hasLanded(index: Int, host: NSView) -> Bool {
@@ -240,8 +261,12 @@ enum ReviewNavigationProbe {
 
     private static func settle(_ window: NSWindow, until done: () -> Bool) async {
         await settle(window)
-        let deadline = Date.now.addingTimeInterval(5)
-        while !done(), Date.now < deadline { await settle(window) }
+        let hang = Date.now.addingTimeInterval(30)
+        var settledAt: Date?
+        while !done(), Date.now < hang, Date.now.timeIntervalSince(settledAt ?? .now) < 5 {
+            await settle(window)
+            settledAt = ReviewLandingReport.isSettled ? settledAt ?? .now : nil
+        }
     }
 
     private struct Fixture: View {

@@ -790,7 +790,7 @@ struct AgentRunnerProcessTests {
         #expect(activity.beginProbe(account))
     }
 
-    @Test("the next send after an idle eviction resumes the same conversation")
+    @Test("the next send after an idle eviction resumes the same conversation", .timeLimit(.minutes(1)))
     func theNextSendAfterAnIdleEvictionResumes() async throws {
         let store = try makeTestStore("agent")
         let session = try await makeSession(store)
@@ -799,11 +799,12 @@ struct AgentRunnerProcessTests {
         let evicted = AgentRunner(
             workspacePath: "/tmp/w", session: session, store: store, segmentID: segmentID, makeProcess: recorder.factory
         )
+        let events = evicted.events
         try await evicted.send("hello")
         let first = try #require(recorder.last)
         first.emit(#"{"type":"system","subtype":"init","session_id":"s-evicted","cwd":"/tmp/w","model":"opus"}"#)
         first.emit(#"{"type":"result","subtype":"success","is_error":false,"duration_api_ms":1,"num_turns":1,"session_id":"s-evicted","total_cost_usd":0,"result":"done","duration_ms":10,"uuid":"u"}"#)
-        await waitUntil("the turn ended") { await evicted.currentSession.state == .idle }
+        await waitForTheEndOfTheTurn(in: events)
         let wasEvicted = await evicted.evictIfIdle(for: .zero)
         #expect(wasEvicted)
         #expect(first.wasTerminated)

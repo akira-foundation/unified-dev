@@ -39,12 +39,14 @@ struct AllFilesReviewView: View {
                                     onNavigationLayout: { landed in
                                         guard pendingDestination == file.path else { return }
                                         landing.observe(landed: landed)
+                                        reportLanding(landed ? "seen in place" : "seen elsewhere")
                                         follow(file.path, using: reader)
                                     },
                                     onPrepared: {
                                         if pendingDestination == file.path, !destinationPrepared {
                                             destinationPrepared = true
                                             landing.reopen()
+                                            reportLanding("prepared")
                                         }
                                         layoutRevision += 1
                                     },
@@ -89,6 +91,7 @@ struct AllFilesReviewView: View {
                         collapsedPaths.remove(path)
                         destinationPrepared = false
                         landing.begin()
+                        reportLanding("jump to \(path)")
                         pendingDestination = path
                         model.selectedFilePath = path
                         reader.scrollTo(path, anchor: .top)
@@ -105,6 +108,7 @@ struct AllFilesReviewView: View {
                     .onChange(of: geometry.size.width) { _, _ in
                         guard let path = pendingDestination else { return }
                         landing.reopen()
+                        reportLanding("new width")
                         follow(path, using: reader)
                     }
                     .onChange(of: model.reviewFiles.map(\.path)) { _, paths in
@@ -136,6 +140,12 @@ struct AllFilesReviewView: View {
         #endif
     }
 
+    private func reportLanding(_ event: String) {
+        #if DEBUG
+        ReviewLandingReport.report(event, isSettled: landing.isSettled)
+        #endif
+    }
+
     private func follow(_ path: String, using reader: ScrollViewProxy) {
         guard !landing.isSettled else { return }
         scroll(to: path, using: reader)
@@ -146,7 +156,10 @@ struct AllFilesReviewView: View {
         settleTask?.cancel()
         settleTask = Task {
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, landing.quietPeriodElapsed(), let path = pendingDestination else { return }
+            guard !Task.isCancelled else { return }
+            let retries = landing.quietPeriodElapsed()
+            reportLanding(retries ? "retry \(landing.retries)" : "settled after \(landing.retries) retries")
+            guard retries, let path = pendingDestination else { return }
             destinationPrepared = false
             if let first = model.reviewFiles.first?.path { reader.scrollTo(first, anchor: .top) }
             try? await Task.sleep(for: .milliseconds(50))

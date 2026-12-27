@@ -1057,7 +1057,7 @@ extension CodexRunnerTests {
         await runner.shutdown()
     }
 
-    @Test func idleEvictionPreservesRunningTurnsAndPendingDeliveries() async throws {
+    @Test(.timeLimit(.minutes(1))) func idleEvictionPreservesRunningTurnsAndPendingDeliveries() async throws {
         let store = try makeTestStore("codex-idle-guard")
         let (session, _) = try await makeCodexSession(store, agentSessionID: "resumable")
         let box = scriptedBox()
@@ -1069,22 +1069,24 @@ extension CodexRunnerTests {
         try await runner.send("working")
         let activeEviction = await runner.evictIfIdle(for: .zero)
         #expect(!activeEviction)
+        let events = runner.events
         box.process.emit(#"{"method":"turn/completed","params":{"threadId":"01a02144-3b7e-7233-97f2-73ebd5105085","turn":{"id":"01a02144-3bab-7fe3-a92c-6eec594d84fd","status":"completed","items":[]}}}"#)
-        await eventually("idle turn") { await runner.currentSession.state == .idle }
+        await waitForTheEndOfTheTurn(in: events)
         let idleEviction = await runner.evictIfIdle(for: .zero)
         #expect(idleEviction)
         await #expect(throws: ProviderIdleError.self) { try await runner.send("must use a new runner") }
         await runner.shutdown()
     }
 
-    @Test func theNextSendAfterAnIdleEvictionResumesTheSameThread() async throws {
+    @Test(.timeLimit(.minutes(1))) func theNextSendAfterAnIdleEvictionResumesTheSameThread() async throws {
         let store = try makeTestStore("codex-idle-resume")
         let (session, _) = try await makeCodexSession(store)
         let first = scriptedBox()
         let evicted = try await makeRunner(store: store, session: session, box: first)
         try await evicted.send("first")
+        let events = evicted.events
         first.process.emit(#"{"method":"turn/completed","params":{"threadId":"01a02144-3b7e-7233-97f2-73ebd5105085","turn":{"id":"01a02144-3bab-7fe3-a92c-6eec594d84fd","status":"completed","items":[]}}}"#)
-        await eventually("idle turn") { await evicted.currentSession.state == .idle }
+        await waitForTheEndOfTheTurn(in: events)
         let wasEvicted = await evicted.evictIfIdle(for: .zero)
         #expect(wasEvicted)
 

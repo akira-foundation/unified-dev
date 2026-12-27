@@ -27,7 +27,7 @@ struct DiffStatProcessCountTests {
         }
 
         #expect(refreshed)
-        #expect(tally.count == 4)
+        #expect(tally.count == 4, "\(tally)")
     }
 
     @Test("the counts read a rename, an edit, a binary and an untracked file as git does")

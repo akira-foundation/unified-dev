@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Core
 
-@Suite("Turn snapshots reused when nothing changed", .tags(.git), .scratchDirectory)
+@Suite("Turn snapshots reused when nothing changed", .tags(.git), .scratchDirectory, .journalsCommands, .namesCommandsInFailures)
 struct TurnSnapshotReuseTests {
     @Test("a turn that starts where the last one ended waits for five git processes instead of a full capture")
     func untouchedWorktreeStartsWithFive() async throws {
@@ -14,7 +14,7 @@ struct TurnSnapshotReuseTests {
         let next = try await fixture.begin(3, counting: tally)
 
         let after = try #require(previous.after)
-        #expect(tally.count == 5)
+        #expect(tally.count == 5, "\(tally)")
         #expect(next.before.id != after.id)
         #expect(try await fixture.tree(next.before.worktreeRef) == fixture.tree(after.worktreeRef))
         #expect(try await fixture.tree(next.before.indexRef) == fixture.tree(after.indexRef))
@@ -30,7 +30,7 @@ struct TurnSnapshotReuseTests {
         let finished = try await fixture.finish(begun, counting: tally)
 
         let after = try #require(finished.after)
-        #expect(tally.count == 5)
+        #expect(tally.count == 5, "\(tally)")
         #expect(try await fixture.service.diff(finished, cwd: fixture.repo.path).isEmpty)
         try await Git.deleteSnapshot(begun.before, in: fixture.repo.path)
         try fixture.repo.write("kept.txt", "later\n")
@@ -50,8 +50,8 @@ struct TurnSnapshotReuseTests {
         let begun = try await fixture.begin(5, counting: starts)
         _ = try await fixture.finish(begun, counting: ends)
 
-        #expect(starts.count == 5)
-        #expect(ends.count == 5)
+        #expect(starts.count == 5, "\(starts)")
+        #expect(ends.count == 5, "\(ends)")
         #expect(try await fixture.files(begun.before.worktreeRef).contains("second.txt"))
         #expect(try fixture.reuseFiles().count == 2)
     }
@@ -72,7 +72,7 @@ struct TurnSnapshotReuseTests {
 
         let next = try await fixture.begin(3, counting: tally)
 
-        #expect(tally.count > 5)
+        #expect(tally.count > 5, "\(tally)")
         #expect(try await fixture.tree(next.before.worktreeRef) == fixture.tree(expected.worktreeRef))
         try fixture.repo.write("kept.txt", "agent\n")
         try fixture.repo.write("agent.txt", "turn 3\n")
@@ -108,7 +108,7 @@ struct TurnSnapshotReuseTests {
 
         let next = try await fixture.begin(3, counting: tally)
 
-        #expect(tally.count > 5)
+        #expect(tally.count > 5, "\(tally)")
         try fixture.repo.write("agent.txt", "later\n")
         try await Git.restoreSnapshot(next.before, in: fixture.repo.path)
         #expect(fixture.repo.read("agent.txt") == "turn 1\n")

@@ -15,6 +15,7 @@
 #                       checkout's path, so a second run in the same worktree is incremental;
 #                       on CI it is the process id and both directories go when the run ends
 #   UD_TEST_RUNS     how many times to run the suite (default 1)
+#   UD_TEST_WIDTH    how many test cases run at once (default 8, 0 for no limit)
 #   UD_LOCAL_AGENTS  =1 asserts which agent CLIs exist on this machine
 #   UD_LOCAL_SETTINGS=1 parses the .conductor/settings.toml files on this machine
 #   UD_SETTINGS_HOME is set by this script to an empty directory, so the home settings files
@@ -130,6 +131,17 @@ extra=(${=UD_TEST_SWIFT_ARGS:-})
 cd "$WORK"
 
 export UD_LOGIN_SHELL_PATH=0
+
+width="${UD_TEST_WIDTH:-8}"
+if [[ "$width" != <-> ]]; then
+  print -ru2 -- "==> UD_TEST_WIDTH must be a whole number, not '$width'"
+  exit 1
+fi
+if (( width > 0 )); then
+  export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="$width"
+else
+  unset SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+fi
 
 export UD_SETTINGS_HOME="$WORK/home"
 mkdir -p "$UD_SETTINGS_HOME"

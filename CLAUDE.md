@@ -78,6 +78,10 @@ against this machine, with `UD_LOCAL_PROJECT` naming the checkout the last of th
 `UD_LIVE=1` to drive the real `claude` binary (**this costs money**), and
 `UD_TEST_SWIFT_ARGS` for flags like `--sanitize=thread`.
 
+It runs eight test cases at a time, and `UD_TEST_WIDTH` changes that, with 0 for no limit. Left to
+itself Swift Testing starts all thirteen thousand at once, and a test's time limit counts from its
+start, so on a runner with three cores most of a minute went on waiting for a turn.
+
 Without `UD_TEST_ID` the build directory is named after the checkout's path, the same way
 `dev-build.sh` names its fast cache, and kept after the run, so a second run in the same worktree
 compiles only what changed rather than every test from nothing. A second run in the same worktree

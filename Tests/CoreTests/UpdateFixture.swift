@@ -72,14 +72,13 @@ struct UpdateFixture {
         await finished.awaitExit()
 
         let replacement = UpdateInstaller.Replacement(staged: staged, target: target, requirement: requirement, log: log)
+        let (exits, exited) = AsyncStream<Int32>.makeStream()
         let process = try UpdateInstaller.launchReplacement(
-            processID: finished.process.processIdentifier, replacement: replacement, reopen: "/usr/bin/true"
+            processID: finished.process.processIdentifier, replacement: replacement, reopen: "/usr/bin/true",
+            onExit: { exited.yield($0) }
         )
-        return await withCheckedContinuation { continuation in
-            DispatchQueue.global().async {
-                process.waitUntilExit()
-                continuation.resume(returning: process.terminationStatus)
-            }
-        }
+        for await status in exits { return status }
+        process.terminate()
+        throw CancellationError()
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Core
 
-@Suite("Turn snapshots not reused when a full capture would differ", .tags(.git), .scratchDirectory)
+@Suite("Turn snapshots not reused when a full capture would differ", .tags(.git), .scratchDirectory, .journalsCommands, .namesCommandsInFailures)
 struct TurnSnapshotReuseEdgeTests {
     @Test("a file ignored between turns by a rule outside the worktree leaves the next snapshot")
     func ignoredOutsideWorktree() async throws {
@@ -32,7 +32,7 @@ struct TurnSnapshotReuseEdgeTests {
 
         let next = try await fixture.begin(3, counting: tally)
 
-        #expect(tally.count == 5)
+        #expect(tally.count == 5, "\(tally)")
         #expect(try await fixture.files(next.before.worktreeRef).contains("tracked.log"))
     }
 
@@ -102,9 +102,9 @@ struct TurnSnapshotReuseEdgeTests {
         try await Shell.check("git", ["add", "kept.txt"], cwd: fixture.repo.path)
         let next = try await fixture.begin(5, counting: staged)
 
-        #expect(idle.count == 5)
+        #expect(idle.count == 5, "\(idle)")
         #expect(untouched.before.indexWasPresent == false)
-        #expect(staged.count > 5)
+        #expect(staged.count > 5, "\(staged)")
         #expect(next.before.indexWasPresent == true)
     }
 
@@ -129,7 +129,7 @@ struct TurnSnapshotReuseEdgeTests {
 
         _ = try await fixture.begin(5, counting: tally)
 
-        #expect(tally.count > 5)
+        #expect(tally.count > 5, "\(tally)")
     }
 
     @Test("another chat's kept index is removed once abandoned and kept while recent")

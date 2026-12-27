@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Core
 
-@Suite("Agent plans when archiving", .tags(.git, .destructive), .scratchDirectory)
+@Suite("Agent plans when archiving", .tags(.git, .destructive), .scratchDirectory, .journalsCommands, .namesCommandsInFailures)
 struct AgentPlansTests {
     private static let plan = "docs/superpowers/plans/2026-11-03-canvas.md"
 
