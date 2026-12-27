@@ -5,11 +5,13 @@ public enum AgentAccountOrphans {
         public let provider: AgentKind
         public let name: String
         public let directory: URL
+        public let createdAt: Date?
 
-        public init(provider: AgentKind, name: String, directory: URL) {
+        public init(provider: AgentKind, name: String, directory: URL, createdAt: Date? = nil) {
             self.provider = provider
             self.name = name
             self.directory = directory
+            self.createdAt = createdAt
         }
     }
 
@@ -30,7 +32,8 @@ public enum AgentAccountOrphans {
             }
             .map {
                 AgentAccountHome(
-                    provider: $0.provider, id: AgentAccountID($0.name), directory: $0.directory, isDefault: false
+                    provider: $0.provider, id: AgentAccountID($0.name), directory: $0.directory, isDefault: false,
+                    createdAt: $0.createdAt
                 )
             }
     }
@@ -51,7 +54,8 @@ public enum AgentAccountOrphans {
                 guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
                       isDirectory.boolValue
                 else { return nil }
-                return Candidate(provider: provider, name: name, directory: directory)
+                let created = try? directory.resourceValues(forKeys: [.creationDateKey]).creationDate
+                return Candidate(provider: provider, name: name, directory: directory, createdAt: created)
             }
         }
         return orphans(among: candidates, rows: rows, defaults: defaults, excluding: busy)

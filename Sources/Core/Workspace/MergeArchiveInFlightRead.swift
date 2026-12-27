@@ -17,7 +17,7 @@ public enum MergeArchiveInFlightRead {
             )
             var standings: [BranchInFlight] = []
             for name in names {
-                let pullRequests = try await GitHub.pullRequestsWithHead(name, worktree: worktree)
+                let pullRequests = try await ForgePullRequests.pullRequestsWithHead(name, worktree: worktree)
                 let heads = await present(
                     MergeArchiveInFlight.publishedHeads(pullRequests, mergedHead: mergedHead), in: worktree
                 )
@@ -25,7 +25,7 @@ public enum MergeArchiveInFlightRead {
                     of: branchPrefix + name, excluding: remoteTips + heads, in: worktree
                 )
                 standings.append(
-                    MergeArchiveInFlight.standing(branch: name, pullRequests: pullRequests, unpushedCommits: unpushed)
+                    BranchInFlight(branch: name, unpushedCommits: unpushed)
                 )
             }
             return MergeArchiveInFlight.objection(standings)
@@ -52,10 +52,10 @@ public enum MergeArchiveInFlightRead {
         ref.hasPrefix(branchPrefix) ? String(ref.dropFirst(branchPrefix.count)) : nil
     }
 
-    private static func present(_ commits: [String], in worktree: String) async -> [String] {
+    static func present(_ commits: [String], in worktree: String) async -> [String] {
         var known: [String] = []
-        for commit in commits where Git.isCommitID(commit) {
-            if await Git.revision(of: commit, in: worktree) != nil { known.append(commit) }
+        for commit in commits where commit.count >= WorktreeBranchWork.shortestCommit && commit.allSatisfy(\.isHexDigit) {
+            if let revision = await Git.revision(of: commit, in: worktree) { known.append(revision) }
         }
         return known
     }

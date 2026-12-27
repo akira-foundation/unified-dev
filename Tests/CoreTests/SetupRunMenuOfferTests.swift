@@ -42,7 +42,7 @@ struct SetupRunMenuOfferTests {
     @Test("a workspace whose setup already ran or failed is offered it again, unopened")
     func anUnopenedWorkspaceAfterARunIsOfferedAgain() throws {
         let repo = Repo(name: "dockyard", path: try makeFolder(setupFile))
-        for state in [SetupState.failed, .succeeded, .skipped, .ignored] {
+        for state in [SetupState.failed, .succeeded, .ignored] {
             let unopened = workspace(in: repo, at: try makeFolder([:]), setupState: state)
             let presence = SetupScriptPresence.read(repos: [repo], workspaces: [unopened], homePaths: [])
             let offer = try #require(SetupRunOffer.menuOffer(for: unopened, presence: presence, live: nil))
@@ -59,6 +59,61 @@ struct SetupRunMenuOfferTests {
         let presence = SetupScriptPresence.read(repos: [repo], workspaces: [unopened], homePaths: [])
         let offer = try #require(SetupRunOffer.menuOffer(for: unopened, presence: presence, live: nil))
         #expect(offer.title == "Run Setup Again")
+    }
+
+    @Test("a workspace whose setup was skipped is offered a first run, open or not")
+    func aSkippedSetupHasNotRun() throws {
+        let repo = Repo(name: "dockyard", path: try makeFolder(setupFile))
+        for note in [WorkspaceManager.scriptsSkippedNote, WorkspaceManager.setupChangedNote, nil] {
+            var skipped = workspace(in: repo, at: try makeFolder([:]))
+            skipped.apply(.runSkipped(note: note))
+            let presence = SetupScriptPresence.read(repos: [repo], workspaces: [skipped], homePaths: [])
+
+            let offer = try #require(SetupRunOffer.menuOffer(for: skipped, presence: presence, live: nil))
+            #expect(offer.title == "Run Setup")
+            #expect(!SetupRunOffer.hasRunSetup(setupState: .skipped, log: (note ?? "") + "\n"))
+        }
+    }
+
+    @Test("submodules prepared without the script are not a run of the script", arguments: [true, false])
+    func submodulesWithoutTheScript(succeeded: Bool) {
+        let note = succeeded ? WorkspaceManager.scriptsSkippedNote : WorkspaceManager.setupChangedNote
+        var prepared = Workspace(repoID: RepoID("rig"), name: "Crane", branch: "crane", path: "/tmp/crane", baseBranch: "main")
+        prepared.apply(.runStarted)
+        prepared.apply(.runFinished(succeeded: succeeded, log: "Preparing this worktree's submodules.\n" + note))
+
+        #expect(!SetupRunOffer.hasRunSetup(setupState: prepared.setupState, log: prepared.setupLog))
+    }
+
+    @Test("a worktree rebuilt after a skipped setup is still offered a first run", arguments: [
+        WorkspaceManager.scriptsSkippedNote, WorkspaceManager.setupChangedNote, WorkspaceManager.approvalUnreadNote,
+        "The settings file names setup.sh" + WorkspaceManager.scriptMissingNote,
+    ])
+    func rebuiltAfterASkip(note: String) {
+        var rebuilt = Workspace(repoID: RepoID("rig"), name: "Crane", branch: "crane", path: "/tmp/crane", baseBranch: "main")
+        rebuilt.apply(.runSkipped(note: note))
+        rebuilt.apply(.worktreeRebuilt(hasSetupScript: true))
+        #expect(!SetupRunOffer.hasRunSetup(setupState: rebuilt.setupState, log: rebuilt.setupLog))
+
+        rebuilt.apply(.runStarted)
+        rebuilt.apply(.runFinished(succeeded: true, log: "rigged\n"))
+        rebuilt.apply(.worktreeRebuilt(hasSetupScript: true))
+        #expect(SetupRunOffer.hasRunSetup(setupState: rebuilt.setupState, log: rebuilt.setupLog))
+    }
+
+    @Test("a first run the app did not live to finish counts as a run")
+    func interruptedAfterASkip() {
+        var interrupted = Workspace(repoID: RepoID("rig"), name: "Crane", branch: "crane", path: "/tmp/crane", baseBranch: "main")
+        interrupted.apply(.runSkipped(note: WorkspaceManager.setupChangedNote))
+        interrupted.apply(.runStarted)
+        interrupted.apply(.runInterrupted)
+        #expect(SetupRunOffer.hasRunSetup(setupState: interrupted.setupState, log: interrupted.setupLog))
+    }
+
+    @Test("a script that only quotes a note early in its output has run")
+    func aQuotedNoteIsNotTheOutcome() {
+        let log = WorkspaceManager.setupChangedNote + String(repeating: "\nrigged", count: 200)
+        #expect(SetupRunOffer.hasRunSetup(setupState: .succeeded, log: log))
     }
 
     @Test("a project with no setup script offers nothing, opened or not")

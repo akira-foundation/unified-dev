@@ -102,4 +102,11 @@ struct WorkspaceMenuSubjectTests {
             .filter { !live.allows($0) && !archived.allows($0) }
         #expect(neitherAllows.isEmpty)
     }
+
+    @Test("the workspace menu has no subject while the open workspace is being archived")
+    func anArchivingWorkspaceIsNoSubject() {
+        let row = WorkspaceMenuSubject.FocusedRow(id: live, isArchived: false)
+        #expect(WorkspaceMenuSubject.resolve(selection: .workspace(live), focusedRow: row, archiving: [live]) == nil)
+        #expect(WorkspaceMenuSubject.resolve(selection: .workspace(live), focusedRow: nil, archiving: []) == .live(live))
+    }
 }

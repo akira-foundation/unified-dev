@@ -60,7 +60,7 @@ struct OrchestratorUnaskedCommandsTests {
 
     @Test("off, the guard answers only what it answers today", arguments: [
         "make build && echo \"a b\"", "echo \"$(git log -1)\"", "rm -rf Sources", "echo x > file",
-        "eval git push", "echo \"$(git push)\"",
+        "eval rm file", "echo \"$(rm file)\"",
     ])
     func offChangesNothing(_ command: String) {
         #expect(!OrchestratorToolGuard.answersItself(toolName: "Bash", input: shell(command), worktree: "/w"))
@@ -81,7 +81,7 @@ struct OrchestratorUnaskedCommandsTests {
     }
 
     @Test("on, what the judge refuses is refused in our words and never answered", arguments: [
-        "eval git push", "echo \"$(git push)\"", "bash -c 'rm file'", "git log && echo x > file", "gh pr merge 1",
+        "eval rm file", "echo \"$(rm file)\"", "bash -c 'rm file'", "git log && echo x > file", "gh pr merge 1",
     ])
     func onStillRefuses(_ command: String) {
         #expect(!OrchestratorToolGuard.answersItself(toolName: "Bash", input: shell(command), worktree: "/w", runsUnasked: true))
@@ -174,7 +174,7 @@ struct OrchestratorUnaskedCommandsTests {
         ))
         let crewGrants = SessionGrants(store: store, workspaceID: crew.id)
         let compound = shell("rg x && echo \"a b\"")
-        let refused = shell("eval git push")
+        let refused = shell("eval rm file")
 
         #expect(await lead.answersItself(toolName: "Bash", input: compound))
         #expect(await lead.refusal(toolName: "Bash", input: refused) == Self.repositoryRefusal)

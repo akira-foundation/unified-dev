@@ -3,11 +3,10 @@ import Foundation
 enum OrchestratorUnaskedGit {
     typealias Verdict = OrchestratorUnaskedVerdict
 
-    private static let flagsTakingAWord: Set<String> = [
-        "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source",
+    private static let flagsThatRedirectGit = [
+        "-C", "-c", "--config-env", "--exec-path", "--git-dir", "--work-tree", "--namespace", "--shallow-file",
     ]
-    private static let flagsThatRedirectGit = ["-C", "-c", "--config-env", "--exec-path", "--git-dir", "--work-tree", "--namespace"]
-    private static let reads: Set<String> = [
+    static let reads: Set<String> = [
         "status", "log", "diff", "show", "blame", "shortlog", "describe", "rev-parse", "rev-list", "ls-files", "ls-tree",
         "ls-remote", "merge-base", "cat-file", "grep", "for-each-ref", "show-ref", "name-rev", "whatchanged", "fetch",
         "count-objects", "diff-tree", "cherry", "check-ignore", "var", "version",
@@ -29,21 +28,16 @@ enum OrchestratorUnaskedGit {
     private static let ghVerbsWhereShortWIsNotTheBrowser: Set<String> = ["run list"]
 
     static func verdict(_ arguments: [String]) -> Verdict {
-        var index = 0
-        while index < arguments.count, arguments[index].hasPrefix("-") {
-            index += flagsTakingAWord.contains(arguments[index]) ? 2 : 1
-        }
-        guard index < arguments.count, OrchestratorUnaskedJudge.isSimple(arguments[index]) else { return .asks }
-        let verb = arguments[index]
+        let line = OrchestratorGitLine(arguments)
+        guard let verb = line.verb, OrchestratorUnaskedJudge.isSimple(verb) else { return .asks }
         if OrchestratorShellJudge.gitVerbs.contains(verb) { return .refused }
-        let global = arguments[..<index]
-        if global.contains(where: { flag in flagsThatRedirectGit.contains { flag == $0 || flag.hasPrefix("\($0)=") } }) {
+        if line.options.contains(where: { flag in flagsThatRedirectGit.contains { flag == $0 || flag.hasPrefix("\($0)=") } }) {
             return .asks
         }
         guard reads.contains(verb) else {
             return OrchestratorReadList.contains(["git"] + arguments) ? .passes : .asks
         }
-        let after = Array(arguments[(index + 1)...])
+        let after = line.operands
         if verb == "fetch", after.contains(where: movesBranches) { return .asks }
         if verb == "ls-remote", after.contains(where: { $0.contains(":") || OrchestratorUnaskedPrograms.hasShortFlag($0, in: lsRemoteShortFlagsThatRun) }) {
             return .asks

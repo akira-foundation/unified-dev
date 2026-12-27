@@ -79,6 +79,7 @@ final class TranscriptModel {
     var isAwaitingPermission: Bool { storedIsAwaitingPermission }
     private var storedIsAwaitingPermission = false
     private(set) var isLoaded = false
+    private(set) var isDraftLoaded = false
     @ObservationIgnored private var rowsReleased = false
     @ObservationIgnored private var releasedNotes: [Int: String] = [:]
     @ObservationIgnored private var viewers = 0
@@ -143,6 +144,7 @@ final class TranscriptModel {
         set { chatStop = newValue ? .byOwner : .notStopped }
     }
     private var owesDrainAfterAgentFailure = false
+    @ObservationIgnored private(set) var isHeldBySetup = false
     private var editedDraftHoldsCanvasComments = false
     @ObservationIgnored private var drainState = DeliveryDrainState.idle
 
@@ -337,14 +339,23 @@ final class TranscriptModel {
         sending = nil
         steering = nil
         clearStreaming()
-        let draftBefore = draft
         await read(from: store)
-        editedDraftHoldsCanvasComments = PendingMessageReturn.holdsCanvasCommentsAfterRewind(
-            heldBefore: editedDraftHoldsCanvasComments, draftBefore: draftBefore, restoredDraft: draft
-        )
         await refreshSession()
-        PromptAttachmentStore.shared.restoreDraftAttachments(draft, sessionID: session.id.rawValue)
         composerFocusRequests += 1
+    }
+
+    func completeRewind(in store: Store) async throws {
+        if !isLoaded { await load() }
+        let draftBefore = isDraftLoaded ? draft : ""
+        if isDraftLoaded { try await store.saveDraft(sessionID: session.id, body: draftBefore) }
+        let restored = try await store.completeTranscriptRewind(sessionID: session.id)
+        isDraftLoaded = true
+        draft = StoredDraft.settled(restored, over: draftBefore, typed: draft)
+        editedDraftHoldsCanvasComments = PendingMessageReturn.holdsCanvasCommentsAfterRewind(
+            heldBefore: editedDraftHoldsCanvasComments, draftBefore: draftBefore, restoredDraft: restored
+        )
+        PromptAttachmentStore.shared.restoreDraftAttachments(draft, sessionID: session.id.rawValue)
+        if draft != restored { await saveDraft() }
     }
 
     func load() async {
@@ -358,7 +369,17 @@ final class TranscriptModel {
             SwitchTrace.markOnScreen("transcript.reused", workspace: workspace?.id)
             return
         }
-        await loader.run { [self] in await read(from: store) }
+        await loader.run { [self] in
+            await readDraft(from: store)
+            await read(from: store)
+        }
+    }
+
+    private func readDraft(from store: Store) async {
+        guard let stored = try? await store.draft(sessionID: session.id) else { return }
+        draft = StoredDraft.settled(stored, typed: draft)
+        isDraftLoaded = true
+        if draft != stored { await saveDraft() }
     }
 
     private func read(from store: Store) async {
@@ -377,9 +398,6 @@ final class TranscriptModel {
         SwitchTrace.mark("transcript.rows.built", workspace: workspace?.id)
         SwitchTrace.markOnScreen("transcript.rows.built", workspace: workspace?.id)
 
-        let draftBeforeReading = draft
-        let storedDraft = (try? await store.draft(sessionID: session.id)) ?? ""
-        if draft == draftBeforeReading { draft = storedDraft }
         await replyQuoteWrite?.value
         let storedQuotes = (try? await store.replyQuotes(sessionID: session.id)) ?? []
         replyQuotes = ReplyQuote.merging(stored: storedQuotes, into: replyQuotes, removed: removedReplyQuotes)
@@ -759,7 +777,10 @@ final class TranscriptModel {
         guard !isWorkspaceArchiving, !wasStoppedByHand, store != nil else { return }
         guard drainState.begin() else { return }
         var allowRepeat = true
-        defer { finishDrain(allowRepeat: allowRepeat) }
+        defer {
+            isHeldBySetup = allowRepeat && Delivery.waitsForSetup(in: pendingDeliveries, hold: deliveryHold)
+            finishDrain(allowRepeat: allowRepeat)
+        }
         owesDrainAfterAgentFailure = false
         if !isRunning { endCanvasCommentTurn() }
         await refreshQueue()
@@ -1147,6 +1168,8 @@ final class TranscriptModel {
 
     func saveDraft() async {
         guard let store else { return }
+        if isLoaded, !isDraftLoaded { await loader.run { [self] in await readDraft(from: store) } }
+        guard isDraftLoaded else { return }
         try? await store.saveDraft(sessionID: session.id, body: draft)
         guard editedDraftHoldsCanvasComments, PendingMessageEdit.draftIsAbandoned(draft) else { return }
         editedDraftHoldsCanvasComments = false
@@ -1241,7 +1264,10 @@ final class TranscriptModel {
     func shutdown() async {
         idleEvictionTask?.cancel()
         idleEvictionTask = nil
-        if isLoaded, !draft.isEmpty { await saveDraft() }
+        if !draft.isEmpty {
+            if !isDraftLoaded { await load() }
+            await saveDraft()
+        }
         guard let runner else { return }
         terminateNow()
 

@@ -111,12 +111,14 @@ struct SidebarWorkspaceRow: View {
 
     private func hoverCard() -> WorkspaceHoverCard? {
         guard renaming != workspace.id, !isArchiveActive else { return nil }
+        let current = WorkspacePullRequests.shared.pullRequest(for: workspace.id)
         return WorkspaceHoverCard.make(
             workspace: workspace,
             isRunning: app.isRunning(workspace),
             isAwaitingPermission: app.isAwaitingPermission(workspace),
             isStarting: app.isStarting(workspace),
-            pullRequest: WorkspacePullRequests.shared.pullRequest(for: workspace.id)
+            pullRequest: current,
+            openPullRequests: app.openPullRequestMark(of: workspace.id, current: current)
         )
     }
 }

@@ -110,7 +110,7 @@ contribute for free.
 | Pin / Unpin | | a live workspace that is not the project's orchestrator is the subject |
 | Mark as Unread / Mark as Read | | a live workspace is the subject |
 | Colour > None and ten colours | | a live workspace is the subject |
-| Archive Workspace | `⇧⌘⌫` | a live workspace is the subject |
+| Archive Workspace | `⇧⌘⌫` | a live workspace with no open pull request is the subject; the open ones are named under it |
 | Restore Workspace | | an archived workspace is the subject |
 | Open in Editor | `⇧⌘E` | a live workspace is the subject |
 | Reveal in Finder | `⇧⌘R` | a live workspace is the subject |
@@ -215,7 +215,7 @@ only by trying it.
 | Mark as Read / Mark as Unread | **no** | none |
 | Colour > None and ten colours | **no** | none |
 | Rename | yes | none |
-| Archive | yes | `⇧⌘⌫` |
+| Archive, disabled while a pull request opened from the workspace is open | yes | `⇧⌘⌫` |
 
 An archived row (`HomeRowMenu`) offers Open, Restore Workspace and Copy Branch Name. Restore and
 Copy Branch Name are in the menu bar; **Open, which opens an archived transcript for reading, is
@@ -319,7 +319,7 @@ in its own doc comment.
 | Allow once / This session / Always allow / Deny / Deny and stop | permission card | **no** | `⌘↩` on the default |
 | Copy the subject of a permission ask | card menu | **no** | none |
 | Answer an agent's question | question card | **no** | `↩` on the default |
-| Run this repository's setup script again | failed or ignored setup row | yes | none |
+| Run this repository's setup script, or run it again | failed or ignored setup row | yes | none |
 | Ignore a failed setup, keeping its log | failed setup row | **no** | none |
 | Start a side chat, Reply | bar over a selection in a message | **no** | none |
 | Copy, Copy message, Copy message as Markdown | message menu | Copy only, in Edit | `⌘C` on Copy |

@@ -100,6 +100,7 @@ extension AppModel {
             present: presentConfirmation
         )
 
+        async let pullRequests = checkOpenPullRequests(of: current)
         let check: ArchiveCheck
         var report = WorkspaceSafetyReport()
         do {
@@ -122,6 +123,18 @@ extension AppModel {
                 problem: "Unified Dev could not check this workspace for unsaved work. \(trouble.sentence)"
             )
         }
+
+        let standing = await pullRequests
+        if let refusal = standing.refusal {
+            let step = ArchiveSequence.refusing(workspace, because: refusal, allowsConfirmation: allowsConfirmation)
+            play(step.updates, present: presentConfirmation)
+            if allowsConfirmation {
+                notice = Notice(message: "\(workspace.name) was not archived. \(refusal)", tone: .warning)
+            }
+            return .refused(refusal)
+        }
+        hazards.arePullRequestsUnchecked = standing == .unchecked
+        hazards.isAgentMidTurn = isAgentMidTurn(workspace)
 
         let step = ArchiveSequence.afterChecking(
             check, workspace: workspace, deleteBranch: deleteBranch, hazards: hazards,
@@ -211,19 +224,22 @@ extension AppModel {
             )
             return
         }
+        async let pullRequests = checkOpenPullRequests(of: request.workspace)
         let fresh = try? await manager?.safetyReport(
             workspace: request.workspace, repo: repo,
             mergedPullRequestHead: request.hazards.mergedPullRequestHead
         )
+        let standing = await pullRequests
         switch ArchiveDecisionGate.resolve(
             pressedWhileChecking: request.isChecking,
             request: request,
             report: fresh,
-            isAgentMidTurn: isAgentMidTurn(request.workspace)
+            isAgentMidTurn: isAgentMidTurn(request.workspace),
+            pullRequests: standing
         ) {
         case .refuse(let sentence):
             Log.archive.notice(
-                "\(request.workspace.name, privacy: .public) was not archived: an agent started a turn while the question was open"
+                "\(request.workspace.name, privacy: .public) was not archived: \(sentence, privacy: .public)"
             )
             notice = Notice(
                 message: ArchiveNotice.afterFailing(
@@ -346,8 +362,8 @@ extension AppModel {
         )
         workspaceModels[workspace.id]?.stopEverything()
 
-        let departure = ArchiveNavigation.destination(leaving: selection, archiving: workspace.id)
-        if let departure { selection = departure }
+        let start = selection
+        moveWindow(from: workspace.id, at: .mayStillAsk)
 
         do {
             let keptBranch = try await manager.archive(
@@ -359,9 +375,7 @@ extension AppModel {
                 shown: shown
             )
             _ = try? await store?.cancelQueuedCanvasComments(workspaceID: workspace.id)
-            if let home = ArchiveNavigation.destination(leaving: selection, archiving: workspace.id) {
-                selection = home
-            }
+            moveWindow(from: workspace.id, at: .archived)
             await TerminalSessionStore.shared.discard(workspaceID: workspace.id)
             workspaceModels[workspace.id]?.teardown()
             forgetWorkspace(workspace.id)
@@ -404,7 +418,8 @@ extension AppModel {
                     workspace, fresh: fresh, deleteBranch: deleteBranch, hazards: hazards,
                     stoppedCommands: stoppedCommands, allowsConfirmation: allowsConfirmation
                 )
-                play(changed.updates, present: departure == nil ? presentConfirmation : nil)
+                let asksInTheWindow = ArchiveNavigation.asksInTheWindow(from: start, archiving: workspace.id)
+                play(changed.updates, present: asksInTheWindow ? nil : presentConfirmation)
                 return .refused(changed.refusal)
             default:
                 Log.archive.error(
@@ -437,6 +452,11 @@ extension AppModel {
         let sentence = ArchiveNotice.afterFailing(trouble.sentence, stopping: commands)
         alert = AppAlert(title: "Could not archive the workspace", message: sentence)
         return sentence
+    }
+
+    private func moveWindow(from id: WorkspaceID, at stage: ArchiveNavigation.Stage) {
+        guard let next = ArchiveNavigation.destination(leaving: selection, archiving: id, at: stage) else { return }
+        selection = next
     }
 
     private func undoOptimisticArchive(_ workspace: Workspace) async {

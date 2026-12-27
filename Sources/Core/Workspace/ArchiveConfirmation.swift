@@ -6,19 +6,22 @@ public struct ArchiveHazards: Sendable, Hashable {
     public var mergedPullRequestHead: String?
     public var isDeletingBranch: Bool
     public var canvasLosses: [String]
+    public var arePullRequestsUnchecked: Bool
 
     public init(
         isAgentMidTurn: Bool = false,
         isPullRequestMerged: Bool = false,
         mergedPullRequestHead: String? = nil,
         isDeletingBranch: Bool = false,
-        canvasLosses: [String] = []
+        canvasLosses: [String] = [],
+        arePullRequestsUnchecked: Bool = false
     ) {
         self.isAgentMidTurn = isAgentMidTurn
         self.isPullRequestMerged = isPullRequestMerged
         self.mergedPullRequestHead = mergedPullRequestHead
         self.isDeletingBranch = isDeletingBranch
         self.canvasLosses = canvasLosses
+        self.arePullRequestsUnchecked = arePullRequestsUnchecked
     }
 
     public var liveLosses: [String] {
@@ -91,6 +94,9 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
     private var refusalReason: String {
         if let problem { return problem }
         let reasons = losses + notes
+        if reasons.isEmpty, hazards.arePullRequestsUnchecked {
+            return "\(OpenPullRequestStanding.uncheckedSentence) Confirm this archive in Unified Dev."
+        }
         guard !reasons.isEmpty else { return "Confirm this archive in Unified Dev." }
         return "Archiving would discard \(reasons.joined(separator: "; ")). Resolve this or review it in Unified Dev."
     }
@@ -98,7 +104,7 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
     public var severity: Severity {
         if problem != nil { return .destructive }
         if !losses.isEmpty { return .destructive }
-        return notes.isEmpty ? .routine : .worthMentioning
+        return notes.isEmpty && !hazards.arePullRequestsUnchecked ? .routine : .worthMentioning
     }
 
     public var isDestructive: Bool { severity == .destructive }
@@ -137,6 +143,16 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
         guard atRisk else { return nil }
         return ArchiveRequest(
             workspace: workspace, report: fresh, deleteBranch: deleteBranch, hazards: now, stoppedCommands: stoppedCommands
+        )
+    }
+
+    func askingWithoutPullRequests(report fresh: WorkspaceSafetyReport?) -> ArchiveRequest {
+        var unchecked = hazards
+        unchecked.arePullRequestsUnchecked = true
+        return ArchiveRequest(
+            workspace: workspace, report: fresh ?? report, deleteBranch: deleteBranch,
+            problem: fresh == nil ? problem ?? Self.uncheckedOnConfirming : problem,
+            hazards: unchecked, stoppedCommands: stoppedCommands
         )
     }
 
@@ -195,6 +211,10 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
         if !notes.isEmpty {
             text += "\n\nAlso in the worktree, ignored by git and so in no commit by design:\n"
             text += notes.map { "\u{2022} \($0)" }.joined(separator: "\n")
+        }
+
+        if hazards.arePullRequestsUnchecked {
+            text += "\n\n\(OpenPullRequestStanding.uncheckedSentence)"
         }
 
         if let problem {

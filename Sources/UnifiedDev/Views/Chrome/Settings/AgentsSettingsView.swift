@@ -290,6 +290,7 @@ struct AgentsSettingsView: View {
             kind: selection,
             executable: executable,
             isSwitchingAccount: status?.connection == .connected
+                || AgentCatalog.leavesTheOwnersAccountUnread(selection)
         )
     }
 

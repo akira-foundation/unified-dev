@@ -2,12 +2,10 @@ import Foundation
 
 public struct BranchInFlight: Sendable, Equatable {
     public let branch: String
-    public let openPullRequests: [Int]
     public let unpushedCommits: Int
 
-    public init(branch: String, openPullRequests: [Int], unpushedCommits: Int) {
+    public init(branch: String, unpushedCommits: Int) {
         self.branch = branch
-        self.openPullRequests = openPullRequests
         self.unpushedCommits = unpushedCommits
     }
 }
@@ -25,12 +23,8 @@ public enum MergeArchiveInFlight {
     public static let nextStep = "Archive it by hand once that work is done."
 
     public static func objection(_ branches: [BranchInFlight]) -> String? {
-        let open = Array(Set(branches.flatMap(\.openPullRequests))).sorted()
         let unpushed = branches.filter { $0.unpushedCommits > 0 }
         var sentences: [String] = []
-        if !open.isEmpty {
-            sentences.append("\(list(open.map { "#\($0)" })) \(open.count == 1 ? "is" : "are") still open.")
-        }
         for branch in unpushed {
             let one = branch.unpushedCommits == 1
             let commits = one ? "1 commit" : "\(branch.unpushedCommits) commits"
@@ -64,20 +58,5 @@ public enum MergeArchiveInFlight {
 
     public static func publishedHeads(_ pullRequests: [PullRequestHeadMatch], mergedHead: String?) -> [String] {
         (pullRequests.compactMap(\.headCommit) + [mergedHead].compactMap(\.self)).filter { !$0.isEmpty }
-    }
-
-    public static func standing(
-        branch: String, pullRequests: [PullRequestHeadMatch], unpushedCommits: Int
-    ) -> BranchInFlight {
-        BranchInFlight(
-            branch: branch,
-            openPullRequests: pullRequests.filter(\.isOpen).map(\.number).sorted(),
-            unpushedCommits: unpushedCommits
-        )
-    }
-
-    private static func list(_ items: [String]) -> String {
-        guard items.count > 1, let last = items.last else { return items.first ?? "" }
-        return items.dropLast().joined(separator: ", ") + " and " + last
     }
 }

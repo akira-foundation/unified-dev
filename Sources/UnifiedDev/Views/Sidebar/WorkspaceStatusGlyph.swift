@@ -57,16 +57,11 @@ struct WorkspaceStatusGlyph: View {
     }
 
     static func tint(for status: WorkspaceStatus) -> AnyShapeStyle {
-        switch status {
-        case .setupFailed, .checksRunning: AnyShapeStyle(Palette.warning)
-        case .awaitingPermission: AnyShapeStyle(Palette.negative)
-        case .conflicted, .checksFailing: AnyShapeStyle(Palette.negative)
-        case .checksPassed: AnyShapeStyle(Palette.positive)
-        case .merged: AnyShapeStyle(Palette.merged)
-        case .unread, .pullRequestOpen: AnyShapeStyle(Palette.accent(beside: PaletteMeaning.allCases))
+        switch WorkspaceStatusInk(status) {
         case .running: AnyShapeStyle(Palette.running)
-        case .changed: AnyShapeStyle(.secondary)
-        case .settingUp, .closed, .draft, .clean: AnyShapeStyle(.tertiary)
+        case .meaning(let meaning): AnyShapeStyle(meaning.colour)
+        case .secondary: AnyShapeStyle(.secondary)
+        case .tertiary: AnyShapeStyle(.tertiary)
         }
     }
 }

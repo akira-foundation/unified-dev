@@ -5,11 +5,13 @@ extension AppModel {
     func startTrackingPullRequests() {
         pullRequestTrackTask?.cancel()
         pullRequestTrackTask = Task { [weak self] in
+            await self?.readPullRequestRecords()
             var schedule = PullRequestPollSchedule()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(PullRequestPollSchedule.tick))
                 guard let self else { return }
                 await self.askDuePullRequests(&schedule)
+                await self.askDueOpenPullRequests()
             }
         }
     }

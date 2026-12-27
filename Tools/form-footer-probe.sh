@@ -49,3 +49,5 @@ if ! /usr/bin/python3 -I -c 'import json, sys; sys.exit(0 if json.load(open(sys.
   exit 1
 fi
 rm -rf "$probe_root"
+
+./Tools/discard-alert-probe.sh "$out/discard-alert"
