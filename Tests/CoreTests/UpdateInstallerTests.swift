@@ -150,7 +150,7 @@ struct UpdateInstallerTests {
         #expect(!UpdateInstaller.replacementScript.contains("owned"))
     }
 
-    @Test("The replacement swaps the bundle once the old process has gone and reopens it", .tags(.subprocess))
+    @Test("The replacement swaps the bundle once the old process has gone and reopens it", .tags(.subprocess), .timeLimit(.minutes(1)))
     func replacementSwapsTheBundle() async throws {
         let workspace = try UpdateFixture()
         defer { workspace.remove() }
@@ -167,7 +167,7 @@ struct UpdateInstallerTests {
         #expect(try String(contentsOf: log, encoding: .utf8).contains("replaced"))
     }
 
-    @Test("A copy that fails its signature check leaves the installed bundle untouched", .tags(.subprocess))
+    @Test("A copy that fails its signature check leaves the installed bundle untouched", .tags(.subprocess), .timeLimit(.minutes(1)))
     func replacementKeepsTheOldBundleOnFailure() async throws {
         let workspace = try UpdateFixture()
         defer { workspace.remove() }
