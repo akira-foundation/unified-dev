@@ -151,6 +151,31 @@ machine but the refresh held `.oauth_refresh.lock` in the account's directory, a
 waited 7.7 seconds before it would refresh. With a socket that resets, `init` arrived in 0.26 seconds,
 no connection left the machine, no lock was left behind and the next start refreshed at once.
 
+`ClaudeAliasProbeRealCLITests` checks this against the installed CLI, and runs only with
+`UD_LOCAL_AGENTS=1`. The probe is the app's own, in a temporary directory and home with an invented
+login, once with a token that has not expired and once with one that has. Two things sit around the CLI:
+
+- A relay in front of each local address writes down what arrived and passes it on. The model request
+  got no answer, and every connection to the proxy was reset, the refresh to `platform.claude.com`
+  among them.
+- `sandbox-exec`, which needs no privileges, allows those two ports and nothing else. A connection to
+  any other address, or a name lookup, kills the process that tries it before anything leaves, so a CLI
+  that ignored the proxy would be killed and fail the test. With the proxy variables taken out, the
+  real CLI is killed that way. The sandbox also closes the Keychain, the lookup of every system service,
+  `launchctl`, and the contents of the owner's home.
+
+The network check holds the CLI's `init` back until its requests have been seen, which the app does not
+do. The check of the directory runs both ways: held back like that, and ended at `init` with the app's own
+limits.
+
+What it does not prove: it speaks for the installed version, on the path up to the model request, with
+an invented login, and in a sandbox the app itself does not use. A real login or a CLI that behaves
+differently outside a sandbox is not covered. A connection tried by a child process of the CLI is
+blocked, but only the child is killed, so it would not by itself fail the test. The CLI looks for its
+login by running `security`, which the test replaces with a script that finds nothing: through that
+script it only asked to read the entries named after a hash of the temporary directory. CI has no CLI
+installed, so it does not run there. Last run on `claude 2.1.355`, on 27 December 2026.
+
 `--setting-sources local` means neither the account's `settings.json` nor a project's shared one is
 read, so nothing in them can send the request elsewhere: measured, an account `settings.json` naming
 its own base URL,
@@ -191,9 +216,21 @@ the picker cannot read a version of that alias from, such as a provider's own mo
 another family or an older naming, is recorded as it is, and the picker names no version for that
 alias rather than one it cannot vouch for.
 
-Each start writes the account's `~/.claude.json`. The CLI takes its own lock and writes through a
-temporary file, and twelve probes started at once in one directory left a file that parsed and no
-temporary file behind. Inside the app, the probe is also kept apart from every other start of the
+A start can write in the account's directory. Measured on `claude 2.1.355` with invented logins, the
+credentials never changed and no refresh lock was left behind. In a directory the CLI had never used it
+created its usual files, `.claude.json` among them. The first start of a version with a settings
+migration of its own updated `.claude.json`, and the probe runs when the version changes, so it can be
+that start. After that `.claude.json` stayed the same byte for byte, and one file under `plugins/store`,
+where a built in plugin keeps an identifier of the start, was rewritten on most starts with an expired
+login and on some with a valid one. A CLI ended while it writes that file can leave the file's own
+`.lock` beside it; the next start was not held up by one. The test above starts the CLI twice before it
+compares, so it does not cover a first start, then holds everything but `plugins/store` to the byte and
+records that directory as a known issue. The login is compared with what was written before the first
+start.
+
+The CLI takes its own lock on `.claude.json` and writes it through a temporary file,
+and twelve probes started at once in one directory left a file that parsed and no temporary file
+behind. Inside the app, the probe is also kept apart from every other start of the
 CLI under the same account: `ClaudeAccountActivity` holds an account while an `AgentRunner` process
 runs, while the usage question of `ClaudeCodeQuotaSource` runs, while `AgentAccountLiveness` asks
 `claude auth status`, and while `WorkspaceNamer` names a workspace, in each case until the process
