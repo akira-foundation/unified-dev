@@ -262,7 +262,11 @@ enum ReviewNavigationProbe {
     private static func settle(_ window: NSWindow, until done: () -> Bool) async {
         await settle(window)
         let hang = Date.now.addingTimeInterval(30)
-        while !done(), !ReviewLandingReport.isSettled, Date.now < hang { await settle(window) }
+        var settledAt: Date?
+        while !done(), Date.now < hang, Date.now.timeIntervalSince(settledAt ?? .now) < 5 {
+            await settle(window)
+            settledAt = ReviewLandingReport.isSettled ? settledAt ?? .now : nil
+        }
     }
 
     private struct Fixture: View {
