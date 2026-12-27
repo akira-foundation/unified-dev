@@ -189,6 +189,13 @@ func waitUntil(
     Issue.record("timed out after \(timeout) waiting until \(description)", sourceLocation: sourceLocation)
 }
 
+func waitForTheEndOfTheTurn(in events: AsyncStream<AgentEvent>) async {
+    for await event in events {
+        if case .result = event { return }
+    }
+    Issue.record("the runner stopped announcing before its turn ended")
+}
+
 struct TempRepo {
     let path: String
 
