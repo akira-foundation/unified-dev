@@ -140,20 +140,25 @@ extension WorkspaceModel {
 }
 
 extension WorkspaceModel {
+    func restoreSideConversation(_ child: Session, of parentID: SessionID) async -> Bool {
+        let state = sideConversations[parentID] ?? SideConversationState()
+        guard state.lifecycle.restore(child.id) else { return false }
+        sideConversations[parentID] = state
+        let chat = transcript(for: child)
+        state.transcript = chat
+        state.error = nil
+        state.snapshot = try? await store?.sideConversationSnapshot(sessionID: child.id)
+        await chat.load()
+        return true
+    }
+
     func adoptSeededSideConversations(in sessions: [Session]) async {
         guard let store, PreviewIdentity.isPreview(bundleIdentifier: Bundle.main.bundleIdentifier),
               let seeded = try? await store.seededSideConversations(among: sessions) else { return }
         for pair in seeded where sideConversations[pair.parent.id] == nil {
-            let state = SideConversationState()
-            guard case .open(let opening) = state.lifecycle.start(),
-                  state.lifecycle.opened(pair.child.id, generation: opening.generation),
-                  state.lifecycle.ready(generation: opening.generation) != nil else { continue }
-            sideConversations[pair.parent.id] = state
-            state.transcript = transcript(for: pair.child)
-            state.snapshot = try? await store.sideConversationSnapshot(sessionID: pair.child.id)
-            await state.transcript?.load()
+            guard await restoreSideConversation(pair.child, of: pair.parent.id) else { continue }
             guard pair.parent.id == activeSessionID else {
-                state.lifecycle.hide()
+                sideConversations[pair.parent.id]?.lifecycle.hide()
                 continue
             }
             showSideConversation(of: transcript(for: pair.parent))
