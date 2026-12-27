@@ -196,6 +196,14 @@ public enum UpdateInstaller {
     public static func launchReplacement(
         processID: Int32, replacement: Replacement, reopen: String = reopenCommand
     ) throws -> Process {
+        let process = try replacementProcess(processID: processID, replacement: replacement, reopen: reopen)
+        try process.run()
+        return process
+    }
+
+    static func replacementProcess(
+        processID: Int32, replacement: Replacement, reopen: String
+    ) throws -> Process {
         try FileManager.default.createDirectory(
             at: replacement.log.deletingLastPathComponent(), withIntermediateDirectories: true
         )
@@ -206,7 +214,6 @@ public enum UpdateInstaller {
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        try process.run()
         return process
     }
 }

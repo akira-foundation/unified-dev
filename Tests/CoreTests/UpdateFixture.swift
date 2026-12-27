@@ -72,14 +72,10 @@ struct UpdateFixture {
         await finished.awaitExit()
 
         let replacement = UpdateInstaller.Replacement(staged: staged, target: target, requirement: requirement, log: log)
-        let process = try UpdateInstaller.launchReplacement(
+        let child = try ChildProcess(UpdateInstaller.replacementProcess(
             processID: finished.process.processIdentifier, replacement: replacement, reopen: "/usr/bin/true"
-        )
-        return await withCheckedContinuation { continuation in
-            DispatchQueue.global().async {
-                process.waitUntilExit()
-                continuation.resume(returning: process.terminationStatus)
-            }
-        }
+        ))
+        await child.awaitExit(within: .seconds(50))
+        return child.process.isRunning ? -1 : child.process.terminationStatus
     }
 }
