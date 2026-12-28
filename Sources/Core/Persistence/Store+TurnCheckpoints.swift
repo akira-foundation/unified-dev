@@ -53,6 +53,14 @@ extension Store {
         return try JSONDecoder().decode(CheckpointRewind.self, from: Data(value.utf8))
     }
 
+    public func reopenRewoundChat(sessionID: SessionID) throws -> Session? {
+        guard let journal = try checkpointRewind(sessionID: sessionID), journal.stage != .complete else { return nil }
+        return try update(sessionID: sessionID) { chat in
+            chat.archivedAt = nil
+            chat.sideConversationParentID = nil
+        }
+    }
+
     public func saveCheckpointRewind(_ rewind: CheckpointRewind) throws {
         if rewind.stage == .prepared,
            let session = try session(id: rewind.checkpoint.sessionID),
