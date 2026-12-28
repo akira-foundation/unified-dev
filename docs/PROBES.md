@@ -14,12 +14,13 @@ The `build` job of `.github/workflows/test.yml` runs these on every pull request
 | `welcome-layout-probe.sh` | welcome navigation and window sizing |
 | `about-panel-probe.sh` | what the About panel says |
 | `transcript-click-probes.sh` | clicks on an answer's code blocks and the reply card |
-| `form-footer-probe.sh` | settings forms whose notes come and go |
+| `form-footer-probe.sh` | settings forms whose notes come and go, and the discard alerts, through `discard-alert-probe.sh` |
 | `composer-dictation-probe.sh` | the microphone in its own capsule right before the send button, at the narrowest width too |
 | `window-fold-probe.sh` | the window's floor and when the sidebar folds |
 | `archived-columns-probe.sh` | the columns and the drawing of a window showing an archived workspace, also when it is opened as the sidebar comes back |
 | `spend-screen-probe.sh` | what the spend screen says when the accounts were not read or failed; its other states are only photographed |
 | `start-hold-probe.sh` | the setting up mark |
+| `archive-failure-probe.sh` | a cancelled archive leaves the window, the draft and the keyboard where they were |
 | `review-run-probe.sh` | diff scrolling, comment focus and folding |
 
 Each also runs by hand after `swift build`, for example `./Tools/archived-columns-probe.sh <directory>`.
