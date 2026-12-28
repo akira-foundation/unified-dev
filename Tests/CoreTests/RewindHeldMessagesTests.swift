@@ -155,6 +155,41 @@ struct RewindHeldMessagesTests {
         #expect(released == [world.first])
     }
 
+    @Test("A rewind found to be gone when its chat is opened releases the chats that waited")
+    func releasesWhenNoRewindIsStored() async throws {
+        let world = try await makeWorld()
+        var holds = RewindHolds()
+        holds.block(world.workspaceID, by: journal(in: world))
+        try await queue("held", in: world.first, of: world)
+        holds.wait(world.first, in: world.workspaceID)
+        #expect(try await world.store.reopenRewoundChat(sessionID: world.rewound) == nil)
+        let early = holds.releaseWaiting(in: world.workspaceID)
+        #expect(early.isEmpty)
+
+        holds.settle(world.workspaceID)
+        let released = holds.releaseWaiting(in: world.workspaceID)
+
+        #expect(released == [world.first])
+        #expect(try await send(from: released, in: world) == ["held"])
+        let again = holds.releaseWaiting(in: world.workspaceID)
+        #expect(again.isEmpty)
+    }
+
+    @Test("Settling while another rewind runs releases nobody until that one ends")
+    func waitsForTheRunningRewind() {
+        let workspaceID = WorkspaceID("w")
+        var holds = RewindHolds()
+        holds.begin(workspaceID)
+        holds.wait(SessionID("held"), in: workspaceID)
+
+        holds.settle(workspaceID)
+        let early = holds.releaseWaiting(in: workspaceID)
+        #expect(early.isEmpty)
+
+        let released = holds.end(workspaceID)
+        #expect(released == [SessionID("held")])
+    }
+
     @Test("Resolving one workspace releases nobody in another")
     func staysInItsWorkspace() {
         var holds = RewindHolds()

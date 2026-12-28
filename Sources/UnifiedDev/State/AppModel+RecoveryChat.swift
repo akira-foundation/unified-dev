@@ -31,6 +31,7 @@ extension AppModel {
         do {
             guard let session = try await store.reopenRewoundChat(sessionID: chat) else {
                 HistoryWorkspaceGate.shared.settle(model.workspace.id)
+                model.resumeChats(HistoryWorkspaceGate.shared.releaseWaiting(in: model.workspace.id))
                 return
             }
             await model.reloadSessions()
@@ -38,5 +39,15 @@ extension AppModel {
         } catch {
             notice = Notice(message: "Could not open the recovery chat: \(error.readableMessage)", tone: .error)
         }
+    }
+}
+
+extension WorkspaceModel {
+    func resumeChats(_ waiting: [SessionID]) {
+        for sessionID in waiting {
+            guard let chat = existingTranscript(for: sessionID) else { continue }
+            Task { await chat.drain() }
+        }
+        Task { await wakeQueuedCanvasComments() }
     }
 }

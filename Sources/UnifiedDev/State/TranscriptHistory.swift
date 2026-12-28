@@ -29,6 +29,7 @@ final class HistoryWorkspaceGate {
     }
     func block(_ id: WorkspaceID, by journal: CheckpointRewind) { state.block(id, by: journal) }
     func settle(_ id: WorkspaceID) { state.settle(id) }
+    func releaseWaiting(in id: WorkspaceID) -> [SessionID] { state.releaseWaiting(in: id) }
 }
 
 @MainActor
@@ -229,11 +230,7 @@ final class TranscriptHistory {
         isRewinding = false
         let waiting = HistoryWorkspaceGate.shared.end(workspaceID)
         guard let model = app.existingModel(for: workspaceID) else { return }
-        for sessionID in waiting {
-            guard let chat = model.existingTranscript(for: sessionID) else { continue }
-            Task { await chat.drain() }
-        }
-        Task { await model.wakeQueuedCanvasComments() }
+        model.resumeChats(waiting)
     }
 
     private func finishRewind(_ journal: CheckpointRewind, transcript: TranscriptModel, app: AppModel, store: Store) async throws {

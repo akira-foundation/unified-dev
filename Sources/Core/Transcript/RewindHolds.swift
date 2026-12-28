@@ -28,6 +28,10 @@ public struct RewindHolds: Sendable, Equatable {
     @discardableResult
     public mutating func end(_ workspaceID: WorkspaceID) -> [SessionID] {
         working.remove(workspaceID)
+        return releaseWaiting(in: workspaceID)
+    }
+
+    public mutating func releaseWaiting(in workspaceID: WorkspaceID) -> [SessionID] {
         guard !holds(workspaceID) else { return [] }
         return waiting.removeValue(forKey: workspaceID) ?? []
     }
