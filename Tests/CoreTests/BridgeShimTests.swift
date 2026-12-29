@@ -182,6 +182,32 @@ struct BridgeShimTests {
         #expect(complaints.joined(separator: " ").contains("before answering"))
     }
 
+    @Test("is not ended by a signal when it writes after Unified Dev has gone", .timeLimit(.minutes(1)))
+    func writesAfterUnifiedDevHasGone() async throws {
+        let socketPath = scratchSocket()
+        let welcome = String(decoding: try JSONEncoder().encode(BridgeWelcome.accepting()), as: UTF8.self)
+        let listener = try UnixSocketListener(path: socketPath) { connection in
+            Task {
+                var incoming = connection.lines.makeAsyncIterator()
+                _ = await incoming.next()
+                connection.writeLine(welcome)
+                connection.close()
+            }
+        }
+        defer { listener.stop() }
+
+        for _ in 0..<10 {
+            let process = try launch([
+                BridgeProtocol.socketVariable: socketPath,
+                BridgeProtocol.tokenVariable: "t",
+                BridgeProtocol.roleVariable: "workspace",
+            ])
+            defer { process.terminate() }
+            for id in 0..<200 { process.writeLine(#"{"jsonrpc":"2.0","id":\#(id),"method":"tools/list"}"#) }
+            #expect(await process.exitStatus == BridgeShim.Exit.cannotReachUnifiedDev)
+        }
+    }
+
     @Test("prints Unified Dev's refusal and exits when the protocol does not match", .timeLimit(.minutes(1)))
     func refusedAtTheHandshake() async throws {
         let socketPath = scratchSocket()

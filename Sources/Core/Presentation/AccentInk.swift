@@ -47,6 +47,8 @@ public struct AccentInk: Sendable, Hashable {
         return toward
     }
 
+    public var running: UInt32 { ink }
+
     public var onFill: UInt32 {
         let white: UInt32 = 0xFFFFFF
         let black: UInt32 = 0x000000

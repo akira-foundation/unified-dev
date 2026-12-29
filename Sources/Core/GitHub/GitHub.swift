@@ -91,13 +91,12 @@ struct HeadPayload: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case number, closedAt, state, headRepositoryOwner, headRepository
+        case number, closedAt, headRepositoryOwner, headRepository
         case headCommit = "headRefOid"
     }
 
     let number: Int?
     let closedAt: String?
-    let state: String?
     let headRepositoryOwner: Owner?
     let headRepository: Repository?
     let headCommit: String?
@@ -526,7 +525,6 @@ public enum GitHub {
                 return PullRequestHeadMatch(
                     number: number,
                     closedAt: parseDate(payload.closedAt),
-                    isOpen: payload.state.map { $0.caseInsensitiveCompare("OPEN") == .orderedSame } ?? true,
                     headCommit: payload.headCommit
                 )
             }
@@ -538,7 +536,7 @@ public enum GitHub {
     ) async throws -> [HeadPayload] {
         let arguments = [
             "pr", "list", "--head", head, "--state", "all", "--limit", "100",
-            "--json", "number,closedAt,state,headRefOid,headRepository,headRepositoryOwner",
+            "--json", "number,closedAt,headRefOid,headRepository,headRepositoryOwner",
         ]
         let result = try await run(
             "gh", arguments, cwd: worktree, timeout: .seconds(20), repositoryContext: context

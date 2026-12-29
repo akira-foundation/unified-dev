@@ -169,7 +169,8 @@ struct SearchPanelView: View {
         case .command(let hit):
             SearchPanelCommandRow(
                 hit: hit,
-                isEnabled: isRunnable(hit),
+                isEnabled: isRunnable(hit) && archiveBlocker(of: hit) == nil,
+                blockedReason: archiveBlocker(of: hit),
                 isSelected: isSelected,
                 onPick: { open(row) },
                 onHover: { panel.highlighted = index }
@@ -183,6 +184,13 @@ struct SearchPanelView: View {
                 onHover: { panel.highlighted = index }
             )
         }
+    }
+
+    private func archiveBlocker(of hit: SearchPanelCommandHit) -> String? {
+        guard hit.item.action == .archive,
+              let id = panel.field.mode.workspaceID ?? app.selection.workspaceID else { return nil }
+        let blockers = app.archiveBlockers(of: id)
+        return blockers.isEmpty ? nil : OpenPullRequestStanding.stillOpen(blockers)
     }
 
     private func isRunnable(_ hit: SearchPanelCommandHit) -> Bool {

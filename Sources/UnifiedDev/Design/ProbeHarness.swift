@@ -53,10 +53,14 @@ struct ProbeHarness {
         }
     }
 
-    func window() async -> (window: NSWindow, content: NSView) {
+    func settleWithWindowsHidden() async {
         async let hiding: Void = hideWindowsAsTheyOpen()
         await settle()
         await hiding
+    }
+
+    func window() async -> (window: NSWindow, content: NSView) {
+        await settleWithWindowsHidden()
         for _ in 0..<240 {
             let candidate = NSApp.windows.first {
                 $0.isVisible && $0.contentView != nil && $0.parent == nil

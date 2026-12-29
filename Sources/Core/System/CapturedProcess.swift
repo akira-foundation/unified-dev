@@ -43,9 +43,9 @@ final class CapturedProcess: Sendable {
 
     private func capture() throws -> ShellBytes {
         if cancelled.withLock({ $0 }) { throw CancellationError() }
-        let output = Pipe()
-        let errors = Pipe()
-        let stdin = Pipe()
+        let output = Pipe.closedOnExec()
+        let errors = Pipe.closedOnExec()
+        let stdin = Pipe.closedOnExec()
 
         let handles = [output.fileHandleForReading, errors.fileHandleForReading, stdin.fileHandleForWriting]
         defer {

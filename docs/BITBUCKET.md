@@ -292,6 +292,9 @@ the text is taken as bkt prints it.
 Every action is done by the workspace's agent, in its chat, exactly as on GitHub; the app chooses
 the words, by the pull request's host.
 
+- **Archive.** A workspace is held in the sidebar by its open pull requests as on GitHub. They are
+  read from `/pullrequests?state=OPEN`, fifty to a page. Archive on merge reads the commits a merged
+  branch published from the same endpoint, matched by their 12 character hash.
 - **Merge.** An open pull request offers Merge as on GitHub. The method becomes a strategy:
   merge commit is `merge_commit`, squash is `squash`, rebase is `rebase_fast_forward`, which is
   what a rebase merge does on GitHub. The prompt's `{{method_flag}}` reads

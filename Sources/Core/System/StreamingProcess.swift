@@ -2,9 +2,9 @@ import Foundation
 import Synchronization
 
 public final class StreamingProcess: Sendable {
-    private let stdinPipe = Pipe()
-    private let stdoutPipe = Pipe()
-    private let stderrPipe = Pipe()
+    private let stdinPipe = Pipe.closedOnExec()
+    private let stdoutPipe = Pipe.closedOnExec()
+    private let stderrPipe = Pipe.closedOnExec()
 
     private struct State {
         var stdoutBuffer = Data()

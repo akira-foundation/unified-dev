@@ -79,7 +79,6 @@ struct DiffView: View {
     private let session = FileEditSession.shared
     private let edits = DiffEditSession.shared
     @State private var editProblem: String?
-    @State private var discardingEdit: DiffEditRegion?
 
     init(
         model: WorkspaceModel, file: ChangedFile, embeddedWidth: CGFloat? = nil,
@@ -124,13 +123,14 @@ struct DiffView: View {
         case image(ImageDiffSides)
     }
 
-    private struct PendingDiscard: Equatable {
+    private struct PendingDiscard: Sendable {
         var target: Target
-        var question: ReviewCommentDiscard
+        var alert: DiscardAlert
 
-        enum Target: Equatable {
+        enum Target {
             case draft
-            case edit(ReviewCommentID)
+            case comment(ReviewCommentID)
+            case lines
         }
     }
 
@@ -275,14 +275,14 @@ struct DiffView: View {
         } message: { alert in
             Text(alert.message)
         }
-        .confirmation($discarding) { pending in
-            pending.question.confirmation
-        } onConfirm: { pending in
+        .discardConfirmation($discarding, alert: \.alert) { pending in
             switch pending.target {
             case .draft:
                 discardDraft()
-            case let .edit(id):
+            case let .comment(id):
                 closeEdit(of: id)
+            case .lines:
+                closeEdit()
             }
         }
     }
@@ -333,16 +333,6 @@ struct DiffView: View {
                 ) { _ in
                 } message: { problem in
                     Text(problem)
-                }
-                .confirmation($discardingEdit) { _ in
-                    Confirmation(
-                        title: DiffEdit.Discard.title,
-                        message: DiffEdit.Discard.message,
-                        confirmLabel: DiffEdit.Discard.confirmLabel,
-                        cancelLabel: DiffEdit.Discard.cancelLabel
-                    )
-                } onConfirm: { _ in
-                    closeEdit()
                 }
         case .edit:
             FileEditPane(model: model, path: file.path, session: session)
@@ -1084,7 +1074,7 @@ struct DiffView: View {
             discardDraft()
             return
         }
-        discarding = PendingDiscard(target: .draft, question: question)
+        discarding = PendingDiscard(target: .draft, alert: .comment(question))
     }
 
     private func discardDraft() {
@@ -1116,8 +1106,7 @@ struct DiffView: View {
         guard case let .ready(document) = phase else { return }
 
         guard !session.isDirty(absolutePath) else {
-            editProblem = "\(file.filename) has unsaved changes open in Edit mode. "
-                + "Save or discard those first."
+            editProblem = UnsavedEdits.refusal(filename: file.filename)
             return
         }
 
@@ -1149,7 +1138,7 @@ struct DiffView: View {
             closeEdit()
             return
         }
-        discardingEdit = region
+        discarding = PendingDiscard(target: .lines, alert: .diffEdit)
     }
 
     private func closeEdit() {
@@ -1178,7 +1167,7 @@ struct DiffView: View {
             closeEdit(of: comment.id)
             return
         }
-        discarding = PendingDiscard(target: .edit(comment.id), question: question)
+        discarding = PendingDiscard(target: .comment(comment.id), alert: .comment(question))
     }
 
     private func closeEdit(of id: ReviewCommentID) {

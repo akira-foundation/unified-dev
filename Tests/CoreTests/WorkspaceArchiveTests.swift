@@ -16,6 +16,12 @@ struct WorkspaceArchiveTests {
         return (repo, registered, manager, workspace)
     }
 
+    private func waitForMerge(of number: Int, in workspace: Workspace, store: Store) async throws {
+        try await store.updatePullRequestRecord(workspaceID: workspace.id) {
+            $0.startWaiting(for: .init(number: number, head: nil, ownBranch: workspace.branch))
+        }
+    }
+
     private func commit(in worktree: String, message: String) async throws {
         try await Shell.check("git", ["add", "-A"], cwd: worktree)
         try await Shell.check("git", [
@@ -41,9 +47,11 @@ struct WorkspaceArchiveTests {
         let (repo, registered, manager, workspace) = try await makeWorkspace()
         defer { repo.cleanUp() }
         try await manager.store.recordPullRequestSeenOpen(11, workspaceID: workspace.id)
+        try await waitForMerge(of: 11, in: workspace, store: manager.store)
 
         try await manager.archive(workspace: workspace, repo: registered, deleteBranch: false)
         #expect(try await manager.store.pullRequestSeenOpen(workspaceID: workspace.id) == nil)
+        #expect(try await manager.store.pullRequestRecord(workspaceID: workspace.id).isEmpty)
     }
 
     @Test("archiving a folder Git no longer knows also forgets the pull request seen open")
@@ -51,10 +59,12 @@ struct WorkspaceArchiveTests {
         let (repo, registered, manager, workspace) = try await makeWorkspace()
         defer { repo.cleanUp() }
         try await manager.store.recordPullRequestSeenOpen(11, workspaceID: workspace.id)
+        try await waitForMerge(of: 11, in: workspace, store: manager.store)
         try FileManager.default.removeItem(atPath: (workspace.path as NSString).appendingPathComponent(".git"))
 
         try await manager.archive(workspace: workspace, repo: registered, deleteBranch: false)
         #expect(try await manager.store.pullRequestSeenOpen(workspaceID: workspace.id) == nil)
+        #expect(try await manager.store.pullRequestRecord(workspaceID: workspace.id).isEmpty)
         #expect(FileManager.default.fileExists(atPath: workspace.path))
     }
 

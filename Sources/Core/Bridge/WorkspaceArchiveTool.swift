@@ -50,8 +50,8 @@ public struct WorkspaceArchiveTool: BridgeToolHandling {
             workspace_list. Only call after the owner has asked for that workspace to be archived.
 
             The normal archive script runs if the project has one. Another agent running, queued \
-            messages, uncommitted changes, local files that would be lost, or a failed safety \
-            check refuses the call. There is no force option and no way to delete the branch. \
+            messages, uncommitted changes, local files that would be lost, a pull request opened from the \
+            workspace that is still open, or a failed safety check refuses the call. There is no force option and no way to delete the branch. \
             Explain a refusal and let the owner resolve it or archive manually in Unified Dev. Do not \
             discard files just to make this tool succeed. An already archived workspace is a no-op.
             """,
@@ -89,6 +89,9 @@ public struct WorkspaceArchiveTool: BridgeToolHandling {
             to: workspace, excusing: asking, store: store
         ) {
             return .failure(objection)
+        }
+        if let refusal = await OpenPullRequestGate.check(workspace, store: store).unattendedRefusal {
+            return .failure("The archive request was refused. \(refusal)")
         }
 
         switch await archive(WorkspaceArchiveOrder(workspace: workspace, afterTurnOf: asking)) {

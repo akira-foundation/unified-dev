@@ -112,6 +112,36 @@ struct AgentAccountPanelTests {
         #expect(row.warns)
     }
 
+    @Test func anUnfinishedSignInIsNamedWithoutTheEndingTheAppGaveItsFolder() throws {
+        let made = panel([], orphans: [AccountFixture.made("client-3f2a9b1c")])
+        let row = try #require(made.rows.last)
+
+        #expect(row.title == "client")
+        #expect(row.removal?.title == "Remove client?")
+        #expect(row.home.id == AgentAccountID("client-3f2a9b1c"))
+    }
+
+    @Test func twoUnfinishedSignInsOfOneNameAreToldApartByWhenTheyWereCreated() {
+        let made = panel([], orphans: [
+            AccountFixture.made("client-3f2a9b1c", at: Date(timeIntervalSince1970: 1_793_000_000)),
+            AccountFixture.made("client-0b7d5e21", at: Date(timeIntervalSince1970: 1_793_200_000)),
+        ])
+
+        #expect(made.rows.map(\.title) == ["client (created 26 Oct 2026)", "client (created 28 Oct 2026)"])
+        #expect(made.rows.map(\.removal?.title) == [
+            "Remove client (created 26 Oct 2026)?", "Remove client (created 28 Oct 2026)?",
+        ])
+    }
+
+    @Test func anUnfinishedSignInDoesNotShareItsTitleWithASavedAccount() {
+        let made = panel([standing(AccountFixture.made("client-3f2a9b1c", label: "Client"))], orphans: [
+            AccountFixture.made("client-0b7d5e21", at: Date(timeIntervalSince1970: 1_793_200_000)),
+        ])
+
+        #expect(made.rows.map(\.title) == ["Client", "client (created 28 Oct 2026)"])
+        #expect(made.rows.last?.removal?.title == "Remove client (created 28 Oct 2026)?")
+    }
+
     @Test func anUnfinishedSignInOfAnotherAgentIsNotShownHere() {
         let orphan = AccountFixture.extra("client", provider: .codex)
 

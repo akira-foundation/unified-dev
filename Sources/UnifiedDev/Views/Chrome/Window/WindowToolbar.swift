@@ -45,6 +45,7 @@ struct WindowToolbar: ToolbarContent {
         if let model = app.selectedModel {
             ToolbarItem(placement: .primaryAction) {
                 NewTabMenu(model: model)
+                    .disabled(app.commandedModel == nil)
             }
 
             ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -107,7 +108,7 @@ struct WindowToolbar: ToolbarContent {
         guard Self.showsTabs(in: app) else { return nil }
         if app.selection == .ask { return AnyView(AskTabStrip()) }
         guard let model = app.selectedModel else { return nil }
-        return AnyView(SessionTabsView(model: model))
+        return AnyView(SessionTabsView(model: model).disabled(app.commandedModel == nil))
     }
 
     private var homeScopePicker: some View {

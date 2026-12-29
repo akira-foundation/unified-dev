@@ -409,8 +409,7 @@ public struct WorkspaceManager: Sendable {
             decision = try await scriptDecision(.setup, launch: launch, workspace: workspace, repo: repo)
         } catch {
             await noteSetupDidNotRun(
-                "Unified Dev could not read what was approved for this project, so its setup script did not run.",
-                after: preparationLog, succeeded: false, in: workspace, onOutput: onOutput
+                Self.approvalUnreadNote, after: preparationLog, succeeded: false, in: workspace, onOutput: onOutput
             )
             return false
         }
@@ -440,8 +439,7 @@ public struct WorkspaceManager: Sendable {
 
         switch launch {
         case .missing(let path):
-            let note = "The settings file names \(path) as the setup script and there is nothing "
-                + "there, so nothing ran."
+            let note = "The settings file names \(path)" + Self.scriptMissingNote
             onOutput(note)
             let log = preparationLog + note
             _ = try? await store.update(workspaceID: workspace.id) {
@@ -510,6 +508,11 @@ public struct WorkspaceManager: Sendable {
 
     static let setupChangedNote = "[unifieddev] The setup script differs from what was approved when this project "
         + "was added from a suggestion, so it did not run. Run Setup shows it and asks."
+
+    static let approvalUnreadNote = "Unified Dev could not read what was approved for this project, so its setup "
+        + "script did not run."
+
+    static let scriptMissingNote = " as the setup script and there is nothing there, so nothing ran."
 
     private func noteSetupDidNotRun(
         _ note: String, after log: String, succeeded: Bool, in workspace: Workspace, onOutput: @Sendable (String) -> Void
@@ -617,6 +620,7 @@ public struct WorkspaceManager: Sendable {
         if report?.preservedFolderPath != nil {
             try await store.update(workspaceID: workspace.id) { $0.archive() }
             try await store.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
+            try await store.forgetPullRequestRecord(workspaceID: workspace.id)
             return nil
         }
 
@@ -667,6 +671,7 @@ public struct WorkspaceManager: Sendable {
 
         try await store.update(workspaceID: workspace.id) { $0.archive() }
         try await store.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
+        try await store.forgetPullRequestRecord(workspaceID: workspace.id)
         return keptBranch
     }
 
@@ -801,7 +806,7 @@ public enum PortAllocator {
     }
 
     static func isFree(_ port: Int) -> Bool {
-        let handle = socket(AF_INET, SOCK_STREAM, 0)
+        let handle = ClosedOnExecSocket.open(family: AF_INET)
         guard handle >= 0 else { return true }
         defer { close(handle) }
 

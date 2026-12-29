@@ -2,7 +2,7 @@ import SwiftUI
 import Core
 
 extension WorkspaceModel {
-    var pullRequestStanding: PullRequestStanding {
+    func pullRequestStanding(openPullRequests: [Int]) -> PullRequestStanding {
         PullRequestStanding.of(
             branch: workspace.branch,
             baseBranch: workspace.baseBranch,
@@ -13,9 +13,12 @@ extension WorkspaceModel {
             localWork: localWork,
             hasRemote: hasRemote ?? true,
             continued: continued,
-            checkRuns: checkRuns?.runs ?? []
+            checkRuns: checkRuns?.runs ?? [],
+            openPullRequests: openPullRequests
         )
     }
+
+    var pullRequestStanding: PullRequestStanding { pullRequestStanding(openPullRequests: []) }
 
     func canConfirmMerge(branchActions: BranchActionAvailability, isWorking: Bool) -> Bool {
         MergeConfirmation.canConfirm(

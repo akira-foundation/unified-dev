@@ -203,9 +203,7 @@ public final class BridgeServer: Sendable {
         while let line = await iterator.next() {
             guard let identity = registry.identity(forToken: hello.token) else { break }
             let dispatch = BridgeDispatch(store: store, identity: identity, toolbox: toolbox)
-            if let reply = await dispatch.respond(to: line) {
-                connection.writeLine(reply)
-            }
+            if let reply = await dispatch.respond(to: line), !connection.writeLine(reply) { break }
         }
         connection.close()
     }
@@ -235,7 +233,7 @@ public final class BridgeServer: Sendable {
             note("bridge refused the owner's token from a shim running inside a workspace")
             return nil
         }
-        connection.writeLine(encode(BridgeWelcome.accepting()))
+        guard connection.writeLine(encode(BridgeWelcome.accepting())) else { return nil }
         return hello
     }
 

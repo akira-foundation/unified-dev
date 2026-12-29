@@ -22,6 +22,12 @@ struct WorkspaceMenuItems: View {
         renameItem
         orchestratorItem
         Divider()
+        archiveItem
+    }
+
+    @ViewBuilder
+    private var archiveItem: some View {
+        let open = app.archiveBlockers(of: workspace.id)
         Button("Archive", role: .destructive) {
             if let onArchive {
                 onArchive()
@@ -29,6 +35,8 @@ struct WorkspaceMenuItems: View {
                 Task { await app.archive(workspace) }
             }
         }
+        .disabled(!open.isEmpty)
+        if !open.isEmpty { Text(OpenPullRequestStanding.stillOpen(open)) }
     }
 
     private var orchestratorItem: some View {

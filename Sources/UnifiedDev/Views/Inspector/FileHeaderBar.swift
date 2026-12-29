@@ -200,7 +200,7 @@ struct FileHeaderBar: View {
         .fileBarHint(control, into: $hint)
     }
 
-    private var discardConfirmation: DiscardConfirmation {
+    private var discardConfirmation: DiscardConfirmation<Bool> {
         DiscardConfirmation(
             isPresented: $isConfirmingRevert,
             alert: { DiscardAlert.file(file, base: model.workspace.baseBranch, hasDraft: isDirty) },

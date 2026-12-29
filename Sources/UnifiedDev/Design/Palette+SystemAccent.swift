@@ -7,6 +7,8 @@ extension Palette {
 
     static let accentNSColor = SystemAccent.colour { NSColor(rgb: $0.ink) }
 
+    static let running = Color(nsColor: SystemAccent.colour { NSColor(rgb: $0.running) })
+
     static let accentFill = controlAccent
 
     static let onAccentFill = Color(nsColor: SystemAccent.colour { NSColor(rgb: $0.onFill) })

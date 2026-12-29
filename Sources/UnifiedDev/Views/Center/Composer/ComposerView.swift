@@ -82,7 +82,7 @@ struct ComposerView: View {
                 project: transcript.cwd,
                 projectQuickPrompts: model?.settings.quickPrompts ?? [],
                 onOpenQuickPrompts: { [model] in model?.refreshSettings() },
-                isDraftLoaded: transcript.isLoaded,
+                isDraftLoaded: transcript.isDraftLoaded,
                 account: transcript.accountScope,
                 orchestrates: transcript.orchestrates
             ),

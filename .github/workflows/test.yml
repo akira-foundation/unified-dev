@@ -431,6 +431,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Check a cancelled archive leaves the window where it was
+        timeout-minutes: 5
+        run: ./Tools/archive-failure-probe.sh "$RUNNER_TEMP/archive-failure-probe"
+
+      - name: Keep the cancelled archive photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: archive-failure-probe
+          path: ${{ runner.temp }}/archive-failure-probe
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Check diff scrolling and comment focus
         run: ./Tools/review-run-probe.sh
 
