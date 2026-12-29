@@ -96,6 +96,13 @@ public struct SideConversationLifecycle: Equatable, Sendable {
         phase == .opening(generation: generation, session: session)
     }
 
+    public mutating func restore(_ id: SessionID) -> Bool {
+        guard phase == .idle || phase == .open(id) else { return false }
+        phase = .open(id)
+        isShown = true
+        return true
+    }
+
     public mutating func hide() {
         isShown = false
     }

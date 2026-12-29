@@ -315,6 +315,7 @@ final class TranscriptModel {
         do {
             guard let journal = try await store.pendingCheckpointRewind(workspaceID: workspace.id) else { return false }
             HistoryWorkspaceGate.shared.block(workspace.id, by: journal)
+            guard historyWorkspaceHeld else { return false }
             if journal.checkpoint.sessionID == session.id { history.pendingRewind = journal }
             return true
         } catch {
@@ -773,7 +774,8 @@ final class TranscriptModel {
         guard !isTornDown, agentSwitchStage == .idle else { return }
         guard !usesInteractiveTerminal else { return }
         guard !isReconcilingPresentation else { return }
-        guard !isSavingTurn, !(await historyBlocksSending()) else { return }
+        guard !isSavingTurn else { return }
+        if await historyBlocksSending() { return await waitForRewind() }
         guard !isWorkspaceArchiving, !wasStoppedByHand, store != nil else { return }
         guard drainState.begin() else { return }
         var allowRepeat = true
@@ -825,6 +827,14 @@ final class TranscriptModel {
                 return
             }
         }
+    }
+
+    private func waitForRewind() async {
+        if let workspace { HistoryWorkspaceGate.shared.wait(session.id, in: workspace.id, stop: chatStop) }
+        await refreshQueue()
+        guard drainState == .idle, let sending,
+              pendingDeliveries.contains(where: { $0.id == sending.id }) else { return }
+        self.sending = nil
     }
 
     @discardableResult

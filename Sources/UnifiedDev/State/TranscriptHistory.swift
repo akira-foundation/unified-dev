@@ -20,12 +20,16 @@ final class HistoryWorkspaceGate {
         return true
     }
     func lease(for id: WorkspaceID) -> WorkspaceOperationLease? { leases[id] }
-    func end(_ id: WorkspaceID) {
+    func end(_ id: WorkspaceID) -> [SessionID] {
         leases.removeValue(forKey: id)?.release()
-        state.end(id)
+        return state.end(id)
+    }
+    func wait(_ sessionID: SessionID, in id: WorkspaceID, stop: ChatStop) {
+        state.wait(sessionID, in: id, stop: stop)
     }
     func block(_ id: WorkspaceID, by journal: CheckpointRewind) { state.block(id, by: journal) }
     func settle(_ id: WorkspaceID) { state.settle(id) }
+    func releaseWaiting(in id: WorkspaceID) -> [SessionID] { state.releaseWaiting(in: id) }
 }
 
 @MainActor
@@ -188,7 +192,9 @@ final class TranscriptHistory {
                 return
             }
             guard let turnID = journal.checkpoint.providerTurnID else { throw ConversationRewindError.missingTurn }
-            try await requireIdleWorkspace(transcript: transcript, app: app, store: store)
+            try await requireIdleWorkspace(
+                transcript: transcript, app: app, store: store, allowsQueue: RewindHolds.allowsRecovery
+            )
             let decision: CheckpointRewind.RecoveryDecision = journal.stage == .providerReverted
                 ? .completeRewind
                 : journal.recoveryDecision(given: try await transcript.providerTurnPresence(turnID))
@@ -222,8 +228,9 @@ final class TranscriptHistory {
 
     private func endRewind(in workspaceID: WorkspaceID, app: AppModel) {
         isRewinding = false
-        HistoryWorkspaceGate.shared.end(workspaceID)
-        Task { await app.existingModel(for: workspaceID)?.wakeQueuedCanvasComments() }
+        let waiting = HistoryWorkspaceGate.shared.end(workspaceID)
+        guard let model = app.existingModel(for: workspaceID) else { return }
+        model.resumeChats(waiting)
     }
 
     private func finishRewind(_ journal: CheckpointRewind, transcript: TranscriptModel, app: AppModel, store: Store) async throws {
@@ -243,7 +250,10 @@ final class TranscriptHistory {
         }
     }
 
-    private func requireIdleWorkspace(transcript: TranscriptModel, app: AppModel, store: Store) async throws {
+    private func requireIdleWorkspace(
+        transcript: TranscriptModel, app: AppModel, store: Store,
+        allowsQueue: ([Delivery]) -> Bool = { Delivery.messages(in: $0).isEmpty }
+    ) async throws {
         guard let workspace = transcript.workspace, !app.isArchiving(workspace.id) else { throw ConversationRewindError.busy }
         let sessions = try await store.sessions(workspaceID: workspace.id)
         let model = app.existingModel(for: workspace.id)
@@ -253,7 +263,7 @@ final class TranscriptHistory {
             guard !session.state.isMidTurn, live?.isRunning != true, live?.isAwaitingPermission != true, live?.sending == nil,
                   live?.backgroundWork == nil, live?.subagents.isWorking != true,
                   live?.history.isCapturing != true, live?.history.isFinalisingTurn != true, live?.history.hasActiveTurn != true,
-                  Delivery.messages(in: try await store.pendingDeliveries(sessionID: session.id)).isEmpty else {
+                  allowsQueue(try await store.pendingDeliveries(sessionID: session.id)) else {
                 throw ConversationRewindError.busy
             }
         }

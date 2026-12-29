@@ -48,6 +48,12 @@ from the normal strip. Promotion clears the temporary parent column and leaves t
 the session settings for provenance. A database trigger promotes children when their parent is
 archived, including replacement through `/clear` or `/close`.
 
+`RecoveryChatPlace` in Core decides where Open Recovery Chat shows the chat that holds an
+interrupted rewind. A side conversation goes back into the side panel beside its parent, through
+`SideConversationLifecycle.restore`, including after a restart, when the panel starts empty. If the
+panel already holds another conversation, or the chat is no longer listed, `Store.reopenRewoundChat`
+brings it back as an ordinary chat while its rewind is still stored.
+
 The workspace owns the side conversation state and the ordinary `TranscriptModel` owns the child runner.
 `SideConversationLifecycle` in Core decides what a start, a close and a keep do, including an
 opening that is closed before it arrives or fails after it arrived, which is archived, and a

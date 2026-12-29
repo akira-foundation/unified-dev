@@ -55,7 +55,7 @@ struct TurnHistoryNotice: View {
             errorNotice(RewindHolds.blockedSentence) {
                 if let workspace = transcript.workspace, let model = app.existingModel(for: workspace.id) {
                     Button("Open Recovery Chat") {
-                        WorkspaceTabsStore.shared.reveal(.chat(blockingChat), in: model)
+                        Task { await app.openRecoveryChat(blockingChat, in: model) }
                     }
                     .buttonStyle(.glass)
                 }
