@@ -124,14 +124,18 @@ enum DiscardAlertProbe {
         DiffLine(kind: .addition, text: "hull.seal()"),
     ])
 
+    private static let file = ChangedFile(
+        path: "Sources/Hull/Paint.swift", change: .modified, additions: 14, deletions: 3
+    )
+
     private static let scenes: [(String, DiscardAlert)] = [
-        ("hunk", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .clean)),
-        ("hunk-staged", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .holdsAnotherVersion)),
-        ("hunk-refused", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .divergesFromTheWorktree)),
-        ("file", .file(
-            ChangedFile(path: "Sources/Hull/Paint.swift", change: .modified, additions: 14, deletions: 3),
-            base: "main", hasDraft: true
-        )),
+        ("hunk", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .clean, takesComment: false)),
+        ("hunk-staged", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .holdsAnotherVersion, takesComment: false)),
+        ("hunk-refused", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .divergesFromTheWorktree, takesComment: false)),
+        ("hunk-comment", .hunk(hunk, path: "Sources/Hull/Paint.swift", staged: .clean, takesComment: true)),
+        ("file", .file(file, base: "main", hasDraft: false, hasComment: false)),
+        ("file-draft", .file(file, base: "main", hasDraft: true, hasComment: false)),
+        ("file-comment", .file(file, base: "main", hasDraft: false, hasComment: true)),
         ("edits", .edits(to: "Paint.swift")),
         ("diff-edit", .diffEdit),
         ("comment", .comment(.writing)),

@@ -16,6 +16,12 @@ extension WorkspaceModel {
         return RevertAlert(outcome, filename: file.filename)
     }
 
+    func hasUnsavedComment(on file: ChangedFile) -> Bool {
+        ReviewCommentDiscard.isPending(
+            on: file.path, drafts: reviewText.drafts, rewrites: reviewText.edits, comments: reviewComments
+        )
+    }
+
     func hunkDiscard(
         for file: ChangedFile, in diff: FileDiff?, ignoringWhitespace: Bool, staged: HunkDiscard.Staged = .clean
     ) -> HunkDiscard.Availability {

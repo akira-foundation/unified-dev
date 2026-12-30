@@ -43,6 +43,10 @@ public enum HunkDiscard {
 
     public static let discardTheWholeFile = "Discard the whole file to put it back the way git has it."
 
+    public static func takesComment(hunks: [DiffHunk], hasComment: Bool) -> Bool {
+        hasComment && hunks.count == 1
+    }
+
     public static func offers(_ file: ChangedFile, in diff: FileDiff? = nil) -> Bool {
         guard !file.isBinary else { return false }
         if let diff, diff.oldMode == gitlinkMode || diff.newMode == gitlinkMode { return false }

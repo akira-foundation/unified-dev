@@ -10,6 +10,18 @@ public enum ReviewCommentDiscard: Equatable, Sendable {
         return ReviewCommentEdit.trim(typed) == ReviewCommentEdit.trim(body) ? nil : .rewriting
     }
 
+    public static let mayGoToo = "The comment text you have not saved may go with it."
+
+    public static func isPending(
+        on path: String, drafts: [String: String], rewrites: [ReviewCommentID: String], comments: [ReviewComment]
+    ) -> Bool {
+        needed(closing: drafts[path] ?? "", replacing: nil) != nil
+            || comments.contains { comment in
+                comment.filePath == path
+                    && needed(closing: rewrites[comment.id] ?? "", replacing: comment.body) != nil
+            }
+    }
+
     public var title: String {
         switch self {
         case .writing: "Discard this comment?"
