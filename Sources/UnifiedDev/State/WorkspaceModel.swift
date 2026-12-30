@@ -949,8 +949,7 @@ final class WorkspaceModel {
     }
 
     private func deliverWhatSetupHeld() async {
-        for transcript in transcripts.values where transcript.isHeldBySetup { await transcript.drain() }
-        await wakeQueuedCanvasComments()
+        await SetupHeldDelivery.deliver(to: transcripts.values) { await wakeQueuedCanvasComments() }
     }
 
     private func reportUnfinishedSetup() {
