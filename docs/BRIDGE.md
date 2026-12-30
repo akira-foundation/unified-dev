@@ -650,7 +650,7 @@ terminal" from forking a second terminal.
 
 `workspace_archive` runs the app's normal archive lifecycle, including the project archive script.
 The worktree is removed; the branch, notes and chat history are kept. Running agents, queued
-messages, uncommitted work, text typed in the editor or the diff and not saved, local files at risk and failed safety checks refuse the call. So does a
+messages, uncommitted work, text typed in the editor, the diff or a review comment and not saved, local files at risk and failed safety checks refuse the call. So does a
 pull request opened from the workspace that is still open: the refusal names every one, and it is
 given during the call, before anything is booked. When the pull requests cannot be read the call is
 refused as well, because there is nobody there to read a warning. There is
@@ -701,11 +701,12 @@ search panel, `workspace_archive`, and archive on merge.
   once the last is merged or closed, on whichever branch the worktree is by then. The wait is written
   in the `settings` table, so it survives a restart.
 - **Text not saved.** An archive after a merge also waits while a file of that worktree holds text the
-  owner typed and has not saved, and a notice names the files. It is looked at again on the next poll
+  owner typed in the editor, the diff or a review comment and has not saved, and a notice names the files. It is looked at again on the next poll
   after the text is saved or discarded. Text that was saved is then an uncommitted change, so that
   archive is refused like any other and the wait ends. In a project with an archive
   script, text found once the archive has started ends the wait too, because waiting could run the
-  script a second time. Archiving by hand names the files in its confirmation.
+  script a second time. Archiving by hand names the files in its confirmation, and is the way out
+  when a file has left the diff and its text can no longer be reached there.
 - **When the service does not answer.** The last known state decides. If something was open, the archive
   is refused. If nothing was, archiving by hand asks first and says it could not check, and anything
   with nobody there to ask waits. A project with no remote archives without the question. So does

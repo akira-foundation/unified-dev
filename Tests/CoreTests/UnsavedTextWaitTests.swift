@@ -77,6 +77,7 @@ struct UnsavedTextWaitTests {
         #expect(notice.contains("Harbour merged and stays in the sidebar"))
         #expect(notice.contains("2 files: a.swift, b.swift"))
         #expect(notice.contains("saved or discarded"))
+        #expect(notice.contains("by hand"))
     }
 
     @Test("an agent's archive is refused with the file, before anything is booked", arguments: [true, false])

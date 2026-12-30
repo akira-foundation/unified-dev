@@ -55,7 +55,7 @@ public struct WorkspaceArchiveTool: BridgeToolHandling {
             workspace_list. Only call after the owner has asked for that workspace to be archived.
 
             The normal archive script runs if the project has one. Another agent running, queued \
-            messages, uncommitted changes, text typed in the editor or the diff and not saved, \
+            messages, uncommitted changes, text typed in the editor, the diff or a review comment and not saved, \
             local files that would be lost, a pull request opened from the workspace that is still open, or a failed safety check refuses the call. There is no force option and no way to delete the branch. \
             Explain a refusal and let the owner resolve it or archive manually in Unified Dev. Do not \
             discard files just to make this tool succeed. An already archived workspace is a no-op.

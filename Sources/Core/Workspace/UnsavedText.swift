@@ -5,13 +5,15 @@ public enum UnsavedText {
 
     public static let nothingOpen: Reading = { _ in [] }
 
-    public static func files(among paths: [String], in worktree: String) -> [String] {
+    public static func files(
+        among paths: [String], commentsOn commented: [String] = [], in worktree: String
+    ) -> [String] {
         let roots = Set([(worktree as NSString).standardizingPath, resolved(worktree)])
             .filter { !$0.isEmpty && $0 != "/" }
         return Set(paths.compactMap { path in
             let places = [(path as NSString).standardizingPath, resolved(path)]
             return places.lazy.flatMap { place in roots.compactMap { relative(place, to: $0) } }.first
-        }).sorted()
+        }).union(commented).sorted()
     }
 
     static func loss(in files: [String]) -> String {
@@ -26,7 +28,7 @@ public enum UnsavedText {
 
     public static func noticeAfterMerging(_ workspace: String, files: [String]) -> String {
         "\(workspace) merged and stays in the sidebar. Archiving it would lose \(loss(in: files)). "
-            + "Unified Dev checks again once that is saved or discarded."
+            + "Unified Dev checks again once that is saved or discarded. Archiving it by hand discards it."
     }
 
     private static func resolved(_ path: String) -> String {

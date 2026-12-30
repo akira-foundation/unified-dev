@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Core
 
@@ -66,5 +67,48 @@ struct UnsavedTextQuestionTests {
         #expect(UnsavedText.files(among: [worktree + "/a.swift"], in: link) == ["a.swift"])
         #expect(UnsavedText.files(among: ["/etc/hosts"], in: "").isEmpty)
         #expect(UnsavedText.files(among: ["/Work/Lisbon/a.swift"], in: "/work/lisbon") == ["a.swift"])
+    }
+
+    @Test("a file is named once, whether its text is in the editor or in a review comment")
+    func commentsCount() {
+        #expect(UnsavedText.files(
+            among: ["/work/lisbon/a.swift", "/work/lisbon/b.swift"], commentsOn: ["b.swift", "c.swift"],
+            in: "/work/lisbon"
+        ) == ["a.swift", "b.swift", "c.swift"])
+    }
+
+    @Test("a review comment not saved holds the archive, and one already saved does not", .tags(.git, .destructive))
+    func commentHoldsTheArchive() async throws {
+        let repo = try await TempRepo()
+        defer { repo.cleanUp() }
+        let drafts = Mutex(["README.md": "why this line?"])
+        let saved = Mutex<[ReviewComment]>([])
+        let manager = WorkspaceManager(store: try makeTestStore("unsaved-comment")) { worktree in
+            UnsavedText.files(
+                among: [],
+                commentsOn: ReviewCommentDiscard.files(
+                    drafts: drafts.withLock { $0 }, rewrites: [:], comments: saved.withLock { $0 }
+                ),
+                in: worktree
+            )
+        }
+        let registered = try await manager.addRepository(at: repo.path)
+        let workspace = try await manager.createWorkspace(repo: registered, prompt: "Review me")
+
+        await #expect(throws: WorkspaceError.self) {
+            try await manager.archive(workspace: workspace, repo: registered, deleteBranch: false)
+        }
+        #expect(FileManager.default.fileExists(atPath: workspace.path))
+
+        let comment = ReviewComment(
+            workspaceID: workspace.id, filePath: "README.md", anchor: ReviewCommentAnchor(line: 1, text: "a"),
+            body: "why this line?"
+        )
+        try await manager.store.upsert(comment)
+        saved.withLock { $0 = [comment] }
+        drafts.withLock { $0 = [:] }
+        try await manager.archive(workspace: workspace, repo: registered, deleteBranch: false)
+        #expect(!FileManager.default.fileExists(atPath: workspace.path))
+        #expect(try await manager.store.reviewComments(workspaceID: workspace.id).map(\.id) == [comment.id])
     }
 }

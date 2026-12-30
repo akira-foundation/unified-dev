@@ -3,6 +3,22 @@ import Testing
 
 @Suite("Review comment discard")
 struct ReviewCommentDiscardTests {
+    @Test("the files with comment text not saved are the ones whose editors would ask before closing")
+    func filesWithUnsavedText() {
+        func comment(_ path: String, _ body: String) -> ReviewComment {
+            ReviewComment(
+                workspaceID: .new(), filePath: path, anchor: ReviewCommentAnchor(line: 1, text: "a"), body: body
+            )
+        }
+        let same = comment("same.swift", "note"), changed = comment("changed.swift", "note")
+        let closed = comment("closed.swift", "note")
+        #expect(ReviewCommentDiscard.files(
+            drafts: ["written.swift": "why?", "blank.swift": " \n", "changed.swift": "and this"],
+            rewrites: [same.id: "note ", changed.id: "a better note", .new(): "nobody's"],
+            comments: [same, changed, closed]
+        ) == ["changed.swift", "written.swift"])
+    }
+
     @Test("an empty editor closes without a question", arguments: [
         "", "   ", "\n", " \t\n ",
     ])

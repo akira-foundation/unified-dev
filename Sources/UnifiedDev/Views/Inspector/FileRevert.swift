@@ -19,8 +19,4 @@ enum FileRevert {
             DiffEditSession.shared.close(path: path)
         }
     }
-
-    static let unsavedText: UnsavedText.Reading = { worktree in
-        UnsavedText.files(among: await FileRevert.unsavedPaths(), in: worktree)
-    }
 }
