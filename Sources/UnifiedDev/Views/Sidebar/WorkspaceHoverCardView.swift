@@ -75,6 +75,13 @@ struct WorkspaceHoverCardView: View {
                 Spacer(minLength: 0)
             }
 
+            if let stillOpen = card.stillOpen {
+                Text(stillOpen)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             HStack(alignment: .firstTextBaseline, spacing: Metrics.spacingSmall) {
                 if let pullRequest = card.pullRequest {
                     Text(verbatim: "#\(pullRequest.number)")

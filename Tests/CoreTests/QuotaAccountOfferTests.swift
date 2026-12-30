@@ -71,6 +71,15 @@ struct QuotaAccountOfferTests {
         #expect(made?.choices.first?.button == "Continue on ada@client.example")
     }
 
+    @Test func anAccountMissingFromTheRosterIsNotNamedByItsIdentifier() {
+        let others = [standing(work, email: "ada@client.example")]
+        let made = offer(current: AccountFixture.made("client-3f2a9b1c"), standings: others)
+        let standard = offer(current: defaultClaude, standings: others)
+
+        #expect(made?.headline == "client has no allowance left. It resets in 2h 5m.")
+        #expect(standard?.headline == "The default account has no allowance left. It resets in 2h 5m.")
+    }
+
     @Test func theHeadlineNamesTheAccountAndWhenItResets() {
         #expect(offer()?.headline == "ada@home.example has no allowance left. It resets in 2h 5m.")
     }

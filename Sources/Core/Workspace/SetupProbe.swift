@@ -54,15 +54,20 @@ public struct SetupProbe: Sendable {
 
     private func agentOutcome(_ tool: SetupTool) async -> SetupOutcome {
         guard let kind = tool.agentKind else { return .missing }
-        let status = await catalog.status(for: kind)
+        return await Self.agentOutcome(catalog.status(for: kind))
+    }
 
+    static func agentOutcome(
+        _ status: AgentStatus, bundleIdentifier: String? = Bundle.main.bundleIdentifier
+    ) -> SetupOutcome {
         switch status.connection {
         case .notInstalled:
             return .missing
         case .installed:
-            return .needsSignIn(detail: status.version)
+            let isUnknown = AgentCatalog.leavesTheOwnersAccountUnread(status.kind, bundleIdentifier: bundleIdentifier)
+            return isUnknown ? .ready(detail: status.version) : .needsSignIn(detail: status.version)
         case .connected:
-            return .ready(detail: Self.accountLine(status))
+            return .ready(detail: accountLine(status))
         }
     }
 

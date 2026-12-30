@@ -10,6 +10,8 @@ struct InspectorView: View {
 
     @State private var fileQuery = ""
 
+    private var isHeld: Bool { app.isArchiving(model.workspace.id) }
+
     var body: some View {
         VStack(spacing: 0) {
             if let notice = model.pullRequestNotice {
@@ -41,6 +43,7 @@ struct InspectorView: View {
 
             PullRequestBar(model: model)
         }
+        .heldWhileArchiving(isHeld)
         .sheet(item: $signIn.request) { request in
             GitHubSignInSheet(request: request) { connected in
                 signIn.finish(connected: connected)
@@ -76,6 +79,7 @@ struct InspectorView: View {
                 InspectorToolbar.GroupingButton(model: model)
                 InspectorToolbar.ScopeMenu(model: model)
                 InspectorToolbar.MoreMenu(model: model)
+                    .disabled(isHeld)
             }
 
             ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -83,6 +87,7 @@ struct InspectorView: View {
             if let work = model.localWork, work.unpushedCommits > 0 || work.modifiedFiles > 0 {
                 ToolbarItem(placement: .primaryAction) {
                     InspectorToolbar.PushButton(model: model)
+                        .disabled(isHeld)
                 }
             }
 
@@ -90,6 +95,7 @@ struct InspectorView: View {
                pullRequest.status(local: model.localWork).canMerge {
                 ToolbarItem(placement: .primaryAction) {
                     InspectorToolbar.MergeButton(model: model)
+                        .disabled(isHeld)
                 }
             }
 

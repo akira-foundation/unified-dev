@@ -19,13 +19,13 @@ struct AgentAccountNamesTests {
         #expect(AgentAccountNames.title(of: standings[0], among: standings) == "work")
     }
 
-    @Test func twoAccountsWithTheSameEmailAreToldApartByTheirDirectory() {
+    @Test func twoAccountsWithTheSameEmailAreToldApartByTheNameTheOwnerTyped() {
         let standings = [
             AccountFixture.standing(AccountFixture.defaultClaude, email: "a@b.c"),
-            AccountFixture.standing(AccountFixture.work, email: "a@b.c"),
+            AccountFixture.standing(AccountFixture.made("client-3f2a9b1c", label: "Client"), email: "a@b.c"),
         ]
         let titles = standings.map { AgentAccountNames.title(of: $0, among: standings) }
-        #expect(titles == ["a@b.c (default)", "a@b.c (work)"])
+        #expect(titles == ["a@b.c (default)", "a@b.c (Client)"])
     }
 
     @Test func theSameEmailOnAnotherAgentIsNotACollision() {

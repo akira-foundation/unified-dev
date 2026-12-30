@@ -15,9 +15,14 @@ public enum ArchiveDecisionGate {
         pressedWhileChecking: Bool,
         request: ArchiveRequest,
         report: WorkspaceSafetyReport?,
-        isAgentMidTurn: Bool
+        isAgentMidTurn: Bool,
+        pullRequests: OpenPullRequestStanding = .clear
     ) -> Decision {
+        if let refusal = pullRequests.refusal { return .refuse(refusal) }
         if isAgentMidTurn, !request.hazards.isAgentMidTurn { return .refuse(agentStartedATurn) }
+        if pullRequests == .unchecked, !request.hazards.arePullRequestsUnchecked {
+            return .ask(request.askingWithoutPullRequests(report: report))
+        }
         if pressedWhileChecking { return .archive }
         guard let again = request.reconfirmation(isAgentMidTurn: isAgentMidTurn, report: report) else {
             return .archive

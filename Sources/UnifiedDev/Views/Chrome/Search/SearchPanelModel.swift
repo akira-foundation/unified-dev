@@ -21,7 +21,7 @@ final class SearchPanelModel {
     private init() {}
 
     func openFiles(app: AppModel) {
-        guard let workspace = app.selectedWorkspace else { return }
+        guard let workspace = app.commandedWorkspace else { return }
         if isOpen, files?.workspace.id == workspace.id {
             selectAllToken &+= 1
             return

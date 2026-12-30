@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.4](https://github.com/akira-foundation/unified-dev/compare/v1.3.3...v1.3.4) (2026-12-26)
+
+### Bug Fixes
+
+- **suggestions:** List a script file once when both folders hold the same one ([323347f](https://github.com/akira-foundation/unified-dev/commit/323347fe05acce1fa71b2acd18ba71f4032dfee1))
+- **workspace:** Offer Run Setup until the setup script has run ([43826a6](https://github.com/akira-foundation/unified-dev/commit/43826a68d9335269fe020cf9b97420499b20e460))
+- **workspace:** Keep the agent launch when setup is approved ([e268ae2](https://github.com/akira-foundation/unified-dev/commit/e268ae28c07424590016f7dd4bf6126ebe9414d0))
+- **workspace:** Count an interrupted setup as one that ran ([7dc1ba1](https://github.com/akira-foundation/unified-dev/commit/7dc1ba135cb136d0d8789ec35f5be1ea957d9810))
+- **window:** Hold the columns to the widths the window declares ([a1aebfa](https://github.com/akira-foundation/unified-dev/commit/a1aebfae0cde3694cc9cd428787d65cd6bf276d5))
+- **archive:** Stay on the workspace until its archive has gone through ([ffbcee7](https://github.com/akira-foundation/unified-dev/commit/ffbcee780a5ed02ddade7e167e56fc4cd9135ff1))
+- **design:** Draw running in the system accent and news in its own hue ([ff53cb8](https://github.com/akira-foundation/unified-dev/commit/ff53cb85eb87a67b0166268766c615d426ec472f))
+- **agent:** Tell twin accounts apart by name or date, not by identifier ([9736d07](https://github.com/akira-foundation/unified-dev/commit/9736d0794554351b9a421f5f20b99ac7c4f08aa3))
+- **accounts:** Leave the creation date out of what makes two homes equal ([a199e28](https://github.com/akira-foundation/unified-dev/commit/a199e2852c113a0251624698f2a2b3dee048d5ea))
+- **agent:** Find the git verb behind every global option an orchestrator writes ([3e3dafb](https://github.com/akira-foundation/unified-dev/commit/3e3dafb4fb3b700bae80f444e33124466fc7b106))
+- **agent:** Read the first word of a submodule command as a script ([5e012a0](https://github.com/akira-foundation/unified-dev/commit/5e012a0f439e33cf5b6fe8da1eded49a92f05913))
+- **bridge:** Keep the app's sockets out of the terminals it opens ([e340c3e](https://github.com/akira-foundation/unified-dev/commit/e340c3e4ed64639e565587770f401876fa0d35db))
+- **composer:** Keep text typed while a chat is still loading ([dc3fa1c](https://github.com/akira-foundation/unified-dev/commit/dc3fa1c8bb7ef54d10692b6eea3a16a6d713c3be))
+- **archive:** Give the keyboard back after a refused archive ([a1bed22](https://github.com/akira-foundation/unified-dev/commit/a1bed2211893ef42fee5cd9c1b6f2aba726fbf96))
+- **archive:** Keep the keyboard held when a pane closes mid-archive ([6a2cc64](https://github.com/akira-foundation/unified-dev/commit/6a2cc64b7171bee344fd67f817965b8d57bcbf24))
+- **archive:** Return the keyboard when AppKit took it from the shield first ([bb11965](https://github.com/akira-foundation/unified-dev/commit/bb11965c81500a88f910c2405499a319dd2dd1c0))
+- **inspector:** Ask every discard with the system alert, in one wording ([17ed4b7](https://github.com/akira-foundation/unified-dev/commit/17ed4b70bd3cb0e2077ac2fbb7b180c6ff9eac82))
+- **inspector:** Keep Return from throwing away typed text ([e39125f](https://github.com/akira-foundation/unified-dev/commit/e39125f6d527e1a7cb0c2be76dba08e0cd64f0ee))
+- **shell:** Keep the app's pipes out of the terminals it opens ([9fb4a9c](https://github.com/akira-foundation/unified-dev/commit/9fb4a9cf4f5250163e4ae17d55b52fb9f46dd8e1))
+- **transcript:** Time the short and the long reply side by side ([b34ae97](https://github.com/akira-foundation/unified-dev/commit/b34ae97ab112d0f412ffe95695779857040b8baf))
+- **accounts:** Read the agent cards' account from the preview's own home ([db6d401](https://github.com/akira-foundation/unified-dev/commit/db6d401ecec4843ad78cec3f85dc7d729e10cae6))
+- **tools:** Refuse a socket that is not closed on exec ([d7b24a8](https://github.com/akira-foundation/unified-dev/commit/d7b24a86b24492d7e331594cbbbbdd9472f258d0))
+- **archive:** Keep a workspace while a pull request it opened is open ([c3f8989](https://github.com/akira-foundation/unified-dev/commit/c3f89892ce4b440c777079d556e45725bd7ef7b5))
+- **archive:** Read the wait again before archiving a merged workspace ([fa85e4e](https://github.com/akira-foundation/unified-dev/commit/fa85e4ed2b18c9dba04cbdf5a3187504dbe33278))
+- **bridge:** Protect a connection whose other end left early ([7beb363](https://github.com/akira-foundation/unified-dev/commit/7beb36320f65ba36c9d40d73b0f7514180f11331))
+- **bridge:** Stop serving a caller that answers cannot reach ([4fbc336](https://github.com/akira-foundation/unified-dev/commit/4fbc336c9631ceac46337347ab0528aa4e42ca7a))
+
+
+### Code Refactoring
+
+- **workspace:** Decide in the core whether setup runs on opening ([c6aa62d](https://github.com/akira-foundation/unified-dev/commit/c6aa62d6375838c0e5dddbb4e01c76949fad16e0))
+
 ## [1.3.3](https://github.com/akira-foundation/unified-dev/compare/v1.3.2...v1.3.3) (2026-12-24)
 
 ### Bug Fixes

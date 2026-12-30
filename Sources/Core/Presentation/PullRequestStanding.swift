@@ -35,10 +35,12 @@ public struct PullRequestStanding: Sendable, Hashable {
     public struct Button: Sendable, Hashable {
         public var act: Act
         public var sentence: String
+        public var isBlocked: Bool
 
-        public init(act: Act, sentence: String) {
+        public init(act: Act, sentence: String, isBlocked: Bool = false) {
             self.act = act
             self.sentence = sentence
+            self.isBlocked = isBlocked
         }
 
         public var label: String { act.label }

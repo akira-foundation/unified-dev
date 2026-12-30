@@ -11,3 +11,9 @@ public enum WorkspaceSetupPolicy: Sendable {
         return hasScript || hasSubmodules ? .pending : .skipped
     }
 }
+
+extension SetupState {
+    public func runsAsTheWorkspaceOpens(hasScript: Bool, hasSubmodules: Bool) -> Bool {
+        self == .pending && SetupScriptPresence.hasSetup(script: hasScript, submodules: hasSubmodules)
+    }
+}

@@ -72,8 +72,8 @@ struct UnifiedDevApp: App {
         if TranscriptLayoutProbe.isRequested { TranscriptLayoutProbe.schedule() }
         if CommentFocusProbe.isRequested { CommentFocusProbe.schedule() }
         if MessageArrivalProbe.isRequested { MessageArrivalProbe.schedule() }
-        if ArchiveFailureProbe.isRequested { ArchiveFailureProbe.schedule() }
         #if DEBUG
+        if ArchiveFailureProbe.isRequested { ArchiveFailureProbe.schedule() }
         if WindowFoldProbe.isRequested { WindowFoldProbe.schedule() }
         if ArchivedColumnsProbe.isRequested { ArchivedColumnsProbe.schedule() }
         #endif
@@ -111,6 +111,16 @@ struct UnifiedDevApp: App {
         inspector: Metrics.inspectorMinimum,
         divider: 1
     )
+
+    static func columnLimits(_ widths: WindowWidths, sidebarCeiling: CGFloat) -> WindowColumnLimits {
+        widths.limits(
+            sidebarCeiling: sidebarCeiling,
+            idealSidebar: Metrics.sidebarWidth,
+            idealCentre: Metrics.centreColumnIdeal,
+            idealInspector: Metrics.inspectorWidth,
+            inspectorCeiling: Metrics.inspectorMaximum
+        )
+    }
 
     static func windowFloor(for model: AppModel) -> CGFloat {
         widths.minimum(withInspector: model.isInspectorPresented, hidesSidebar: model.isSidebarHidden)

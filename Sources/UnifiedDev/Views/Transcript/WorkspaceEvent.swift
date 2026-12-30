@@ -131,7 +131,7 @@ struct WorkspaceEvent: Identifiable, Equatable {
 
 enum SetupFailure {
     static let instruction =
-        "The agent was started anyway. Check the setup output and run setup again."
+        "The agent was started anyway. Check the setup output, then run setup."
 
     static let agentStarted = "The agent was started anyway."
 }

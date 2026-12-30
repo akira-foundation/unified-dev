@@ -9,49 +9,17 @@ struct MergeArchiveInFlightTests {
     @Test("a merge with nothing else in flight raises no objection")
     func nothingInFlight() {
         let branches = [
-            MergeArchiveInFlight.standing(
-                branch: "fix/579-a", pullRequests: [PullRequestHeadMatch(number: 579, closedAt: Date(), isOpen: false)],
-                unpushedCommits: 0
-            ),
-            MergeArchiveInFlight.standing(branch: "develop", pullRequests: [], unpushedCommits: 0),
+            BranchInFlight(branch: "fix/579-a", unpushedCommits: 0),
+            BranchInFlight(branch: "develop", unpushedCommits: 0),
         ]
         #expect(MergeArchiveInFlight.objection(branches) == nil)
         #expect(MergeArchiveInFlight.objection([]) == nil)
     }
 
-    @Test("other open pull requests from the same worktree are named to the owner")
-    func openPullRequestsObject() {
-        let branches = [
-            MergeArchiveInFlight.standing(
-                branch: "fix/580-b", pullRequests: [PullRequestHeadMatch(number: 580, closedAt: nil, isOpen: true)],
-                unpushedCommits: 0
-            ),
-            MergeArchiveInFlight.standing(
-                branch: "fix/579-a", pullRequests: [PullRequestHeadMatch(number: 579, closedAt: nil, isOpen: true)],
-                unpushedCommits: 3
-            ),
-        ]
-        #expect(MergeArchiveInFlight.objection(branches) == """
-            #579 and #580 are still open. fix/579-a has 3 commits that are not pushed. \(nextStep)
-            """)
-        #expect(MergeArchiveInFlight.objection(Array(branches.prefix(1))) == "#580 is still open. \(nextStep)")
-    }
-
-    @Test("three open pull requests are listed with commas and a final and")
-    func listsThree() {
-        let branches = [583, 579, 580].map {
-            MergeArchiveInFlight.standing(
-                branch: "fix/\($0)", pullRequests: [PullRequestHeadMatch(number: $0, closedAt: nil, isOpen: true)],
-                unpushedCommits: 0
-            )
-        }
-        #expect(MergeArchiveInFlight.objection(branches) == "#579, #580 and #583 are still open. \(nextStep)")
-    }
-
     @Test("a local branch with commits not on its remote is named to the owner")
     func unpushedBranchObjects() {
-        let one = MergeArchiveInFlight.standing(branch: "fix/453-local", pullRequests: [], unpushedCommits: 1)
-        let two = MergeArchiveInFlight.standing(branch: "fix/454-local", pullRequests: [], unpushedCommits: 2)
+        let one = BranchInFlight(branch: "fix/453-local", unpushedCommits: 1)
+        let two = BranchInFlight(branch: "fix/454-local", unpushedCommits: 2)
         #expect(MergeArchiveInFlight.objection([one, two]) == """
             fix/453-local has 1 commit that is not pushed. \
             fix/454-local has 2 commits that are not pushed. \(nextStep)
@@ -81,7 +49,7 @@ struct MergeArchiveInFlightTests {
 
     @Test("the merged commit counts as published for every branch, beside each branch's own pull request heads")
     func publishedHeads() {
-        let pullRequests = [PullRequestHeadMatch(number: 1, closedAt: nil, isOpen: false, headCommit: "aaa")]
+        let pullRequests = [PullRequestHeadMatch(number: 1, closedAt: nil, headCommit: "aaa")]
         #expect(MergeArchiveInFlight.publishedHeads(pullRequests, mergedHead: "bbb") == ["aaa", "bbb"])
         #expect(MergeArchiveInFlight.publishedHeads([], mergedHead: nil).isEmpty)
     }
@@ -102,7 +70,7 @@ struct MergeArchiveInFlightTests {
         #expect(waits.mergedHeads[id] == nil)
     }
 
-    @Test("a real worktree with another open pull request and an unpushed branch is not archived")
+    @Test("a real worktree with an unpushed branch is not archived, and an open pull request is the gate's to name")
     func objectsInARealWorktree() async throws {
         let fixture = try await Fixture()
         defer { fixture.cleanUp() }
@@ -115,7 +83,7 @@ struct MergeArchiveInFlightTests {
             "fix/579-open": #"[{"number":579,"state":"OPEN"}]"#,
             "fix/586-merged": #"[{"number":586,"state":"MERGED"}]"#,
         ])
-        #expect(objection == "#579 is still open. fix/453-local has 1 commit that is not pushed. \(nextStep)")
+        #expect(objection == "fix/453-local has 1 commit that is not pushed. \(nextStep)")
     }
 
     @Test("a real worktree whose other branches all landed is archived, squashed heads included")
@@ -231,7 +199,7 @@ struct MergeArchiveInFlightTests {
 
         func objection(mergedHead: String?, answers: [String: String]) async throws -> String? {
             await GitHub.$commandOverride.withValue({ arguments, _ in
-                guard arguments.contains(where: { $0.split(separator: ",").contains("state") }),
+                guard arguments.contains(where: { $0.split(separator: ",").contains("headRefOid") }),
                       let index = arguments.firstIndex(of: "--head"), arguments.indices.contains(index + 1)
                 else { return ShellResult(status: 1, stdout: "", stderr: "unexpected gh call") }
                 return ShellResult(status: 0, stdout: answers[arguments[index + 1]] ?? "[]", stderr: "")

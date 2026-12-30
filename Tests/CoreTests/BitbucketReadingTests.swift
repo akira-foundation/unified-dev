@@ -9,7 +9,7 @@ struct BitbucketReadingTests {
         func record(_ arguments: [String]) { seen.append(arguments) }
     }
 
-    private static let signedIn = """
+    static let signedIn = """
     {"active_context": "work", "hosts": [{"key": "api.bitbucket.org", "kind": "cloud",
      "base_url": "https://api.bitbucket.org/2.0", "auth_method": "oauth", "token_source": "keyring"}],
      "contexts": [{"name": "dc", "host": "bitbucket.example.com", "active": true},

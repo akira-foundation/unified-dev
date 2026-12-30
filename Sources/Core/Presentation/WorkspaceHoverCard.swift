@@ -31,6 +31,7 @@ public struct WorkspaceHoverCard: Sendable, Hashable {
     public var detail: String?
     public var pullRequest: PullRequestRef?
     public var age: String
+    public var stillOpen: String?
 
     public init(
         title: String,
@@ -40,7 +41,8 @@ public struct WorkspaceHoverCard: Sendable, Hashable {
         state: String,
         detail: String? = nil,
         pullRequest: PullRequestRef? = nil,
-        age: String
+        age: String,
+        stillOpen: String? = nil
     ) {
         self.title = title
         self.branch = branch
@@ -50,6 +52,7 @@ public struct WorkspaceHoverCard: Sendable, Hashable {
         self.detail = detail
         self.pullRequest = pullRequest
         self.age = age
+        self.stillOpen = stillOpen
     }
 
     public static func make(
@@ -58,6 +61,7 @@ public struct WorkspaceHoverCard: Sendable, Hashable {
         isAwaitingPermission: Bool = false,
         isStarting: Bool = false,
         pullRequest: PullRequest? = nil,
+        openPullRequests: OpenPullRequestMark? = nil,
         now: Date = Date()
     ) -> WorkspaceHoverCard {
         let status = WorkspaceStatus.resolve(
@@ -76,7 +80,8 @@ public struct WorkspaceHoverCard: Sendable, Hashable {
             state: status.label,
             detail: status.detail(pullRequest: pullRequest),
             pullRequest: reference(to: pullRequest),
-            age: HomeAge.phrase(for: workspace.lastActivityAt, now: now)
+            age: HomeAge.phrase(for: workspace.lastActivityAt, now: now),
+            stillOpen: openPullRequests?.label
         )
     }
 

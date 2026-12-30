@@ -105,6 +105,11 @@ public struct AgentAccountCreation: Sendable, Hashable {
         return AgentAccountID(suffixed(base, with: String(number)))
     }
 
+    static func readableName(of identifier: String) -> String {
+        guard let match = identifier.wholeMatch(of: /(.+)-[0-9a-f]{8}(-[0-9]+)?/) else { return identifier }
+        return String(match.1)
+    }
+
     private static func suffixed(_ base: String, with tail: String) -> String {
         let suffix = "-\(tail)"
         let room = String(base.prefix(maxIdentifierLength - suffix.count))

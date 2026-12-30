@@ -22,11 +22,11 @@ struct SetupRowActions: View {
             }
 
             if showsRunSetupAgain, let model {
-                Button("Run setup again") { SetupRunAlert.shared.ask(model) }
+                Button(model.hasRunSetup ? "Run setup again" : "Run setup") { SetupRunAlert.shared.ask(model) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .font(Typo.caption)
-                    .help("Asks, then runs this repository's setup script in this workspace again")
+                    .help("Asks, then runs this repository's setup script in this workspace")
             }
 
             if showsIgnoreFailure, let model {

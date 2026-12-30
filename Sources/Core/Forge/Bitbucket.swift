@@ -140,6 +140,24 @@ public enum Bitbucket {
         )
     }
 
+    static func pullRequest(number: Int, in worktree: String) async throws -> PullRequest? {
+        let (repository, context) = try await connection(in: worktree)
+        return try await pullRequest(number: number, in: repository, context: context, directory: worktree)?
+            .pullRequest(runs: nil)
+    }
+
+    static func pullRequestsWithHead(_ branch: String, worktree: String) async throws -> [PullRequestHeadMatch] {
+        let (repository, context) = try await connection(in: worktree)
+        let found = try await pullRequest(onBranch: branch, in: repository, context: context, directory: worktree)
+        return (found ?? []).filter { $0.isFromFork != true }.compactMap { payload in
+            payload.id.map {
+                PullRequestHeadMatch(
+                    number: $0, closedAt: nil, headCommit: payload.source?.commit?.hash
+                )
+            }
+        }
+    }
+
     private static func pullRequest(
         of workspace: Workspace, onBranch head: String, in repository: ForgeRepository,
         ownRepositories: Set<String>, context: String
