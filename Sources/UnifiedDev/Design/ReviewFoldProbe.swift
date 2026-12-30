@@ -130,9 +130,12 @@ enum ReviewFoldProbe {
         model: WorkspaceModel, window: NSWindow, directory: String, everyPath: Set<String>,
         check: (Bool, String) -> Void
     ) async {
+        ReviewLandingReport.restart()
         let reopened = NSHostingView(rootView: Fixture(model: model))
         window.contentView = reopened
-        await settle(window) { ReviewFoldReport.collapsed == everyPath }
+        await settle(window) { ReviewFoldReport.collapsed == everyPath && ReviewLandingReport.isSettled }
+        check(ReviewLandingReport.isSettled && !ReviewLandingReport.summary.contains("retry"),
+              "opening the review on a folded file jumped again: \(ReviewLandingReport.summary)")
         save(reopened, at: directory + "/fold-reopened.png")
         check(ReviewFoldReport.collapsed == everyPath,
               "reopening the review left marked files open: \(ReviewFoldReport.collapsed)")

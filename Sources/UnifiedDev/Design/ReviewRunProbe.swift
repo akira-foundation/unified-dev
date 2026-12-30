@@ -423,7 +423,7 @@ enum ReviewRunProbe {
         return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
     }
 
-    private static func save(_ host: NSView, name: String) {
+    static func save(_ host: NSView, name: String) {
         guard let directory = ProbeHarness.value(for: "--review-run-probe"),
               let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: bitmap)
