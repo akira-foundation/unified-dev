@@ -3,6 +3,23 @@ import Foundation
 enum GitHubHostsFile {
     static let publicHost = "github.com"
 
+    static func directory(environment: [String: String]) -> URL {
+        if let chosen = environment[GitHubLogin.directoryVariable], !chosen.isEmpty { return URL(filePath: chosen) }
+        if let configuration = environment["XDG_CONFIG_HOME"], !configuration.isEmpty {
+            return URL(filePath: configuration).appending(path: "gh")
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/gh")
+    }
+
+    static func hosts(in directory: URL) throws -> Set<String> {
+        let file = directory.appending(path: "hosts.yml")
+        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+        return Set(try String(contentsOf: file, encoding: .utf8).split(whereSeparator: \.isNewline).compactMap { line in
+            guard line.first?.isWhitespace == false, line.first != "#", let colon = line.lastIndex(of: ":") else { return nil }
+            return line[..<colon].trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")).lowercased()
+        })
+    }
+
     static func hostsHoldingTokens(in directory: URL) -> Set<String> {
         guard let contents = try? String(
             contentsOf: directory.appending(path: "hosts.yml"), encoding: .utf8

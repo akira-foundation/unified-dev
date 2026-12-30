@@ -33,9 +33,8 @@ public enum OpenPullRequestsRead: Sendable, Equatable {
         }
         switch await Forge.kind(forDirectory: repoPath) {
         case .gitHub:
-            guard let open = try await GitHub.everyOpenPullRequest(repoPath: repoPath, context: context) else {
-                return .noService
-            }
+            guard try await GitHubHosts.serve(anyOf: context.remoteURLs, in: repoPath) else { return .noService }
+            let open = try await GitHub.everyOpenPullRequest(repoPath: repoPath, context: context)
             return .open(open, ownForks: PullRequestHead.forkRepositories(in: context))
         case .bitbucket:
             let open = try await Bitbucket.everyOpenPullRequest(repoPath: repoPath)
@@ -46,10 +45,6 @@ public enum OpenPullRequestsRead: Sendable, Equatable {
 }
 
 extension OpenPullRequestsRead {
-    static func isNamedGitHub(_ remoteURL: String) -> Bool {
-        ForgeRepository.host(ofRemote: remoteURL)?.lowercased().contains("github") == true
-    }
-
     private static func isRepository(_ path: String) -> Bool {
         [".git", "HEAD"].contains { FileManager.default.fileExists(atPath: (path as NSString).appendingPathComponent($0)) }
     }
@@ -85,7 +80,7 @@ struct OpenPullRequestPayload: Decodable {
 extension GitHub {
     static func everyOpenPullRequest(
         repoPath: String, context: GitRepositoryContext
-    ) async throws -> [OpenPullRequest]? {
+    ) async throws -> [OpenPullRequest] {
         let arguments = [
             "pr", "list", "--state", "open", "--limit", String(OpenPullRequestsRead.limit),
             "--json", OpenPullRequestPayload.fields,
@@ -94,8 +89,6 @@ extension GitHub {
             "gh", arguments, cwd: repoPath, timeout: .seconds(20), repositoryContext: context
         )
         guard result.ok else {
-            let isNamedGitHub = context.remoteURLs.contains(where: OpenPullRequestsRead.isNamedGitHub)
-            if !isNamedGitHub, indicatesNotAGitHubRepository(stderr: result.stderr) { return nil }
             throw GitHubError("gh pr list failed: \(result.stderr.isEmpty ? result.stdout : result.stderr)")
         }
         let found = try JSONDecoder().decode([OpenPullRequestPayload].self, from: Data(result.stdout.utf8))

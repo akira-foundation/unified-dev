@@ -703,8 +703,11 @@ search panel, `workspace_archive`, and archive on merge.
 - **When the service does not answer.** The last known state decides. If something was open, the archive
   is refused. If nothing was, archiving by hand asks first and says it could not check, and anything
   with nobody there to ask waits. A project with no remote archives without the question. So does
-  one on a host that is neither GitHub nor Bitbucket. A GitHub Enterprise host is told from those by
-  having "github" in its name, so one without it, with `gh` signed out, is not noticed.
+  one on a host that is neither GitHub nor Bitbucket, whether or not `gh` is installed or signed in.
+  `GitHubHosts` decides that from the remotes before `gh` is asked: a host is GitHub's when its name
+  has "github" in it or ends in `.ghe.com`, or when `gh` lists it in `hosts.yml` or in `GH_HOST`. An
+  address git rewrites and an ssh alias are followed first. A GitHub Enterprise host with another name
+  that `gh` was signed out of is not noticed.
 - **What it costs.** One list of open pull requests per project, every two minutes while a workspace is
   held and every five otherwise, and one more when somebody archives.
 
