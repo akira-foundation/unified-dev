@@ -41,8 +41,8 @@ struct OrchestratorGitRefusal {
         }
         if head == "find" { return refuses(find: rest, assignments: assigned, depth: depth) }
         if Programs.shells.contains(head) {
-            guard let script = Self.script(in: rest) else { return false }
-            return refuses(script, assignments: assigned, depth: depth + 1)
+            let scripts = Self.scripts(in: rest, takesSeveral: head == "fish")
+            return scripts.contains { refuses($0, assignments: assigned, depth: depth + 1) }
         }
         if Programs.scripted.contains(head) {
             let script = rest.first == "--" ? Array(rest.dropFirst()) : rest
@@ -92,13 +92,20 @@ struct OrchestratorGitRefusal {
         ([command] + arguments.map(OrchestratorGitLine.quoted)).joined(separator: " ")
     }
 
-    private static func script(in arguments: [String]) -> String? {
-        if let written = arguments.first(where: { $0.hasPrefix("--command=") }) { return String(written.dropFirst(10)) }
-        guard let flag = arguments.firstIndex(where: { $0 == "--command" || Programs.hasShortFlag($0, in: "c") }) else {
-            return nil
-        }
-        var rest = arguments[flag...]
+    private static func scripts(in arguments: [String], takesSeveral: Bool) -> Set<String> {
+        let written = arguments.filter { $0.hasPrefix("--command=") }.map { String($0.dropFirst(10)) }
+        let long = arguments.indices.filter { arguments[$0] == "--command" }
+        let short = arguments.indices.filter { Programs.hasShortFlag(arguments[$0], in: "c") }
+        guard let first = (long.prefix(1) + short.prefix(1)).min() else { return Set(written) }
+        let flags = takesSeveral ? long + short : Array(long.prefix(1) + short.prefix(1))
+        let following = flags.map { $0 + 1 }.filter(arguments.indices.contains).map { arguments[$0] }
+        return Set(written + following + [wordPastOptions(arguments[first...])].compactMap(\.self))
+    }
+
+    private static func wordPastOptions(_ arguments: ArraySlice<String>) -> String? {
+        var rest = arguments
         while let word = rest.first, word.hasPrefix("-") || word.hasPrefix("+") {
+            if word == "--" { return rest.dropFirst().first }
             let namesAnOption = !word.hasPrefix("--") && word.contains { "oO".contains($0) }
             rest = rest.dropFirst(namesAnOption ? 2 : 1)
         }

@@ -68,6 +68,17 @@ struct OrchestratorGitVerbTests {
         #expect(OrchestratorShellJudge.refuses(command))
     }
 
+    @Test("every script a shell may be handed is read", arguments: [
+        "bash -c 'git commit -m x' --command=ls", "zsh -c 'git commit -m x' --command=ls", "sh -c 'git commit -m x' --command=ls",
+        "bash --command=ls -c 'git push'", "bash --command ls -c 'git push'", "fish -c '-x; git commit'", "fish -c ls -c 'git push'",
+        "fish --command=ls --command='git push'", "fish -c ls --command='git push'", "bash -c +x 'git push'",
+        "bash -c -O extglob 'git push'", "zsh -c --login 'git push'", "bash -c -x 'git push' -c",
+        "bash -c -- '-x; git push'",
+    ])
+    func everyScriptIsRead(_ command: String) {
+        #expect(OrchestratorShellJudge.refuses(command))
+    }
+
     @Test("a verb inside a compound or a substitution is found", arguments: [
         "if true; then git push; fi", "for x in a; do git push; done", "while git push; do ls; done", "! git push",
         "if true; then ls; else git push; fi", "f() { git push; }; f", "echo \"$(git push)\"", "echo \"`git push`\"",
@@ -105,6 +116,8 @@ struct OrchestratorGitVerbTests {
         "git bisect run make", "env -u git push", "env git log", "sudo -u git push", "command -v git", "xargs grep 'git push'",
         "env grep git push", "find . -name git -exec grep push {} +", "echo git push", "echo 'git push'", "echo '$(git push)'",
         "grep -rn 'git push' docs", "rg \"git push\"", "bash -c 'git log'", "bash script.sh", "eval git log", "time git status",
+        "sh -c 'grep \"$@\"' _ -c 'git push' README.md", "bash -c 'grep \"$@\"' _ -rc 'git push' docs",
+        "bash -c 'git log' --command=ls", "bash --command=ls -c 'git log'", "bash -c -o pipefail 'git log'",
         "if git diff --quiet; then echo push; fi", "git $VERB", "env", "sudo", "timeout 5", "env -S", "find . -exec",
         "GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=push GIT_CONFIG_KEY_1=alias.x GIT_CONFIG_VALUE_1=log git x",
         "command -v git push", "command -V git push", "git submodule foreach git grep 'x; git push'",
@@ -129,11 +142,12 @@ struct OrchestratorGitVerbTests {
         String(repeating: "eval ", count: 15) + String(repeating: "eval ls;", count: 2_000)
     private static let evalOfALongWord: String =
         "find " + String(repeating: "-exec eval ", count: 1_600) + String(repeating: "x", count: 100_000)
+    private static let repeatedScripts: String = "fish " + String(repeating: "-c ", count: 20_000) + "'git log'"
     private static let repeatedFind: String = String(repeating: "find -exec ", count: 2_000) + "git log"
 
     @Test(
         "a command written to be costly to read is answered at once", .timeLimit(.minutes(1)),
-        arguments: [repeatedSplits, repeatedForeach, repeatedEval, repeatedFind, evalOfALongWord]
+        arguments: [repeatedSplits, repeatedForeach, repeatedEval, repeatedFind, repeatedScripts, evalOfALongWord]
     )
     func costlyCommandsAreBounded(_ command: String) {
         let started = ContinuousClock.now
