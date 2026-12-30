@@ -71,7 +71,8 @@ extension Store {
     @discardableResult
     public func updatePullRequestRecord<Answer: Sendable>(
         workspaceID: WorkspaceID, _ change: @Sendable (inout WorkspacePullRequestRecord) -> Answer
-    ) throws -> Answer {
+    ) throws -> Answer? {
+        guard try workspace(id: workspaceID)?.state != .archived else { return nil }
         let before = try pullRequestRecord(workspaceID: workspaceID)
         var record = before
         let answer = change(&record)
