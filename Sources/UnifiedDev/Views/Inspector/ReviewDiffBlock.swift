@@ -1,14 +1,14 @@
 import SwiftUI
 import Core
 
+private struct ReviewBlockPlacement: Equatable {
+    var frame: CGRect
+    var revision: Int
+}
+
 struct ReviewDiffBlock<Content: View>: View {
     var height: CGFloat
     @ViewBuilder var content: () -> Content
-
-    private struct Placement: Equatable {
-        var frame: CGRect
-        var revision: Int
-    }
 
     @State private var frame: CGRect?
     @Environment(\.reviewVisibleRect) private var visibleRect
@@ -23,8 +23,8 @@ struct ReviewDiffBlock<Content: View>: View {
                 if isDrawn { content() }
                 if !isDrawn, isDestination { ReviewLandingAnchor(kind: .undrawnBlock) }
             }
-            .onGeometryChange(for: Placement.self) { [revision] proxy in
-                Placement(frame: proxy.frame(in: .named(ReviewDocument.space)), revision: revision)
+            .onGeometryChange(for: ReviewBlockPlacement.self) { [revision] proxy in
+                ReviewBlockPlacement(frame: proxy.frame(in: .named(ReviewDocument.space)), revision: revision)
             } action: {
                 frame = $0.frame
             }
