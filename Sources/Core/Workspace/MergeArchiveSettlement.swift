@@ -2,6 +2,7 @@ public enum MergeArchiveSettlement: Sendable, Equatable {
     case notWaiting
     case stopWaiting
     case keepWaiting
+    case waitForUnsavedText([String])
     case archive(WorkspacePullRequestRecord.Merge)
 
     public static func decide(
@@ -9,11 +10,13 @@ public enum MergeArchiveSettlement: Sendable, Equatable {
         workspaceBranch: String,
         isEnabled: Bool,
         pullRequests: OpenPullRequestStanding,
-        isBusy: Bool
+        isBusy: Bool,
+        unsavedFiles: [String] = []
     ) -> MergeArchiveSettlement {
         guard let merge = record.merge else { return .notWaiting }
         guard isEnabled, merge.ownBranch == workspaceBranch else { return .stopWaiting }
         guard pullRequests == .clear, !isBusy else { return .keepWaiting }
+        guard unsavedFiles.isEmpty else { return .waitForUnsavedText(unsavedFiles) }
         return .archive(merge)
     }
 

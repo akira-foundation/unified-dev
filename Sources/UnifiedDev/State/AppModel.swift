@@ -265,7 +265,7 @@ final class AppModel {
             AgentLaunchPriority.choose(await AgentLaunchPriority.current(in: store))
             GitHub.adoptLoginResolver { [store] directory in await store.gitHubLogin(forDirectory: directory) }
             ComposerModelCatalog.shared.configure(store: store)
-            let manager = WorkspaceManager(store: store)
+            let manager = WorkspaceManager(store: store, unsavedText: FileRevert.unsavedText)
             self.manager = manager
             try await store.resetRunningSessions()
             try await store.recoverDeliveryClaims()

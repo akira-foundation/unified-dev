@@ -19,9 +19,14 @@ public struct WorkspaceArchiveOrder: Sendable, Hashable {
 public typealias WorkspaceArchiving = @Sendable (WorkspaceArchiveOrder) async -> WorkspaceArchiveOutcome
 
 public struct WorkspaceArchiveTool: BridgeToolHandling {
+    private let unsavedText: UnsavedText.Reading
     private let archive: WorkspaceArchiving
 
-    public init(_ archive: @escaping WorkspaceArchiving) {
+    public init(
+        unsavedText: @escaping UnsavedText.Reading = UnsavedText.nothingOpen,
+        _ archive: @escaping WorkspaceArchiving
+    ) {
+        self.unsavedText = unsavedText
         self.archive = archive
     }
 
@@ -50,8 +55,8 @@ public struct WorkspaceArchiveTool: BridgeToolHandling {
             workspace_list. Only call after the owner has asked for that workspace to be archived.
 
             The normal archive script runs if the project has one. Another agent running, queued \
-            messages, uncommitted changes, local files that would be lost, a pull request opened from the \
-            workspace that is still open, or a failed safety check refuses the call. There is no force option and no way to delete the branch. \
+            messages, uncommitted changes, text typed in the editor and not saved, local files that would \
+            be lost, a pull request opened from the workspace that is still open, or a failed safety check refuses the call. There is no force option and no way to delete the branch. \
             Explain a refusal and let the owner resolve it or archive manually in Unified Dev. Do not \
             discard files just to make this tool succeed. An already archived workspace is a no-op.
             """,
@@ -89,6 +94,9 @@ public struct WorkspaceArchiveTool: BridgeToolHandling {
             to: workspace, excusing: asking, store: store
         ) {
             return .failure(objection)
+        }
+        if let refusal = UnsavedText.refusal(await unsavedText(workspace.path)) {
+            return .failure("The archive request was refused. \(refusal)")
         }
         if let refusal = await OpenPullRequestGate.check(workspace, store: store).unattendedRefusal {
             return .failure("The archive request was refused. \(refusal)")

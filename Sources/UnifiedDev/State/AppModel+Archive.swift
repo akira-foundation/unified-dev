@@ -96,7 +96,10 @@ extension AppModel {
         )
 
         play(
-            ArchiveSequence.opening(workspace, hazards: hazards, allowsConfirmation: allowsConfirmation),
+            ArchiveSequence.opening(
+                workspace, hazards: hazards, unsavedFiles: await manager.unsavedFiles(in: workspace),
+                allowsConfirmation: allowsConfirmation
+            ),
             present: presentConfirmation
         )
 
@@ -120,7 +123,8 @@ extension AppModel {
             )
             hazards.isAgentMidTurn = isAgentMidTurn(workspace)
             check = .couldNotCheck(
-                problem: "Unified Dev could not check this workspace for unsaved work. \(trouble.sentence)"
+                problem: "Unified Dev could not check this workspace for unsaved work. \(trouble.sentence)",
+                unsavedFiles: await manager.unsavedFiles(in: workspace)
             )
         }
 

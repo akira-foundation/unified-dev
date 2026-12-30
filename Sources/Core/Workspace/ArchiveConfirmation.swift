@@ -67,10 +67,14 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
         self.stoppedCommands = stoppedCommands
     }
 
-    public static func checking(workspace: Workspace, hazards: ArchiveHazards) -> ArchiveRequest {
-        ArchiveRequest(
+    public static func checking(
+        workspace: Workspace, hazards: ArchiveHazards, unsavedFiles: [String] = []
+    ) -> ArchiveRequest {
+        var known = WorkspaceSafetyReport()
+        known.unsavedFiles = unsavedFiles
+        return ArchiveRequest(
             workspace: workspace,
-            report: WorkspaceSafetyReport(),
+            report: known,
             hazards: hazards,
             isChecking: true
         )
@@ -247,5 +251,6 @@ extension WorkspaceSafetyReport {
             || !Set(modifiedIgnoredFiles).isSubset(of: shown.modifiedIgnoredFiles)
             || detachedCommits > shown.detachedCommits
             || !detachedSHAs.isSubset(of: shown.detachedSHAs)
+            || !Set(unsavedFiles).isSubset(of: shown.unsavedFiles)
     }
 }

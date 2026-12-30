@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ArchiveCheck: Sendable, Equatable {
-    case couldNotCheck(problem: String)
+    case couldNotCheck(problem: String, unsavedFiles: [String] = [])
     case checked(WorkspaceSafetyReport)
 }
 
@@ -31,10 +31,10 @@ public struct ArchiveStep: Sendable, Equatable {
 
 public enum ArchiveSequence {
     public static func opening(
-        _ workspace: Workspace, hazards: ArchiveHazards, allowsConfirmation: Bool
+        _ workspace: Workspace, hazards: ArchiveHazards, unsavedFiles: [String] = [], allowsConfirmation: Bool
     ) -> [ArchiveConfirmationFlow.Update] {
         guard allowsConfirmation else { return [] }
-        return [.offer(.checking(workspace: workspace, hazards: hazards))]
+        return [.offer(.checking(workspace: workspace, hazards: hazards, unsavedFiles: unsavedFiles))]
     }
 
     public static func refusing(
@@ -53,9 +53,11 @@ public enum ArchiveSequence {
     ) -> ArchiveStep {
         let request: ArchiveRequest
         switch check {
-        case .couldNotCheck(let problem):
+        case .couldNotCheck(let problem, let unsavedFiles):
+            var known = WorkspaceSafetyReport()
+            known.unsavedFiles = unsavedFiles
             request = ArchiveRequest(
-                workspace: workspace, report: WorkspaceSafetyReport(), deleteBranch: deleteBranch,
+                workspace: workspace, report: known, deleteBranch: deleteBranch,
                 problem: problem, hazards: hazards
             )
         case .checked(let report):

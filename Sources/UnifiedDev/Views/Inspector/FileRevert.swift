@@ -11,4 +11,8 @@ enum FileRevert {
     static func unsavedPaths() -> [String] {
         Set(FileEditSession.shared.unsavedPaths).union(DiffEditSession.shared.editedPaths).sorted()
     }
+
+    static let unsavedText: UnsavedText.Reading = { worktree in
+        UnsavedText.files(among: await FileRevert.unsavedPaths(), in: worktree)
+    }
 }
