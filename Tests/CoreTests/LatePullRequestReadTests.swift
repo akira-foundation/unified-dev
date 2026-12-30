@@ -83,4 +83,27 @@ struct LatePullRequestReadTests {
         try await store.startWaitingToArchive(waiting, workspaceID: restored.id)
         #expect(try await store.pullRequestRecord(workspaceID: restored.id).isWaitingToArchive)
     }
+
+    @Test("a folder cut again keeps what is known of an active workspace, and drops it for an archived one", arguments: [
+        true, false,
+    ])
+    func recreatedFolder(isActive: Bool) async throws {
+        let repo = try await TempRepo()
+        defer { repo.cleanUp() }
+        let manager = WorkspaceManager(store: try makeTestStore("late-read-recreate"))
+        let registered = try await manager.addRepository(at: repo.path)
+        let workspace = try await manager.createWorkspace(repo: registered, prompt: "Cut again")
+        let store = manager.store
+        try await store.updatePullRequestRecord(workspaceID: workspace.id) {
+            $0.adopt([OpenPullRequest(number: 2, branch: "fix/2-side")], ownBranch: workspace.branch)
+        }
+        try await store.recordPullRequestSeenOpen(1, workspaceID: workspace.id)
+        if !isActive { try await store.update(workspaceID: workspace.id) { $0.archive() } }
+        try FileManager.default.removeItem(atPath: workspace.path)
+
+        try await manager.recreateWorktree(workspace: workspace, repo: registered)
+
+        #expect(try await store.pullRequestRecord(workspaceID: workspace.id).open == (isActive ? [2] : []))
+        #expect(try await store.takePullRequestSeenOpen(1, workspaceID: workspace.id) == isActive)
+    }
 }

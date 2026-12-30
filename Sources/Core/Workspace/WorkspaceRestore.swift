@@ -235,8 +235,7 @@ public extension WorkspaceManager {
         try copyFiles(settings.filesToCopy, from: repo.path, to: path)
         let needsSetup = settings.setupScript != nil || Git.hasSubmodules(in: path)
 
-        try await store.recordPullRequestSeenOpen(nil, workspaceID: workspace.id)
-        try await store.forgetPullRequestRecord(workspaceID: workspace.id)
+        try await store.forgetPullRequestsLeftByArchive(workspaceID: workspace.id)
         let updated = try await store.update(workspaceID: workspace.id) {
             $0.restore(to: path, hasSetupScript: needsSetup)
         }

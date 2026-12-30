@@ -86,6 +86,12 @@ extension Store {
         try setSetting(Self.pullRequestRecordKey(workspaceID), nil)
     }
 
+    public func forgetPullRequestsLeftByArchive(workspaceID: WorkspaceID) throws {
+        guard try workspace(id: workspaceID)?.state == .archived else { return }
+        try recordPullRequestSeenOpen(nil, workspaceID: workspaceID)
+        try forgetPullRequestRecord(workspaceID: workspaceID)
+    }
+
     public func startWaitingToArchive(_ merge: WorkspacePullRequestRecord.Merge, workspaceID: WorkspaceID) throws {
         try updatePullRequestRecord(workspaceID: workspaceID) { $0.startWaiting(for: merge) }
         _ = try takePullRequestSeenOpen(merge.number, workspaceID: workspaceID)
