@@ -15,11 +15,6 @@ struct ArchiveConsent: Sendable, Equatable {
         return !fresh.putsMoreOfTheWorkingCopyAtRisk(than: shown)
     }
 
-    func coversUnsavedText(in files: [String]) -> Bool {
-        guard let shown else { return true }
-        return Set(files).isSubset(of: shown.unsavedFiles)
-    }
-
     func coversPlan(at path: String) -> Bool {
         guard let shown else { return true }
         return shown.modifiedIgnoredFiles.contains(path)

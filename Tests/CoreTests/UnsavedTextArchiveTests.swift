@@ -130,7 +130,7 @@ struct UnsavedTextArchiveTests {
     func lastLook() async throws {
         let looks = Mutex(0)
         let fixture = try await Fixture { _ in
-            looks.withLock { $0 += 1; return $0 } == 1 ? [] : ["README.md"]
+            looks.withLock { $0 += 1; return $0 } <= 2 ? [] : ["README.md"]
         }
         defer { fixture.repo.cleanUp() }
 
@@ -140,6 +140,86 @@ struct UnsavedTextArchiveTests {
             )
         }
         #expect(try await fixture.isStillThere())
+    }
+
+    @Test("a file the question did not name stops the archive when git cannot read the worktree")
+    func unreadableWorktree() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.repo.cleanUp() }
+        try fixture.editor.type("typed\n", at: fixture.file)
+        let index = try await Git.run(["rev-parse", "--git-path", "index"], in: fixture.workspace.path).stdout
+        try Data("broken".utf8).write(to: URL(filePath: index.trimmingCharacters(in: .whitespacesAndNewlines)))
+        _ = await #expect(throws: (any Error).self) {
+            try await fixture.manager.safetyReport(workspace: fixture.workspace, repo: fixture.registered)
+        }
+
+        let failure = await #expect(throws: WorkspaceError.self) {
+            try await fixture.manager.archive(
+                workspace: fixture.workspace, repo: fixture.registered, deleteBranch: false, force: true,
+                shownUnsavedFiles: ["notes.md"]
+            )
+        }
+        guard case .unsafeToArchive(let found)? = failure else {
+            Issue.record("the archive did not ask again")
+            return
+        }
+        #expect(found.unsavedFiles == ["README.md"])
+        #expect(try await fixture.isStillThere())
+    }
+
+    @Test("archive anyway, pressed while checking, covers only the files the question named")
+    func pressedWhileChecking() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.repo.cleanUp() }
+        try fixture.editor.type("typed\n", at: fixture.file)
+        let fresh = try await fixture.manager.safetyReport(
+            workspace: fixture.workspace, repo: fixture.registered
+        )
+
+        await #expect(throws: WorkspaceError.self) {
+            try await fixture.manager.archive(
+                workspace: fixture.workspace, repo: fixture.registered, deleteBranch: false, force: true,
+                shown: fresh, shownUnsavedFiles: []
+            )
+        }
+        #expect(try await fixture.isStillThere())
+
+        try await fixture.manager.archive(
+            workspace: fixture.workspace, repo: fixture.registered, deleteBranch: false, force: true,
+            shown: fresh, shownUnsavedFiles: ["README.md"]
+        )
+        #expect(try await !fixture.isStillThere())
+    }
+
+    @Test("text that is there from the start is refused before the archive script runs", arguments: [false, true])
+    func refusedBeforeTheScript(force: Bool) async throws {
+        let ran = TestScratch.unique("script-ran")
+        let fixture = try await Fixture(script: "echo ran >> '\(ran)'")
+        defer { fixture.repo.cleanUp() }
+        try fixture.editor.type("typed\n", at: fixture.file)
+
+        await #expect(throws: WorkspaceError.self) {
+            try await fixture.manager.archive(
+                workspace: fixture.workspace, repo: fixture.registered, deleteBranch: false, force: force,
+                shownUnsavedFiles: []
+            )
+        }
+        #expect(!FileManager.default.fileExists(atPath: ran))
+    }
+
+    @Test("a file typed in after the question was asked is asked about again")
+    func asksAgain() throws {
+        let workspace = Workspace(
+            repoID: .new(), name: "Harbour", branch: "harbour", path: "/tmp/harbour", baseBranch: "main"
+        )
+        var shown = WorkspaceSafetyReport()
+        shown.unsavedFiles = ["a.swift"]
+        var fresh = shown
+        let request = ArchiveRequest(workspace: workspace, report: shown)
+        #expect(request.reconfirmation(isAgentMidTurn: false, report: fresh) == nil)
+        fresh.unsavedFiles = ["a.swift", "b.swift"]
+        let again = try #require(request.reconfirmation(isAgentMidTurn: false, report: fresh))
+        #expect(again.message.contains("2 files: a.swift, b.swift"))
     }
 
     @Test("a folder git no longer knows still names the text, because its editor goes with the workspace")
@@ -155,6 +235,12 @@ struct UnsavedTextArchiveTests {
         #expect(report.preservedFolderPath == fixture.workspace.path)
         #expect(report.unsavedFiles == ["README.md"])
         #expect(!report.isSafeToDiscard)
+        await #expect(throws: WorkspaceError.self) {
+            try await fixture.manager.archive(
+                workspace: fixture.workspace, repo: fixture.registered, deleteBranch: false
+            )
+        }
+        #expect(try await fixture.isStillThere())
     }
 
     @Test("the question names the files, while it is checking, after it, and when the check failed")
@@ -203,5 +289,6 @@ struct UnsavedTextArchiveTests {
         ) == ["a.swift", "src/b.swift", "src/e.swift"])
         #expect(UnsavedText.files(among: [worktree + "/a.swift"], in: link) == ["a.swift"])
         #expect(UnsavedText.files(among: ["/etc/hosts"], in: "").isEmpty)
+        #expect(UnsavedText.files(among: ["/Work/Lisbon/a.swift"], in: "/work/lisbon") == ["a.swift"])
     }
 }

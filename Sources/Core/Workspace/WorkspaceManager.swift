@@ -591,6 +591,7 @@ public struct WorkspaceManager: Sendable {
         force: Bool = false,
         mergedPullRequestHead: String? = nil,
         shown: WorkspaceSafetyReport? = nil,
+        shownUnsavedFiles: [String]? = nil,
         archiveScriptTimeout: Duration = WorkspaceManager.archiveScriptTimeout
     ) async throws -> ArchiveKeptBranch? {
         guard workspace.state == .active else { return nil }
@@ -627,7 +628,17 @@ public struct WorkspaceManager: Sendable {
                 throw WorkspaceError.unsafeToArchive(try await measure(scriptHasRun: scriptHasRun))
             }
         }
+        let namedUnsavedFiles = Set(shownUnsavedFiles ?? accepted?.unsavedFiles ?? [])
+        func refuseUnnamedText(scriptHasRun: Bool) async throws {
+            let files = await unsavedFiles(in: workspace)
+            guard !namedUnsavedFiles.isSuperset(of: files) else { return }
+            var found = (try? await measure(scriptHasRun: scriptHasRun)) ?? WorkspaceSafetyReport()
+            found.unsavedFiles = files
+            found.archiveScriptHasRun = scriptHasRun
+            throw WorkspaceError.unsafeToArchive(found)
+        }
         if let report, !consent.covers(report) { throw WorkspaceError.unsafeToArchive(report) }
+        try await refuseUnnamedText(scriptHasRun: scriptHadRun)
 
         if report?.preservedFolderPath != nil {
             try await store.update(workspaceID: workspace.id) { $0.archive() }
@@ -666,9 +677,7 @@ public struct WorkspaceManager: Sendable {
             }
             try await keepPlans(scriptHasRun: scriptHadRun || archiveRuns)
         }
-        guard consent.coversUnsavedText(in: await unsavedFiles(in: workspace)) else {
-            throw WorkspaceError.unsafeToArchive(try await measure(scriptHasRun: scriptHadRun || archiveRuns))
-        }
+        try await refuseUnnamedText(scriptHasRun: scriptHadRun || archiveRuns)
         try await removeWorktree(of: repo, at: workspace.path, force: force)
 
         let keptBranch: ArchiveKeptBranch?

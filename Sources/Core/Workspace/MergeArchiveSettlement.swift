@@ -20,7 +20,10 @@ public enum MergeArchiveSettlement: Sendable, Equatable {
         return .archive(merge)
     }
 
-    public static func isWorthRetrying(_ refusal: String, openPullRequests: [Int]) -> Bool {
+    public static func isWorthRetrying(
+        _ refusal: String, openPullRequests: [Int], unsavedFiles: [String] = [], hasArchiveScript: Bool = false
+    ) -> Bool {
+        if !unsavedFiles.isEmpty, !hasArchiveScript { return true }
         let standings = [OpenPullRequestStanding.open(openPullRequests), .lastSeenOpen(openPullRequests)]
         return refusal == MergeArchiveInFlight.unreadable
             || refusal.contains(OpenPullRequestStanding.uncheckedSentence)

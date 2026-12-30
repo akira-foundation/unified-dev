@@ -16,7 +16,7 @@ public enum UnsavedText {
 
     static func loss(in files: [String]) -> String {
         "text typed and not saved in \(files.count == 1 ? "1 file" : "\(files.count) files"): "
-            + files.joined(separator: ", ")
+            + files.map { $0.split(whereSeparator: \.isNewline).joined(separator: " ") }.joined(separator: ", ")
     }
 
     public static func refusal(_ files: [String]) -> String? {

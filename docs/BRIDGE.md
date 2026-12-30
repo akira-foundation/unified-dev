@@ -703,7 +703,8 @@ search panel, `workspace_archive`, and archive on merge.
 - **Text not saved.** An archive after a merge also waits while a file of that worktree holds text the
   owner typed and has not saved, and a notice names the files. It is looked at again on the next poll
   after the text is saved or discarded. Text that was saved is then an uncommitted change, so that
-  archive is refused like any other. Archiving by hand names the files in its confirmation.
+  archive is refused like any other and the wait ends. Text typed while the project's archive script runs
+  ends the wait too, because waiting would run the script a second time. Archiving by hand names the files in its confirmation.
 - **When the service does not answer.** The last known state decides. If something was open, the archive
   is refused. If nothing was, archiving by hand asks first and says it could not check, and anything
   with nobody there to ask waits. A project with no remote archives without the question. So does

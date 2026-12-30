@@ -202,13 +202,16 @@ extension AppModel {
         _ workspace: Workspace, because reason: String, announces: Bool
     ) async {
         let unsavedFiles = await manager?.unsavedFiles(in: workspace) ?? []
-        guard unsavedFiles.isEmpty else {
-            noticeUnsavedText(unsavedFiles, holding: workspace)
+        let settings = repo(for: workspace).map { SettingsLoader.load(repo: $0.path) }
+        guard MergeArchiveSettlement.isWorthRetrying(
+            reason, openPullRequests: archiveBlockers(of: workspace.id), unsavedFiles: unsavedFiles,
+            hasArchiveScript: settings?.archiveScript != nil || settings?.scriptFiles[.archive] != nil
+        ) else {
+            await giveUpArchiveOnMerge(workspace, because: reason)
             return
         }
-        let open = archiveBlockers(of: workspace.id)
-        guard MergeArchiveSettlement.isWorthRetrying(reason, openPullRequests: open) else {
-            await giveUpArchiveOnMerge(workspace, because: reason)
+        guard unsavedFiles.isEmpty else {
+            noticeUnsavedText(unsavedFiles, holding: workspace)
             return
         }
         if announces { refuseArchiveOnMerge(workspace, because: reason) }
@@ -217,7 +220,8 @@ extension AppModel {
     private func noticeUnsavedText(_ files: [String], holding workspace: Workspace) {
         guard mergeArchiveWaits.announceUnsavedText(in: workspace.id) else { return }
         notice = Notice(
-            message: UnsavedText.noticeAfterMerging(workspace.name, files: files), tone: .information
+            message: UnsavedText.noticeAfterMerging(workspace.name, files: files), tone: .information,
+            dismissal: .untilDismissed
         )
     }
 

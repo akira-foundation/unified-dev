@@ -268,6 +268,7 @@ extension AppModel {
             force: true,
             report: request.reportForArchiving(fresh: fresh),
             shown: request.lossesShown(fresh: fresh),
+            shownUnsavedFiles: request.report.unsavedFiles,
             hazards: request.hazards,
             alreadyStopped: request.stoppedCommands,
             presentConfirmation: presentConfirmation
@@ -337,6 +338,7 @@ extension AppModel {
         force: Bool,
         report: WorkspaceSafetyReport?,
         shown: WorkspaceSafetyReport?,
+        shownUnsavedFiles: [String]? = nil,
         hazards: ArchiveHazards,
         alreadyStopped: [Subagent] = [],
         allowsConfirmation: Bool = true,
@@ -376,8 +378,10 @@ extension AppModel {
                 deleteBranch: deleteBranch,
                 force: force,
                 mergedPullRequestHead: hazards.mergedPullRequestHead,
-                shown: shown
+                shown: shown,
+                shownUnsavedFiles: shownUnsavedFiles
             )
+            FileRevert.discardDrafts(in: workspace.path)
             _ = try? await store?.cancelQueuedCanvasComments(workspaceID: workspace.id)
             moveWindow(from: workspace.id, at: .archived)
             await TerminalSessionStore.shared.discard(workspaceID: workspace.id)

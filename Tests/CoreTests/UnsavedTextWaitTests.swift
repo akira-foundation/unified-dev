@@ -54,6 +54,23 @@ struct UnsavedTextWaitTests {
         #expect(!second)
     }
 
+    @Test("a refusal over the text keeps the wait, unless an archive script would run again")
+    func refusedOverTheText() {
+        func retries(_ files: [String], script: Bool) -> Bool {
+            MergeArchiveSettlement.isWorthRetrying(
+                "text", openPullRequests: [], unsavedFiles: files, hasArchiveScript: script
+            )
+        }
+        #expect(retries(files, script: false))
+        #expect(!retries(files, script: true))
+        #expect(!retries([], script: false))
+    }
+
+    @Test("a file name with a line break in it stays on one line")
+    func lineBreakInName() {
+        #expect(UnsavedText.refusal(["a\nb.swift"])?.contains("1 file: a b.swift.") == true)
+    }
+
     @Test("the notice names the workspace, the files and what ends the wait")
     func notice() {
         let notice = UnsavedText.noticeAfterMerging("Harbour", files: ["a.swift", "b.swift"])
