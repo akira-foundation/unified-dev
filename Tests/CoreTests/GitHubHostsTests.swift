@@ -23,8 +23,12 @@ struct GitHubHostsTests {
         try await fixture.git(["remote", "set-url", "origin", remote])
         try await prepare(fixture)
         return await GitHub.$login.withValue(try login(hosts: hosts)) {
-            await GitHubHosts.$sshConfigurationOverride.withValue({ host in
-                "user git\nhostname \(alias[host] ?? host)\nport 22\n"
+            await GitHubHosts.$sshConfigurationOverride.withValue({ destination in
+                let host = destination.split(separator: "@").last.map(String.init) ?? destination
+                return ShellResult(
+                    status: alias[host] == "" ? 255 : 0,
+                    stdout: "user git\nhostname \(alias[host] ?? host)\nport 22\n", stderr: ""
+                )
             }) {
                 await GitHub.$commandOverride.withValue({ _, _ in try gh() }) {
                     await OpenPullRequestGate.check(fixture.workspace, store: fixture.store, maxAge: .zero)
@@ -80,10 +84,63 @@ struct GitHubHostsTests {
         } == .open([1]))
     }
 
-    @Test("the host name is read out of what ssh prints, and nothing else is")
-    func sshConfiguration() {
-        #expect(GitHubHosts.hostName(inSSHConfiguration: "host work\nuser git\nhostname github.com\n") == "github.com")
-        #expect(GitHubHosts.hostName(inSSHConfiguration: "host work\nhostkeyalias github.com\n") == nil)
+    @Test("an alias for Bitbucket, or one ssh cannot follow, is unchecked and never clear", arguments: ["bitbucket.org", ""])
+    func aliasNobodyChecks(host: String) async throws {
+        #expect(try await check("git@Team:akira/app.git", alias: ["Team": host]) { Self.open } == .unchecked)
+    }
+
+    @Test("ssh is asked with the user, the case and the port the remote is written with", arguments: [
+        ("git@GHE-Work:akira/app.git", "git@GHE-Work"), ("work:akira/app.git", "work"),
+        ("ssh://git@work:2222/akira/app.git", "ssh://git@work:2222"), ("ssh://work/akira/app.git", "work"),
+        ("git@[work:2222]:akira/app.git", "ssh://git@work:2222"),
+        ("https://gitlab.com/akira/app.git", nil), ("/srv/app.git", nil),
+    ])
+    func destination(remote: String, expected: String?) {
+        #expect(GitHubHosts.sshDestination(of: remote) == expected)
+    }
+
+    @Test("ssh itself names the host, and a destination it refuses is an error")
+    func realSSH() async throws {
+        #expect(try await GitHubHosts.sshHostName(of: "ssh://git@Unified-Dev.invalid:2222") == "unified-dev.invalid")
+        await #expect(throws: GitHubError.self) {
+            try await GitHubHosts.sshHostName(of: "ssh://git@unified-dev.invalid:port")
+        }
+    }
+
+    @Test("an account that cannot be read, or a list that cannot, is an error and not an unknown host")
+    func unreadable() async throws {
+        let directory = URL(filePath: TestScratch.unique("gh"))
+        try FileManager.default.createDirectory(at: directory.appending(path: "hosts.yml"), withIntermediateDirectories: true)
+        for login in [GitHubLogin.unresolved(directory: directory), .profile(ProfileID("tests"), directory: directory)] {
+            await #expect(throws: (any Error).self) {
+                try await GitHub.$login.withValue(login) {
+                    try await GitHubHosts.serve(anyOf: ["https://code.acme.com/akira/app.git"], in: "/", environment: [:])
+                }
+            }
+        }
+    }
+
+    @Test("GH_HOST and an enterprise token name a host gh can answer about", arguments: [
+        ["GH_HOST": "Code.acme.com"], ["GH_ENTERPRISE_TOKEN": "token"], ["GITHUB_ENTERPRISE_TOKEN": "token"],
+    ])
+    func environment(variables: [String: String]) async throws {
+        var environment = variables
+        environment["GH_CONFIG_DIR"] = TestScratch.unique("gh")
+        #expect(try await GitHub.$login.withValue(.thisMac) {
+            try await GitHubHosts.serve(
+                anyOf: ["https://code.acme.com/akira/app.git"], in: "/", environment: environment
+            )
+        })
+    }
+
+    @Test("every host gh lists is read, however its entry is written")
+    func hostsFile() throws {
+        let directory = URL(filePath: TestScratch.unique("gh"))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #expect(try GitHubHostsFile.hosts(in: directory).isEmpty)
+        try "# mine: yes\ngithub.com:\n    user: a\n'B.acme.com': {user: b, git_protocol: ssh}\nc.acme.com: # see: wiki\n"
+            .write(to: directory.appending(path: "hosts.yml"), atomically: true, encoding: .utf8)
+        #expect(try GitHubHostsFile.hosts(in: directory) == ["github.com", "b.acme.com", "c.acme.com"])
     }
 
     @Test("gh's directory follows its own variables")

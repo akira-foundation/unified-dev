@@ -6,7 +6,8 @@ public enum GitHubLogin: Sendable, Hashable {
     case unresolved(directory: URL)
 
     public static let directoryVariable = "GH_CONFIG_DIR"
-    public static let tokenVariables = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+    static let enterpriseTokenVariables = ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+    public static let tokenVariables = ["GH_TOKEN", "GITHUB_TOKEN"] + enterpriseTokenVariables
     public static let signedOutToken = "unified-dev-profile-signed-out"
 
     public var directory: URL? {

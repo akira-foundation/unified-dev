@@ -12,11 +12,16 @@ enum GitHubHostsFile {
     }
 
     static func hosts(in directory: URL) throws -> Set<String> {
-        let file = directory.appending(path: "hosts.yml")
-        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
-        return Set(try String(contentsOf: file, encoding: .utf8).split(whereSeparator: \.isNewline).compactMap { line in
-            guard line.first?.isWhitespace == false, line.first != "#", let colon = line.lastIndex(of: ":") else { return nil }
-            return line[..<colon].trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")).lowercased()
+        let contents: String
+        do {
+            contents = try String(contentsOf: directory.appending(path: "hosts.yml"), encoding: .utf8)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
+        return Set(contents.split(whereSeparator: \.isNewline).compactMap { line in
+            guard line.first?.isWhitespace == false, line.first != "#",
+                  let end = line.firstRange(of: /:(\s|$)/)?.lowerBound else { return nil }
+            return line[..<end].trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")).lowercased()
         })
     }
 

@@ -55,12 +55,17 @@ public struct SSHRemote: Sendable, Equatable {
         names.contains { $0 == "bitbucket.org" || $0.hasSuffix(".bitbucket.org") }
     }
 
-    func resolved(byConfig output: String) -> SSHRemote? {
+    static func settings(inConfiguration output: String) -> [String: String] {
         var settings: [String: String] = [:]
         for line in GitFailureOutput.lines(of: output) {
             let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
             if parts.count == 2, settings[parts[0]] == nil { settings[parts[0]] = parts[1] }
         }
+        return settings
+    }
+
+    func resolved(byConfig output: String) -> SSHRemote? {
+        let settings = Self.settings(inConfiguration: output)
         guard settings["proxyjump"] == nil, settings["proxycommand"] == nil else { return nil }
         let hostName = settings["hostname"].flatMap { $0.isEmpty ? nil : $0 } ?? host
         let resolvedPort = settings["port"].flatMap(Int.init) ?? port

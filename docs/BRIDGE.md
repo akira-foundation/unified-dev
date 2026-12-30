@@ -706,8 +706,11 @@ search panel, `workspace_archive`, and archive on merge.
   one on a host that is neither GitHub nor Bitbucket, whether or not `gh` is installed or signed in.
   `GitHubHosts` decides that from the remotes before `gh` is asked: a host is GitHub's when its name
   has "github" in it or ends in `.ghe.com`, or when `gh` lists it in `hosts.yml` or in `GH_HOST`. An
-  address git rewrites and an ssh alias are followed first. A GitHub Enterprise host with another name
-  that `gh` was signed out of is not noticed.
+  address that is neither is followed through what git rewrites and what ssh calls an alias. With a
+  GitHub Enterprise token in the app's environment `gh` is asked whatever the host. A list, an account
+  or an alias that cannot be read leaves the archive unchecked, and so does an alias for Bitbucket. A
+  GitHub Enterprise host with another name is not noticed when `gh` was signed out of it, or when `gh`
+  keeps its configuration in a directory only the shell's own files name.
 - **What it costs.** One list of open pull requests per project, every two minutes while a workspace is
   held and every five otherwise, and one more when somebody archives.
 
