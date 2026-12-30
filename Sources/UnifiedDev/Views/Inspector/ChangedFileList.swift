@@ -242,7 +242,8 @@ struct ChangedFileList: View {
             alert: {
                 DiscardAlert.file(
                     file, base: model.workspace.baseBranch,
-                    hasDraft: FileRevert.hasUnsavedEdits(at: fullPath(file.path))
+                    hasDraft: FileRevert.hasUnsavedEdits(at: fullPath(file.path)),
+                    hasComment: model.hasUnsavedComment(on: file)
                 )
             },
             onConfirm: { revert(file) }

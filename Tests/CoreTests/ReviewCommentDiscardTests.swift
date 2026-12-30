@@ -56,4 +56,23 @@ struct ReviewCommentDiscardTests {
             #expect(!question.message.isEmpty)
         }
     }
+
+    @Test("a file holds unsaved comment text only when closing one of its own editors would ask")
+    func fileHoldsCommentText() {
+        let anchor = ReviewCommentAnchor(line: 1, text: "a")
+        let comment = ReviewComment(
+            workspaceID: .new(), filePath: "a.txt", side: .new, anchor: anchor, body: "old"
+        )
+        func isPending(on path: String = "a.txt", drafts: [String: String] = [:], rewrite: String? = nil) -> Bool {
+            ReviewCommentDiscard.isPending(
+                on: path, drafts: drafts, rewrites: rewrite.map { [comment.id: $0] } ?? [:], comments: [comment]
+            )
+        }
+
+        #expect(isPending(drafts: ["a.txt": "this is wrong"]))
+        #expect(isPending(rewrite: "better"))
+        #expect(!isPending())
+        #expect(!isPending(drafts: ["a.txt": " \n"], rewrite: "old"))
+        #expect(!isPending(on: "b.txt", drafts: ["a.txt": "this is wrong"], rewrite: "better"))
+    }
 }

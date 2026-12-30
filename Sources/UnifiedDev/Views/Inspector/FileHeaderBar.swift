@@ -203,7 +203,12 @@ struct FileHeaderBar: View {
     private var discardConfirmation: DiscardConfirmation<Bool> {
         DiscardConfirmation(
             isPresented: $isConfirmingRevert,
-            alert: { DiscardAlert.file(file, base: model.workspace.baseBranch, hasDraft: isDirty) },
+            alert: {
+                DiscardAlert.file(
+                    file, base: model.workspace.baseBranch,
+                    hasDraft: isDirty, hasComment: model.hasUnsavedComment(on: file)
+                )
+            },
             onConfirm: onRevert
         )
     }

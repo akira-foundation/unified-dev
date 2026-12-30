@@ -798,6 +798,11 @@ struct DiffView: View {
                         set: { pendingHunk = $0 ? hunk : nil }
                     ),
                     staged: stagedHunk,
+                    takesComment: {
+                        HunkDiscard.takesComment(
+                            hunks: document.file.hunks, hasComment: model.hasUnsavedComment(on: file)
+                        )
+                    },
                     onAsk: { if let hunk { ask(hunk, in: document.file) } },
                     onRecheck: {
                         if let hunk, refusedHunks[hunk] != nil, !isCheckingHunks { checkHunks(in: document.file) }

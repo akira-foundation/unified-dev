@@ -209,4 +209,13 @@ struct HunkDiscardTests {
             + "the ones shown here. Nothing was discarded. Discard the whole file to put it back the way "
             + "git has it.")
     }
+
+    @Test("an unsaved comment goes with a hunk only when no other hunk keeps the file in the diff")
+    func commentGoesWithTheOnlyHunk() {
+        let hunk = DiffHunk(oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: [])
+
+        #expect(HunkDiscard.takesComment(hunks: [hunk], hasComment: true))
+        #expect(!HunkDiscard.takesComment(hunks: [hunk, hunk], hasComment: true))
+        #expect(!HunkDiscard.takesComment(hunks: [hunk], hasComment: false))
+    }
 }

@@ -9,6 +9,7 @@ struct DiffHunkHeaderView: View {
     var hunk: DiffHunk?
     var isConfirming: Binding<Bool> = .constant(false)
     var staged: HunkDiscard.Staged = .clean
+    var takesComment: () -> Bool
     var onAsk: () -> Void = {}
     var onRecheck: () -> Void = {}
     var onDiscard: () -> Void = {}
@@ -63,7 +64,9 @@ struct DiffHunkHeaderView: View {
         .fixedSize()
         .discardConfirmation(
             isPresented: isConfirming,
-            alert: { hunk.map { DiscardAlert.hunk($0, path: path, staged: staged) } },
+            alert: {
+                hunk.map { DiscardAlert.hunk($0, path: path, staged: staged, takesComment: takesComment()) }
+            },
             onConfirm: onDiscard
         )
     }
