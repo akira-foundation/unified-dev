@@ -3,6 +3,7 @@ import Foundation
 #if DEBUG
 @MainActor
 enum ReviewLandingReport {
+    static var forcedMisses = 0
     private(set) static var isSettled = false
     private static var events: [(at: Date, name: String)]?
 

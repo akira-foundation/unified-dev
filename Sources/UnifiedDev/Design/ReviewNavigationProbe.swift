@@ -13,7 +13,7 @@ enum ReviewNavigationProbe {
             app: app
         )
         await model.refreshChanges()
-        check(model.reviewFiles.count == 8, "navigation fixture did not load its eight files")
+        check(model.reviewFiles.count == 9, "navigation fixture did not load its nine files")
         model.selectedFilePath = "File00.swift"
         FileReview.setShowsAllFiles(true, in: model)
         let host = NSHostingView(rootView: Fixture(model: model))
@@ -35,6 +35,9 @@ enum ReviewNavigationProbe {
             window.setContentSize(NSSize(width: width, height: 600))
             await checkLanding(index: 3, host: host, window: window, check: check)
         }
+        await checkBlankFile(model: model, host: host, window: window, check: check)
+        await checkRepeatedJump(model: model, host: host, window: window, check: check)
+        await checkJumpWithResize(model: model, host: host, window: window, check: check)
         await checkKeyboardScrolling(host: host, window: window, check: check)
         ReviewLandingReport.restart()
         model.selectedFilePath = "File03.swift"
@@ -42,6 +45,9 @@ enum ReviewNavigationProbe {
         await checkLanding(index: 3, host: host, window: window, check: check)
         await checkDefinitionNavigation(model: model, host: host, window: window, check: check)
         await checkSettledDestination(model: model, host: host, window: window, check: check)
+        await checkShortLastFile(model: model, host: host, window: window, check: check)
+        await checkDefinitionWithResize(model: model, host: host, window: window, check: check)
+        await checkForcedMisses(model: model, host: host, window: window, check: check)
         await checkFileTreeRestoration(model: model, check: check)
         check(!window.isVisible && !window.isKeyWindow, "navigation probe activated its window")
         window.contentView = nil
@@ -169,8 +175,8 @@ enum ReviewNavigationProbe {
         } catch { check(false, "could not create the outside-diff fixture: \(error)") }
     }
 
-    private static func checkLanding(index: Int, host: NSView, window: NSWindow,
-                                     check: (Bool, String) -> Void) async {
+    static func checkLanding(index: Int, host: NSView, window: NSWindow,
+                             check: (Bool, String) -> Void) async {
         await settle(window) { hasLanded(index: index, host: host) }
         guard !hasLanded(index: index, host: host) else { return check(true, "") }
         let missed = missedLanding(index: index, host: host)
@@ -199,7 +205,7 @@ enum ReviewNavigationProbe {
         return "it had not arrived 10s after the check gave up"
     }
 
-    private static func hasLanded(index: Int, host: NSView) -> Bool {
+    static func hasLanded(index: Int, host: NSView) -> Bool {
         guard let top = firstLineTop(index: index, host: host) else { return false }
         let header = InspectorLayout.reviewHeaderHeight
         return top >= header - 1 && top <= header + 2 * CodeMetrics.rowHeight
@@ -217,7 +223,7 @@ enum ReviewNavigationProbe {
         return view.subviews.lazy.compactMap { firstLine(index: index, in: $0) }.first
     }
 
-    private static func textViews(in view: NSView) -> [WrappedCodeText.TextView] {
+    static func textViews(in view: NSView) -> [WrappedCodeText.TextView] {
         if let text = view as? WrappedCodeText.TextView { return [text] }
         return view.subviews.flatMap { textViews(in: $0) }
     }
@@ -247,7 +253,7 @@ enum ReviewNavigationProbe {
         return view.subviews.lazy.compactMap { inputView(in: $0) }.first
     }
 
-    private static func scrollView(in view: NSView) -> NSScrollView? {
+    static func scrollView(in view: NSView) -> NSScrollView? {
         if let scroll = view as? NSScrollView { return scroll }
         return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
     }
@@ -259,7 +265,7 @@ enum ReviewNavigationProbe {
         }
     }
 
-    private static func settle(_ window: NSWindow, until done: () -> Bool) async {
+    static func settle(_ window: NSWindow, until done: () -> Bool) async {
         await settle(window)
         let hang = Date.now.addingTimeInterval(30)
         var settledAt: Date?

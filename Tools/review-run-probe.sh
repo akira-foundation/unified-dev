@@ -91,6 +91,7 @@ for index in range(8):
         f'let file{index}Line{line} = "' + ('wrapped text ' * (index + 4)) + '"\n'
         for line in range(30 + index * 7)
     ))
+(navigation / 'File08.swift').write_text('let file8Line0 = "short"\nlet file8Line1 = "short"\n')
 try:
     subprocess.run(
         ['open', '-g', '-n', '-W', '-a', str(pathlib.Path(binary).parents[2]),

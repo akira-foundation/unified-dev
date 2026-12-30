@@ -7,6 +7,8 @@ struct AllFilesReviewView: View {
     let navigationRevision: Int
     @State private var pendingDestination: String?
     @State private var landing = ReviewLanding()
+    @State private var anchors = ReviewLandingAnchors()
+    @State private var visibleRectCorrection: ReviewVisibleRectCorrection?
     @State private var settleTask: Task<Void, Never>?
     @State private var layoutRevision = 0
     @State private var destinationPrepared = false
@@ -36,10 +38,9 @@ struct AllFilesReviewView: View {
                                         if model.selectedFilePath != file.path { model.selectedFilePath = file.path }
                                     },
                                     navigationTarget: pendingDestination == file.path,
-                                    onNavigationLayout: { landed in
+                                    onNavigationLayout: {
                                         guard pendingDestination == file.path else { return }
-                                        landing.observe(landed: landed)
-                                        reportLanding(landed ? "seen in place" : "seen elsewhere")
+                                        reportLanding("seen \(sight(of: file.path))")
                                         follow(file.path, using: reader)
                                     },
                                     onPrepared: {
@@ -62,6 +63,7 @@ struct AllFilesReviewView: View {
                             }
                         }
                         .coordinateSpace(.named(ReviewDocument.space))
+                        .environment(\.reviewLandingAnchors, anchors)
                         .background {
                             ReviewNavigationInput(armed: pendingDestination != nil) {
                                 pendingDestination = nil
@@ -69,7 +71,7 @@ struct AllFilesReviewView: View {
                         }
                     }
                     .defaultScrollAnchor(.topLeading)
-                    .publishesReviewVisibleRect()
+                    .publishesReviewVisibleRect(correctedTo: visibleRectCorrection)
                     .onScrollPhaseChange { _, phase in
                         if phase == .tracking || phase == .interacting || phase == .decelerating {
                             pendingDestination = nil
@@ -107,7 +109,7 @@ struct AllFilesReviewView: View {
                     }
                     .onChange(of: geometry.size.width) { _, _ in
                         guard let path = pendingDestination else { return }
-                        landing.reopen()
+                        landing.begin()
                         reportLanding("new width")
                         follow(path, using: reader)
                     }
@@ -140,9 +142,9 @@ struct AllFilesReviewView: View {
         #endif
     }
 
-    private func reportLanding(_ event: String) {
+    private func reportLanding(_ event: @autoclosure () -> String) {
         #if DEBUG
-        ReviewLandingReport.report(event, isSettled: landing.isSettled)
+        ReviewLandingReport.report(event(), isSettled: landing.isSettled)
         #endif
     }
 
@@ -155,24 +157,80 @@ struct AllFilesReviewView: View {
     private func restartSettleTimer(using reader: ScrollViewProxy) {
         settleTask?.cancel()
         settleTask = Task {
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            let retries = landing.quietPeriodElapsed()
-            reportLanding(retries ? "retry \(landing.retries)" : "settled after \(landing.retries) retries")
-            guard retries, let path = pendingDestination else { return }
-            destinationPrepared = false
-            if let first = model.reviewFiles.first?.path { reader.scrollTo(first, anchor: .top) }
-            try? await Task.sleep(for: .milliseconds(50))
-            guard !Task.isCancelled, pendingDestination == path else { return }
-            scroll(to: path, using: reader)
-            restartSettleTimer(using: reader)
+            let missed = landing.missedPeriod
+            try? await Task.sleep(for: missed)
+            guard !Task.isCancelled, let path = pendingDestination else { return }
+            redrawUndrawnBlocks()
+            if sight(of: path) != .missed {
+                try? await Task.sleep(for: ReviewLanding.quietPeriod - missed)
+                guard !Task.isCancelled, pendingDestination == path else { return }
+                redrawUndrawnBlocks()
+            }
+            await take(landing.quietPeriodElapsed(sight(of: path)), towards: path, using: reader)
         }
     }
 
-    private func scroll(to path: String, using reader: ScrollViewProxy) {
+    private func take(_ step: ReviewLanding.Step, towards path: String, using reader: ScrollViewProxy) async {
+        switch step {
+        case .settle:
+            return reportLanding("settled after \(landing.retries) retries")
+        case .wait:
+            return restartSettleTimer(using: reader)
+        case .jumpAgain, .startOver:
+            reportLanding("retry \(landing.retries)")
+        }
+        if let definition = definitionID(in: path), anchors.centre(.line(definition)) {
+            return restartSettleTimer(using: reader)
+        }
+        leave(path, using: reader)
+        if step == .startOver {
+            try? await Task.sleep(for: .milliseconds(50))
+        } else {
+            await Task.yield()
+        }
+        guard !Task.isCancelled, pendingDestination == path else { return }
+        scroll(to: path, using: reader)
+        restartSettleTimer(using: reader)
+    }
+
+    private func redrawUndrawnBlocks() {
+        guard let rect = anchors.rectOverUndrawnBlock else { return }
+        visibleRectCorrection = ReviewVisibleRectCorrection(
+            rect: rect, revision: (visibleRectCorrection?.revision ?? 0) + 1
+        )
+        reportLanding("blocks redrawn")
+    }
+
+    private func leave(_ path: String, using reader: ScrollViewProxy) {
+        destinationPrepared = false
+        if let detour = ReviewLanding.detour(from: path, in: model.reviewFiles.map(\.path)) {
+            reader.scrollTo(detour, anchor: .top)
+        }
+    }
+
+    private func reachableDefinition(in path: String) -> String? {
+        guard let definition = definitionID(in: path) else { return nil }
+        return destinationPrepared || anchors.isPresent(.line(definition)) ? definition : nil
+    }
+
+    private func sight(of path: String) -> ReviewLanding.Sight {
+        #if DEBUG
+        if landing.retries < ReviewLandingReport.forcedMisses { return .missed }
+        #endif
+        if let definition = reachableDefinition(in: path) {
+            return anchors.sight(of: .line(definition))
+        }
+        return anchors.sight(of: .file(path))
+    }
+
+    private func definitionID(in path: String) -> String? {
         let absolute = (model.workspace.path as NSString).appendingPathComponent(path)
-        if destinationPrepared, let destination = SourceEditorState.file(absolute).diffRequest {
-            reader.scrollTo("\(path):definition:\(destination.line)", anchor: .center)
+        return SourceEditorState.file(absolute).diffRequest.map { "\(path):definition:\($0.line)" }
+    }
+
+    private func scroll(to path: String, using reader: ScrollViewProxy) {
+        if let definition = reachableDefinition(in: path) {
+            reader.scrollTo(definition, anchor: .center)
         } else {
             reader.scrollTo(path, anchor: .top)
         }

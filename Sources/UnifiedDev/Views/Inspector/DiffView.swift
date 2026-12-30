@@ -9,7 +9,7 @@ struct DiffView: View {
     let isCollapsed: Bool
     var onScrollFocus: (() -> Void)?
     let navigationTarget: Bool
-    var onNavigationLayout: ((Bool) -> Void)?
+    var onNavigationLayout: (() -> Void)?
     var onPrepared: (() -> Void)?
     var onToggleCollapsed: (() -> Void)?
 
@@ -84,7 +84,7 @@ struct DiffView: View {
         model: WorkspaceModel, file: ChangedFile, embeddedWidth: CGFloat? = nil,
         defersDistantBlocks: Bool = false, isCollapsed: Bool = false,
         onScrollFocus: (() -> Void)? = nil, navigationTarget: Bool = false,
-        onNavigationLayout: ((Bool) -> Void)? = nil, onPrepared: (() -> Void)? = nil,
+        onNavigationLayout: (() -> Void)? = nil, onPrepared: (() -> Void)? = nil,
         onToggleCollapsed: (() -> Void)? = nil
     ) {
         self.model = model
@@ -197,12 +197,17 @@ struct DiffView: View {
                 Section {
                     if !isCollapsed {
                         fileContent
+                            .environment(\.isReviewDestination, navigationTarget)
+                            .background(alignment: .top) {
+                                if navigationTarget {
+                                    ReviewLandingAnchor(kind: .file(file.path), isLoading: isAwaitingContent)
+                                        .frame(height: 1)
+                                }
+                            }
                             .onGeometryChange(for: CGRect?.self) { proxy in
                                 tracksFile ? proxy.frame(in: .scrollView(axis: .vertical)) : nil
                             } action: { frame in
-                                if let frame {
-                                    onNavigationLayout?(abs(frame.minY - InspectorLayout.reviewHeaderHeight) <= 1)
-                                }
+                                if frame != nil { onNavigationLayout?() }
                             }
                             .onGeometryChange(for: Bool.self) { proxy in
                                 let frame = proxy.frame(in: .scrollView(axis: .vertical))
@@ -215,6 +220,11 @@ struct DiffView: View {
                     }
                 } header: {
                     fileHeader
+                        .background(alignment: .bottom) {
+                            if navigationTarget, isCollapsed {
+                                ReviewLandingAnchor(kind: .file(file.path)).frame(height: 1)
+                            }
+                        }
                         .onGeometryChange(for: Bool.self) { proxy in
                             let frame = proxy.frame(in: .scrollView(axis: .vertical))
                             return isCollapsed && frame.minY <= 0 && frame.maxY > 0
@@ -265,7 +275,7 @@ struct DiffView: View {
                 phase = .loading
                 presented = nil
             }
-            if navigationTarget { onNavigationLayout?(false) }
+            if navigationTarget { onNavigationLayout?() }
         }
         .alert(
             revertAlert?.title ?? "",
@@ -284,6 +294,15 @@ struct DiffView: View {
             case .lines:
                 closeEdit()
             }
+        }
+    }
+
+    private var isAwaitingContent: Bool {
+        guard mode == .diff else { return false }
+        switch phase {
+        case .loading: return true
+        case .ready: return wrappedPresentation == nil
+        case .notice, .gated, .image: return false
         }
     }
 
@@ -636,11 +655,14 @@ struct DiffView: View {
                                 rowView(row, document: prepared.document, width: prepared.width)
                             }
                         }
+                        .background {
+                            if tracksRow { ReviewLandingAnchor(kind: .line(diffDestinationID(row))) }
+                        }
                         .id(diffDestinationID(row))
                         .onGeometryChange(for: CGRect?.self) { proxy in
                             tracksRow ? proxy.frame(in: .scrollView(axis: .vertical)) : nil
                         } action: { frame in
-                            if frame != nil { onNavigationLayout?(true) }
+                            if frame != nil { onNavigationLayout?() }
                         }
                     }
                 }
