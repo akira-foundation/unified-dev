@@ -43,6 +43,7 @@ struct ReviewLandingTests {
         }
         #expect(landing.isSettled)
         #expect(attempts == ReviewLanding.retryLimit)
+        #expect(landing.retries == attempts)
     }
 
     @Test("a new jump forgets the previous destination's landing and retries")

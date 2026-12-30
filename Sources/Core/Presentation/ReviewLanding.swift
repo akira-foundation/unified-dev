@@ -5,7 +5,7 @@ public struct ReviewLanding: Equatable, Sendable {
 
     public private(set) var isSettled = false
     private var landed = false
-    private var retries = 0
+    public private(set) var retries = 0
 
     public init() {}
 
