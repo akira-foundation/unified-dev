@@ -231,6 +231,7 @@ extension AppModel {
     }
 
     private func stopWaitingToArchive(_ workspace: Workspace) async {
+        mergeArchiveWaits.noteUnsavedText([], in: workspace.id)
         try? await store?.stopWaitingToArchive(workspaceID: workspace.id)
         await readPullRequestRecord(of: workspace.id)
     }

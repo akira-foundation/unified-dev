@@ -153,8 +153,10 @@ public struct ArchiveRequest: Identifiable, Sendable, Equatable {
     func askingWithoutPullRequests(report fresh: WorkspaceSafetyReport?) -> ArchiveRequest {
         var unchecked = hazards
         unchecked.arePullRequestsUnchecked = true
+        var next = fresh ?? report
+        next.archiveScriptHasRun = report.archiveScriptHasRun || next.archiveScriptHasRun
         return ArchiveRequest(
-            workspace: workspace, report: fresh ?? report, deleteBranch: deleteBranch,
+            workspace: workspace, report: next, deleteBranch: deleteBranch,
             problem: fresh == nil ? problem ?? Self.uncheckedOnConfirming : problem,
             hazards: unchecked, stoppedCommands: stoppedCommands
         )

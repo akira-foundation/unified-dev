@@ -592,6 +592,7 @@ public struct WorkspaceManager: Sendable {
         mergedPullRequestHead: String? = nil,
         shown: WorkspaceSafetyReport? = nil,
         shownUnsavedFiles: [String]? = nil,
+        archiveScriptHasRun: Bool = false,
         archiveScriptTimeout: Duration = WorkspaceManager.archiveScriptTimeout
     ) async throws -> ArchiveKeptBranch? {
         guard workspace.state == .active else { return nil }
@@ -607,7 +608,7 @@ public struct WorkspaceManager: Sendable {
         )
 
         let accepted = force ? shown : WorkspaceSafetyReport()
-        let scriptHadRun = accepted?.archiveScriptHasRun ?? false
+        let scriptHadRun = archiveScriptHasRun || accepted?.archiveScriptHasRun == true
         func measure(scriptHasRun: Bool) async throws -> WorkspaceSafetyReport {
             var measured = try await safetyReport(
                 workspace: workspace, repo: repo, mergedPullRequestHead: mergedPullRequestHead
