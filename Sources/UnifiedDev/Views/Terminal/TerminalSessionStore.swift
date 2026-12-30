@@ -58,22 +58,13 @@ final class TerminalSessionStore {
         defer { terminals[id] = nil }
 
         guard view.process?.running == true else { return }
-        let pid = view.process?.shellPid ?? 0
+        let shell = view.shell
+        view.hangUp()
 
-        view.willStop()
-        hangUp(on: view)
-        view.shutdown()
-
-        guard pid > 0 else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(500))
-            killpg(pid, SIGKILL)
+            shell?.finish()
         }
-    }
-
-    private func hangUp(on view: AppTerminalView) {
-        signal(SIGHUP, toGroupOf: view)
-        signal(SIGTERM, toGroupOf: view)
     }
 
     private var closedPanes: Set<String> = []
@@ -580,20 +571,10 @@ final class TerminalSessionStore {
         let live = views.filter { $0.process?.running == true }
         guard !live.isEmpty else { return }
 
-        for view in live {
-            view.willStop()
-            hangUp(on: view)
-            view.shutdown()
-        }
+        for view in live { view.hangUp() }
 
         try? await Task.sleep(for: .milliseconds(250))
 
-        for view in live { signal(SIGKILL, toGroupOf: view) }
-    }
-
-    private func signal(_ number: Int32, toGroupOf view: AppTerminalView) {
-        let pid = view.process?.shellPid ?? 0
-        guard pid > 0 else { return }
-        killpg(pid, number)
+        for view in live { view.shell?.finish() }
     }
 }

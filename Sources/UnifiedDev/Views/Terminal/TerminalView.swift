@@ -53,6 +53,8 @@ final class AppTerminalView: LocalProcessTerminalView {
 
     private var isStopping = false
 
+    private(set) var shell: TerminalShell?
+
     var onFocus: (@MainActor () -> Void)?
 
     var onExit: (@MainActor (TerminalExit) -> Void)?
@@ -140,19 +142,28 @@ final class AppTerminalView: LocalProcessTerminalView {
             execName: launch.execName,
             currentDirectory: launch.directory
         )
+        shell = process.shellPid > 0 ? TerminalShell(pid: process.shellPid) : nil
     }
 
     func willStop() {
         isStopping = true
     }
 
+    func hangUp() {
+        isStopping = true
+        shell?.hangUp()
+        terminate()
+    }
+
     func shutdown() {
         isStopping = true
         guard process.running else { return }
         terminate()
+        shell?.collect()
     }
 
     fileprivate func handleProcessExit(_ status: Int32?) {
+        shell?.collect()
         guard !hasExited else { return }
         hasExited = true
         guard !isStopping else { return }
