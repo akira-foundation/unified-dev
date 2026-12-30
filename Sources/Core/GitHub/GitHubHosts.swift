@@ -21,8 +21,8 @@ enum GitHubHosts {
 
         let reached = try await addressed(in: repoPath)
         if reached.contains(where: { isNamedGitHub($0) || known.contains($0) }) { return true }
-        if reached.subtracting(written.map { $0.lowercased() }).contains(where: { SSHRemote(host: $0).isBitbucket }) {
-            throw GitHubError("A remote reaches Bitbucket through another address")
+        guard !reached.contains(where: { SSHRemote(host: $0).isBitbucket }) else {
+            throw GitHubError("A remote is on Bitbucket, and the project was not read as a Bitbucket one")
         }
         return false
     }

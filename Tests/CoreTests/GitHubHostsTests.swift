@@ -89,6 +89,14 @@ struct GitHubHostsTests {
         #expect(try await check("git@Team:akira/app.git", alias: ["Team": host]) { Self.open } == .unchecked)
     }
 
+    @Test("a Bitbucket remote is unchecked, beside another host or at an address the app does not know")
+    func bitbucketRemote() async throws {
+        #expect(try await check("ssh://git@altssh.bitbucket.org:443/akira/app.git") { Self.open } == .unchecked)
+        #expect(try await check("https://gitlab.com/akira/app.git", gh: { Self.open }) {
+            try await $0.git(["remote", "add", "team", "git@bitbucket.org:akira/app.git"])
+        } == .unchecked)
+    }
+
     @Test("ssh is asked with the user, the case and the port the remote is written with", arguments: [
         ("git@GHE-Work:akira/app.git", "git@GHE-Work"), ("work:akira/app.git", "work"),
         ("ssh://git@work:2222/akira/app.git", "ssh://git@work:2222"), ("ssh://work/akira/app.git", "work"),
@@ -109,15 +117,22 @@ struct GitHubHostsTests {
 
     @Test("an account that cannot be read, or a list that cannot, is an error and not an unknown host")
     func unreadable() async throws {
-        let directory = URL(filePath: TestScratch.unique("gh"))
-        try FileManager.default.createDirectory(at: directory.appending(path: "hosts.yml"), withIntermediateDirectories: true)
-        for login in [GitHubLogin.unresolved(directory: directory), .profile(ProfileID("tests"), directory: directory)] {
-            await #expect(throws: (any Error).self) {
-                try await GitHub.$login.withValue(login) {
-                    try await GitHubHosts.serve(anyOf: ["https://code.acme.com/akira/app.git"], in: "/", environment: [:])
-                }
+        let fixture = try await OpenPullRequestFixture()
+        defer { fixture.cleanUp() }
+        let remote = "https://code.acme.com/akira/app.git"
+        try await fixture.git(["remote", "set-url", "origin", remote])
+        let readable = try #require(try login(hosts: "github.com:\n").directory)
+        let broken = URL(filePath: TestScratch.unique("gh"))
+        try FileManager.default.createDirectory(at: broken.appending(path: "hosts.yml"), withIntermediateDirectories: true)
+        func serves(_ login: GitHubLogin) async throws -> Bool {
+            try await GitHub.$login.withValue(login) {
+                try await GitHubHosts.serve(anyOf: [remote], in: fixture.repo.path, environment: [:])
             }
         }
+
+        #expect(try await !serves(.profile(ProfileID("tests"), directory: readable)))
+        await #expect(throws: GitHubError.self) { try await serves(.unresolved(directory: readable)) }
+        await #expect(throws: CocoaError.self) { try await serves(.profile(ProfileID("tests"), directory: broken)) }
     }
 
     @Test("GH_HOST and an enterprise token name a host gh can answer about", arguments: [
