@@ -129,6 +129,7 @@ enum ArchiveFailureProbe {
             failures += try await checkDraftsWhileLoading(in: model, store: store)
             failures += try await checkBridge(app: app, store: store, root: root)
             failures += try await checkQuestions(app: app, store: store, root: root, window: window)
+            failures += try await checkAddressField(app: app, store: store, root: root, window: window)
             harness.write(.object([
                 "passed": .bool(failures.isEmpty), "failures": .strings(failures),
                 "observations": .integer(observations), "departures": .integer(departures),
