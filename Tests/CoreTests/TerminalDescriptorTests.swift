@@ -5,6 +5,25 @@ import Testing
 
 @Suite("A terminal starts with its own three descriptors and none of the app's", .tags(.subprocess))
 struct TerminalDescriptorTests {
+    private final class Opener: Sendable {
+        private let opened = Atomic(false)
+        private let finished = Atomic(false)
+
+        var hasOpened: Bool { opened.load(ordering: .relaxed) }
+
+        func start() {
+            Thread.detachNewThread { [self] in
+                while !finished.load(ordering: .relaxed) {
+                    let descriptors = (0..<16).map { _ in Darwin.open("/dev/null", O_RDONLY) }
+                    opened.store(true, ordering: .relaxed)
+                    for descriptor in descriptors where descriptor >= 0 { close(descriptor) }
+                }
+            }
+        }
+
+        func finish() { finished.store(true, ordering: .relaxed) }
+    }
+
     private static let standard: Set<Int32> = [STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO]
 
     private static func program() throws -> PseudoTerminalChild {
@@ -49,25 +68,16 @@ struct TerminalDescriptorTests {
 
     @Test("a descriptor opened on another thread during the launch is not inherited either", .timeLimit(.minutes(2)))
     func aDescriptorOpenedMeanwhileIsNotInherited() async throws {
-        let isOpening = Atomic(false)
-        let isFinished = Atomic(false)
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask {
-                while !isFinished.load(ordering: .relaxed) {
-                    let opened = (0..<16).map { _ in Darwin.open("/dev/null", O_RDONLY) }
-                    isOpening.store(true, ordering: .relaxed)
-                    await Task.yield()
-                    for descriptor in opened where descriptor >= 0 { close(descriptor) }
-                }
-            }
-            defer { isFinished.store(true, ordering: .relaxed) }
-            while !isOpening.load(ordering: .relaxed) { try await Task.sleep(for: .milliseconds(1)) }
-            for _ in 0..<25 {
-                let terminal = try TerminalDescriptors.withheld { try Self.program() }
-                defer { terminal.stop() }
-                #expect(try await terminal.firstOutput() == "ready")
-                #expect(HeldDescriptors.all(of: terminal.pid) == Self.standard)
-            }
+        let opener = Opener()
+        opener.start()
+        defer { opener.finish() }
+        while !opener.hasOpened { try await Task.sleep(for: .milliseconds(1)) }
+
+        for _ in 0..<25 {
+            let terminal = try TerminalDescriptors.withheld { try Self.program() }
+            defer { terminal.stop() }
+            #expect(try await terminal.firstOutput() == "ready")
+            #expect(HeldDescriptors.all(of: terminal.pid) == Self.standard)
         }
     }
 
