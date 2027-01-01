@@ -89,7 +89,7 @@ extension AppModel {
             BrowserFillTool(browser),
             BrowserPressTool(browser),
             BrowserWaitTool(browser),
-            WorkspaceArchiveTool { [weak self] order in
+            WorkspaceArchiveTool(unsavedText: unsavedText) { [weak self] order in
                 guard let self else { return .refused("Unified Dev is still starting up.") }
                 return await self.archiveWorkspaceForBridge(order)
             },

@@ -144,20 +144,23 @@ extension AppModel {
     }
 
     func archiveOnceSettled(_ workspace: Workspace, announces: Bool) async {
-        guard let store, let repo = repo(for: workspace), !isArchiving(workspace.id),
+        guard let store, let manager, let repo = repo(for: workspace), !isArchiving(workspace.id),
               pullRequestRecords[workspace.id] != nil,
               settlingMergeIDs.insert(workspace.id).inserted else { return }
         defer { settlingMergeIDs.remove(workspace.id) }
 
         let pullRequests = await checkOpenPullRequests(of: workspace)
         let isCommandRunning = await isRunningCommand(in: workspace.id)
+        let unsavedFiles = await manager.unsavedFiles(in: workspace)
+        mergeArchiveWaits.noteUnsavedText(unsavedFiles, in: workspace.id)
         guard let record = pullRequestRecords[workspace.id] else { return }
         switch MergeArchiveSettlement.decide(
             record,
             workspaceBranch: workspaces.first { $0.id == workspace.id }?.branch ?? workspace.branch,
             isEnabled: SettingsLoader.load(repo: repo.path).archiveOnMerge,
             pullRequests: pullRequests,
-            isBusy: isAgentMidTurn(workspace) || isCommandRunning
+            isBusy: isAgentMidTurn(workspace) || isCommandRunning,
+            unsavedFiles: unsavedFiles
         ) {
         case .notWaiting:
             return
@@ -166,6 +169,8 @@ extension AppModel {
         case .keepWaiting:
             guard announces, let message = pullRequests.noticeAfterMerging(workspace.name) else { return }
             notice = Notice(message: message, tone: .information)
+        case .waitForUnsavedText(let files):
+            noticeUnsavedText(files, holding: workspace)
         case .archive(let merge):
             await archiveMerged(workspace, mergedHead: merge.head, announces: announces, store: store)
         }
@@ -196,12 +201,28 @@ extension AppModel {
     private func holdArchiveOnMerge(
         _ workspace: Workspace, because reason: String, announces: Bool
     ) async {
-        let open = archiveBlockers(of: workspace.id)
-        guard MergeArchiveSettlement.isWorthRetrying(reason, openPullRequests: open) else {
+        let unsavedFiles = await manager?.unsavedFiles(in: workspace) ?? []
+        let settings = repo(for: workspace).map { SettingsLoader.load(repo: $0.path) }
+        guard MergeArchiveSettlement.isWorthRetrying(
+            reason, openPullRequests: archiveBlockers(of: workspace.id), unsavedFiles: unsavedFiles,
+            hasArchiveScript: settings?.archiveScript != nil || settings?.scriptFiles[.archive] != nil
+        ) else {
             await giveUpArchiveOnMerge(workspace, because: reason)
             return
         }
+        guard unsavedFiles.isEmpty else {
+            noticeUnsavedText(unsavedFiles, holding: workspace)
+            return
+        }
         if announces { refuseArchiveOnMerge(workspace, because: reason) }
+    }
+
+    private func noticeUnsavedText(_ files: [String], holding workspace: Workspace) {
+        guard mergeArchiveWaits.announceUnsavedText(in: workspace.id) else { return }
+        notice = Notice(
+            message: UnsavedText.noticeAfterMerging(workspace.name, files: files), tone: .information,
+            dismissal: .untilDismissed
+        )
     }
 
     private func giveUpArchiveOnMerge(_ workspace: Workspace, because reason: String) async {
@@ -210,6 +231,7 @@ extension AppModel {
     }
 
     private func stopWaitingToArchive(_ workspace: Workspace) async {
+        mergeArchiveWaits.noteUnsavedText([], in: workspace.id)
         try? await store?.stopWaitingToArchive(workspaceID: workspace.id)
         await readPullRequestRecord(of: workspace.id)
     }

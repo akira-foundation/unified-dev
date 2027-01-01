@@ -96,7 +96,10 @@ extension AppModel {
         )
 
         play(
-            ArchiveSequence.opening(workspace, hazards: hazards, allowsConfirmation: allowsConfirmation),
+            ArchiveSequence.opening(
+                workspace, hazards: hazards, unsavedFiles: await manager.unsavedFiles(in: workspace),
+                allowsConfirmation: allowsConfirmation
+            ),
             present: presentConfirmation
         )
 
@@ -120,7 +123,8 @@ extension AppModel {
             )
             hazards.isAgentMidTurn = isAgentMidTurn(workspace)
             check = .couldNotCheck(
-                problem: "Unified Dev could not check this workspace for unsaved work. \(trouble.sentence)"
+                problem: "Unified Dev could not check this workspace for unsaved work. \(trouble.sentence)",
+                unsavedFiles: await manager.unsavedFiles(in: workspace)
             )
         }
 
@@ -264,6 +268,8 @@ extension AppModel {
             force: true,
             report: request.reportForArchiving(fresh: fresh),
             shown: request.lossesShown(fresh: fresh),
+            shownUnsavedFiles: request.report.unsavedFiles,
+            archiveScriptHasRun: request.report.archiveScriptHasRun,
             hazards: request.hazards,
             alreadyStopped: request.stoppedCommands,
             presentConfirmation: presentConfirmation
@@ -333,6 +339,8 @@ extension AppModel {
         force: Bool,
         report: WorkspaceSafetyReport?,
         shown: WorkspaceSafetyReport?,
+        shownUnsavedFiles: [String]? = nil,
+        archiveScriptHasRun: Bool = false,
         hazards: ArchiveHazards,
         alreadyStopped: [Subagent] = [],
         allowsConfirmation: Bool = true,
@@ -372,8 +380,11 @@ extension AppModel {
                 deleteBranch: deleteBranch,
                 force: force,
                 mergedPullRequestHead: hazards.mergedPullRequestHead,
-                shown: shown
+                shown: shown,
+                shownUnsavedFiles: shownUnsavedFiles,
+                archiveScriptHasRun: archiveScriptHasRun
             )
+            FileRevert.discardDrafts(in: workspace.path)
             _ = try? await store?.cancelQueuedCanvasComments(workspaceID: workspace.id)
             moveWindow(from: workspace.id, at: .archived)
             await TerminalSessionStore.shared.discard(workspaceID: workspace.id)
