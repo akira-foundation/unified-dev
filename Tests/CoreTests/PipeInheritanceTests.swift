@@ -16,12 +16,13 @@ struct PipeInheritanceTests {
     func anAgentSeesItsInputClose() async throws {
         let agent = StreamingProcess(executable: "/bin/cat", arguments: [])
         try agent.start()
-        let neighbour = try InheritingChild(sleepingFor: 30)
+        let neighbour = try InheritingChild(sleepingFor: 3_600)
         defer { neighbour.stop() }
+        try await neighbour.startsItsProgram()
 
-        let closedAt = ContinuousClock.now
         agent.closeStdin()
-        #expect(await agent.exitStatus == 0)
-        #expect(ContinuousClock.now - closedAt < .seconds(20))
+        let status = await withTaskCancellationHandler { await agent.exitStatus } onCancel: { agent.kill() }
+        #expect(status == 0)
+        #expect(neighbour.isRunningItsProgram)
     }
 }
