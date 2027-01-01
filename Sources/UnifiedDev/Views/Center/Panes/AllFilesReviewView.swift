@@ -10,6 +10,7 @@ struct AllFilesReviewView: View {
     @State private var anchors = ReviewLandingAnchors()
     @State private var visibleRectCorrection: ReviewVisibleRectCorrection?
     @State private var settleTask: Task<Void, Never>?
+    @State private var alignTask: Task<Void, Never>?
     @State private var layoutRevision = 0
     @State private var destinationPrepared = false
     @State private var collapsedPaths: Set<String> = []
@@ -109,6 +110,7 @@ struct AllFilesReviewView: View {
                     }
                     .onChange(of: geometry.size.width) { _, _ in
                         guard let path = pendingDestination else { return }
+                        destinationPrepared = false
                         landing.begin()
                         reportLanding("new width")
                         follow(path, using: reader)
@@ -125,7 +127,11 @@ struct AllFilesReviewView: View {
                         lastViewed = viewed
                         reportFold()
                     }
-                    .onDisappear { settleTask?.cancel() }
+                    .onDisappear {
+                        settleTask?.cancel()
+                        alignTask?.cancel()
+                        landing.stopWatch()
+                    }
                 }
             }
         }
@@ -150,18 +156,34 @@ struct AllFilesReviewView: View {
 
     private func follow(_ path: String, using reader: ScrollViewProxy) {
         guard !landing.isSettled else { return }
-        scroll(to: path, using: reader)
-        restartSettleTimer(using: reader)
+        let seen = sight(of: path)
+        switch landing.follow(seen, isMeasured: anchors.isPresent(destination(in: path))) {
+        case .ignore: break
+        case .align: alignSoon(path)
+        case .jump: scroll(to: path, using: reader)
+        }
+        if landing.needsWatch(after: seen) { restartSettleTimer(using: reader) }
+    }
+
+    private func alignSoon(_ path: String) {
+        alignTask?.cancel()
+        alignTask = Task {
+            guard !Task.isCancelled, pendingDestination == path,
+                  landing.follow(sight(of: path), isMeasured: true) == .align else { return }
+            _ = anchors.align(destination(in: path))
+        }
     }
 
     private func restartSettleTimer(using reader: ScrollViewProxy) {
         settleTask?.cancel()
+        landing.startWatch()
         settleTask = Task {
             let missed = landing.missedPeriod
             try? await Task.sleep(for: missed)
             guard !Task.isCancelled, let path = pendingDestination else { return }
             redrawUndrawnBlocks()
             if sight(of: path) != .missed {
+                landing.rest()
                 try? await Task.sleep(for: ReviewLanding.quietPeriod - missed)
                 guard !Task.isCancelled, pendingDestination == path else { return }
                 redrawUndrawnBlocks()
@@ -179,9 +201,10 @@ struct AllFilesReviewView: View {
         case .jumpAgain, .startOver:
             reportLanding("retry \(landing.retries)")
         }
-        if let definition = definitionID(in: path), anchors.centre(.line(definition)) {
+        if let definition = definitionID(in: path), anchors.align(.line(definition)) {
             return restartSettleTimer(using: reader)
         }
+        landing.leave()
         leave(path, using: reader)
         if step == .startOver {
             try? await Task.sleep(for: .milliseconds(50))
@@ -217,10 +240,11 @@ struct AllFilesReviewView: View {
         #if DEBUG
         if landing.retries < ReviewLandingReport.forcedMisses { return .missed }
         #endif
-        if let definition = reachableDefinition(in: path) {
-            return anchors.sight(of: .line(definition))
-        }
-        return anchors.sight(of: .file(path))
+        return anchors.sight(of: destination(in: path))
+    }
+
+    private func destination(in path: String) -> ReviewLandingAnchor.Kind {
+        reachableDefinition(in: path).map { .line($0) } ?? .file(path)
     }
 
     private func definitionID(in path: String) -> String? {

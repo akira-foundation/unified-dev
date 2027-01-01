@@ -109,4 +109,113 @@ struct ReviewLandingTests {
         #expect(waits.prefix(2).allSatisfy { $0 <= .milliseconds(100) })
         #expect(waits.dropFirst(2).allSatisfy { $0 == ReviewLanding.quietPeriod })
     }
+
+    @Test("a review that reports a miss on every layout still reaches each deadline and runs out of retries")
+    func endlessMissesDoNotPostponeTheDeadline() {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        var deadlines = 0
+        while !landing.isSettled, deadlines < 100 {
+            for _ in 0..<2_000 {
+                #expect(landing.follow(.missed, isMeasured: true) == .align)
+                #expect(!landing.needsWatch(after: .missed))
+            }
+            deadlines += 1
+            let step = landing.quietPeriodElapsed(.missed)
+            guard step != .settle else { continue }
+            landing.leave()
+            landing.startWatch()
+        }
+        #expect(deadlines == ReviewLanding.retryLimit + 1)
+        #expect(!landing.needsWatch(after: .missed))
+    }
+
+    @Test("a miss is scrolled to by name only while nothing has measured where the file is")
+    func followsByMeasureWhenItCan() {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        #expect(landing.follow(.missed, isMeasured: true) == .align)
+        #expect(landing.follow(.missed, isMeasured: false) == .jump)
+    }
+
+    @Test("a layout change leaves a file already in place alone", arguments: [
+        ReviewLanding.Sight.landed, .loading, .undrawn,
+    ])
+    func followIgnoresAFileInPlace(sight: ReviewLanding.Sight) {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        #expect(landing.follow(sight, isMeasured: true) == .ignore)
+        #expect(!landing.needsWatch(after: sight))
+    }
+
+    @Test("a retry on its way back from another file is not cut short by what the layout reports")
+    func leavingIsNotInterrupted() {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        _ = landing.quietPeriodElapsed(.missed)
+        landing.leave()
+        landing.reopen()
+        #expect(landing.follow(.missed, isMeasured: false) == .ignore)
+        #expect(!landing.needsWatch(after: .missed))
+        landing.startWatch()
+        #expect(landing.follow(.missed, isMeasured: false) == .jump)
+    }
+
+    @Test("a file that moves away after landing is watched again at once")
+    func restingReviewWatchesAgain() {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        landing.rest()
+        for sight in [ReviewLanding.Sight.loading, .undrawn] {
+            #expect(!landing.needsWatch(after: sight))
+            #expect(landing.follow(sight, isMeasured: true) == .ignore)
+        }
+        #expect(landing.needsWatch(after: .missed))
+        #expect(landing.follow(.missed, isMeasured: true) == .align)
+        landing.startWatch()
+        #expect(!landing.needsWatch(after: .missed))
+    }
+
+    @Test("a layout still moving around a file in place puts off settling without moving the file")
+    func settlingWaitsForTheLayoutToStop() {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        #expect(!landing.needsWatch(after: .landed))
+        landing.rest()
+        #expect(landing.needsWatch(after: .landed))
+        #expect(landing.follow(.landed, isMeasured: true) == .ignore)
+    }
+
+    @Test("a new width, a file that becomes ready and a review that comes back each start a new watch")
+    func freshStartsAreWatched() {
+        let starts: [(inout ReviewLanding) -> Void] = [
+            { $0.begin() }, { $0.reopen() }, { $0.stopWatch() },
+            { $0.leave(); $0.begin() }, { $0.leave(); $0.stopWatch() },
+        ]
+        for start in starts {
+            var landing = ReviewLanding()
+            landing.begin()
+            landing.startWatch()
+            start(&landing)
+            #expect(landing.follow(.landed, isMeasured: true) == .jump)
+            #expect(landing.needsWatch(after: .landed))
+        }
+    }
+
+    @Test("a settled review follows nothing")
+    func settledReviewIsLeftAlone() {
+        var landing = ReviewLanding()
+        landing.begin()
+        landing.startWatch()
+        landing.rest()
+        _ = landing.quietPeriodElapsed(.landed)
+        #expect(landing.follow(.missed, isMeasured: true) == .ignore)
+        #expect(!landing.needsWatch(after: .missed))
+    }
 }
