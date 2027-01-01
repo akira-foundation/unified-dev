@@ -73,9 +73,14 @@ struct TerminalDescriptorTests {
         defer { opener.finish() }
         while !opener.hasOpened { try await Task.sleep(for: .milliseconds(1)) }
 
+        var terminals: [PseudoTerminalChild] = []
+        defer { terminals.forEach { $0.stop() } }
         for _ in 0..<25 {
-            let terminal = try TerminalDescriptors.withheld { try Self.program() }
-            defer { terminal.stop() }
+            terminals.append(try TerminalDescriptors.withheld { try Self.program() })
+        }
+        opener.finish()
+
+        for terminal in terminals {
             #expect(try await terminal.firstOutput() == "ready")
             #expect(HeldDescriptors.all(of: terminal.pid) == Self.standard)
         }
