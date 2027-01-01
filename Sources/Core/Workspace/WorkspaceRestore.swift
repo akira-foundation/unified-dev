@@ -164,6 +164,7 @@ public extension WorkspaceSafetyReport {
             && untrackedFiles.isEmpty
             && modifiedIgnoredFiles.isEmpty
             && detachedCommits == 0
+            && unsavedFiles.isEmpty
     }
 }
 

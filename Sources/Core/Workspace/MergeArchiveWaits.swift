@@ -16,6 +16,7 @@ public struct MergeArchiveWaits: Sendable, Equatable {
     public private(set) var mergedHeads: [WorkspaceID: String] = [:]
     public private(set) var ownBranches: [WorkspaceID: String] = [:]
     private var announcedIDs: Set<WorkspaceID> = []
+    private var textAnnouncedIDs: Set<WorkspaceID> = []
 
     public init() {}
 
@@ -31,6 +32,15 @@ public struct MergeArchiveWaits: Sendable, Equatable {
         ownBranches[id] = nil
         recheckedIDs.remove(id)
         announcedIDs.remove(id)
+        textAnnouncedIDs.remove(id)
+    }
+
+    public mutating func announceUnsavedText(in id: WorkspaceID) -> Bool {
+        textAnnouncedIDs.insert(id).inserted
+    }
+
+    public mutating func noteUnsavedText(_ files: [String], in id: WorkspaceID) {
+        if files.isEmpty { textAnnouncedIDs.remove(id) }
     }
 
     @discardableResult

@@ -35,7 +35,7 @@ struct TranscriptRow: Identifiable, Hashable, Sendable {
 
 @MainActor
 @Observable
-final class TranscriptModel {
+final class TranscriptModel: SetupHeldChat {
     var session: Session
     let history = TranscriptHistory()
     let workspace: Workspace?

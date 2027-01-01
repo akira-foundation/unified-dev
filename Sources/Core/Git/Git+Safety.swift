@@ -41,6 +41,7 @@ public struct WorkspaceSafetyReport: Sendable, Hashable {
     public var shasAfterPullRequest: Set<String> = []
     public var detachedSHAs: Set<String> = []
     public var archiveScriptHasRun = false
+    public var unsavedFiles: [String] = []
 
     public var preservedFolderPath: String?
 
@@ -71,6 +72,7 @@ public struct WorkspaceSafetyReport: Sendable, Hashable {
             && untrackedFiles.isEmpty
             && modifiedIgnoredFiles.isEmpty
             && detachedCommits == 0
+            && unsavedFiles.isEmpty
 
         guard workingCopyIsClean else { return false }
         return commitsLostWithBranch(deletingBranch: deletingBranch, isPullRequestMerged: isPullRequestMerged) == 0
@@ -101,6 +103,7 @@ public struct WorkspaceSafetyReport: Sendable, Hashable {
         deletingBranch: Bool, isPullRequestMerged: Bool = false
     ) -> [String] {
         var losses: [String] = []
+        if !unsavedFiles.isEmpty { losses.append(UnsavedText.loss(in: unsavedFiles)) }
         if hasUncommittedChanges {
             losses.append("uncommitted changes to tracked files")
         }

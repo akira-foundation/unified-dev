@@ -43,10 +43,16 @@ public enum WorkspaceError: Error, CustomStringConvertible {
 public struct WorkspaceManager: Sendable {
     public let store: Store
     public let workspacesRoot: URL
+    private let unsavedText: UnsavedText.Reading
 
-    public init(store: Store, workspacesRoot: URL = WorkspaceManager.workspacesRoot) {
+    public init(
+        store: Store,
+        workspacesRoot: URL = WorkspaceManager.workspacesRoot,
+        unsavedText: @escaping UnsavedText.Reading = UnsavedText.nothingOpen
+    ) {
         self.store = store
         self.workspacesRoot = workspacesRoot
+        self.unsavedText = unsavedText
     }
 
     public static let workspacesRoot: URL = WorkspacesRoot.resolve()
@@ -526,18 +532,24 @@ public struct WorkspaceManager: Sendable {
     public func safetyReport(
         workspace: Workspace, repo: Repo, mergedPullRequestHead: String? = nil
     ) async throws -> WorkspaceSafetyReport {
+        var report = WorkspaceSafetyReport()
         if await preservesFolderWhenArchiving(workspace) {
-            var report = WorkspaceSafetyReport()
             report.preservedFolderPath = workspace.path
-            return report
+        } else {
+            report = try await Git.safetyReport(
+                worktree: workspace.path,
+                branch: workspace.branch,
+                base: workspace.baseBranch,
+                repo: repo.path,
+                mergedPullRequestHead: mergedPullRequestHead
+            )
         }
-        return try await Git.safetyReport(
-            worktree: workspace.path,
-            branch: workspace.branch,
-            base: workspace.baseBranch,
-            repo: repo.path,
-            mergedPullRequestHead: mergedPullRequestHead
-        )
+        report.unsavedFiles = await unsavedFiles(in: workspace)
+        return report
+    }
+
+    public func unsavedFiles(in workspace: Workspace) async -> [String] {
+        await unsavedText(workspace.path)
     }
 
     private func preservesFolderWhenArchiving(_ workspace: Workspace) async -> Bool {
@@ -579,6 +591,8 @@ public struct WorkspaceManager: Sendable {
         force: Bool = false,
         mergedPullRequestHead: String? = nil,
         shown: WorkspaceSafetyReport? = nil,
+        shownUnsavedFiles: [String]? = nil,
+        archiveScriptHasRun: Bool = false,
         archiveScriptTimeout: Duration = WorkspaceManager.archiveScriptTimeout
     ) async throws -> ArchiveKeptBranch? {
         guard workspace.state == .active else { return nil }
@@ -594,7 +608,7 @@ public struct WorkspaceManager: Sendable {
         )
 
         let accepted = force ? shown : WorkspaceSafetyReport()
-        let scriptHadRun = accepted?.archiveScriptHasRun ?? false
+        let scriptHadRun = archiveScriptHasRun || accepted?.archiveScriptHasRun == true
         func measure(scriptHasRun: Bool) async throws -> WorkspaceSafetyReport {
             var measured = try await safetyReport(
                 workspace: workspace, repo: repo, mergedPullRequestHead: mergedPullRequestHead
@@ -615,7 +629,17 @@ public struct WorkspaceManager: Sendable {
                 throw WorkspaceError.unsafeToArchive(try await measure(scriptHasRun: scriptHasRun))
             }
         }
+        let namedUnsavedFiles = Set(shownUnsavedFiles ?? accepted?.unsavedFiles ?? [])
+        func refuseUnnamedText(scriptHasRun: Bool) async throws {
+            let files = await unsavedFiles(in: workspace)
+            guard !namedUnsavedFiles.isSuperset(of: files) else { return }
+            var found = (try? await measure(scriptHasRun: scriptHasRun)) ?? WorkspaceSafetyReport()
+            found.unsavedFiles = files
+            found.archiveScriptHasRun = scriptHasRun
+            throw WorkspaceError.unsafeToArchive(found)
+        }
         if let report, !consent.covers(report) { throw WorkspaceError.unsafeToArchive(report) }
+        try await refuseUnnamedText(scriptHasRun: scriptHadRun)
 
         if report?.preservedFolderPath != nil {
             try await store.update(workspaceID: workspace.id) { $0.archive() }
@@ -654,6 +678,7 @@ public struct WorkspaceManager: Sendable {
             }
             try await keepPlans(scriptHasRun: scriptHadRun || archiveRuns)
         }
+        try await refuseUnnamedText(scriptHasRun: scriptHadRun || archiveRuns)
         try await removeWorktree(of: repo, at: workspace.path, force: force)
 
         let keptBranch: ArchiveKeptBranch?

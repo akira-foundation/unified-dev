@@ -75,6 +75,27 @@ struct OpenPullRequestGateTests {
         #expect(try await settle(fixture, done, branch: "fix/3-next") == .stopWaiting)
     }
 
+    @Test("giving up the wait is written down, and keeps what is still open")
+    func stopsWaiting() async throws {
+        let fixture = try await OpenPullRequestFixture()
+        defer { fixture.cleanUp() }
+        try await fixture.commit(on: "fix/2-side")
+        _ = await fixture.check([(1, "fix/1-own"), (2, "fix/2-side")])
+        let merge = WorkspacePullRequestRecord.Merge(number: 1, head: "abc", ownBranch: "fix/1-own")
+        try await fixture.store.startWaitingToArchive(merge, workspaceID: fixture.workspace.id)
+        try await fixture.store.updatePullRequestRecord(workspaceID: fixture.workspace.id) {
+            $0.adopt([OpenPullRequest(number: 2, branch: "fix/1-own")], ownBranch: "fix/1-own")
+        }
+        #expect(try await fixture.record().own == [2])
+
+        try await fixture.store.stopWaitingToArchive(workspaceID: fixture.workspace.id)
+        let record = try await fixture.record()
+        #expect(!record.isWaitingToArchive)
+        #expect(record.own.isEmpty)
+        #expect(record.open == [2])
+        #expect(try await settle(fixture, .clear) == .notWaiting)
+    }
+
     @Test("a single merged pull request archives at once, as it always has")
     func singleArchives() async throws {
         let fixture = try await OpenPullRequestFixture()
