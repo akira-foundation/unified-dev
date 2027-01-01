@@ -7,7 +7,12 @@ public final class UnixSocketListener: Sendable {
     private let source: any DispatchSourceRead
     private let stopped = Mutex(false)
 
-    public init(path: String, accept handler: @escaping @Sendable (UnixSocketConnection) -> Void) throws {
+    public init(
+        path: String,
+        limits: UnixSocketLimits = .none,
+        note: @escaping @Sendable (String) -> Void = { _ in },
+        accept handler: @escaping @Sendable (UnixSocketConnection) -> Void
+    ) throws {
         self.path = path
 
         var address = try UnixSocketAddress.make(path: path)
@@ -42,7 +47,7 @@ public final class UnixSocketListener: Sendable {
             while true {
                 let accepted = ClosedOnExecSocket.accept(on: descriptor)
                 guard accepted >= 0 else { return }
-                handler(UnixSocketConnection(descriptor: accepted))
+                handler(UnixSocketConnection(descriptor: accepted, limits: limits, note: note))
             }
         }
         source.setCancelHandler { Darwin.close(descriptor) }
