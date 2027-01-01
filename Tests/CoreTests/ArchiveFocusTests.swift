@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Core
 
@@ -26,5 +27,24 @@ struct ArchiveFocusTests {
 
     @Test func isNotGivenToAViewTheFinishedArchiveTookAway() {
         #expect(next(holderIsInWindow: false) == .unchanged)
+    }
+
+    @Test func aPaneStaysEnabledUntilItsShieldKnowsWhatHeldTheKeyboard() {
+        #expect(!ArchiveFocus.disablesPane(isArchiving: true, shieldHasTakenKeyboard: false))
+        #expect(ArchiveFocus.disablesPane(isArchiving: true, shieldHasTakenKeyboard: true))
+        #expect(!ArchiveFocus.disablesPane(isArchiving: false, shieldHasTakenKeyboard: true))
+    }
+
+    @Test func theCursorGoesBackWhereItWas() {
+        #expect(ArchiveFocus.selection(NSRange(location: 4, length: 0), inTextOfLength: 9)
+            == NSRange(location: 4, length: 0))
+        #expect(ArchiveFocus.selection(NSRange(location: 2, length: 7), inTextOfLength: 9)
+            == NSRange(location: 2, length: 7))
+    }
+
+    @Test func aCursorTheTextNoLongerReachesIsForgotten() {
+        #expect(ArchiveFocus.selection(NSRange(location: 4, length: 6), inTextOfLength: 9) == nil)
+        #expect(ArchiveFocus.selection(NSRange(location: NSNotFound, length: 0), inTextOfLength: 9) == nil)
+        #expect(ArchiveFocus.selection(nil, inTextOfLength: 9) == nil)
     }
 }

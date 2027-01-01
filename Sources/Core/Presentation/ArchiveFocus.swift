@@ -1,3 +1,5 @@
+import Foundation
+
 public enum ArchiveFocus {
     public enum Next: Sendable {
         case unchanged
@@ -11,5 +13,14 @@ public enum ArchiveFocus {
         guard isUnclaimed else { return .unchanged }
         if anotherShieldStands { return .otherShield }
         return holderIsInWindow ? .previousHolder : .unchanged
+    }
+
+    public static func disablesPane(isArchiving: Bool, shieldHasTakenKeyboard: Bool) -> Bool {
+        isArchiving && shieldHasTakenKeyboard
+    }
+
+    public static func selection(_ kept: NSRange?, inTextOfLength length: Int) -> NSRange? {
+        guard let kept, kept.location != NSNotFound, NSMaxRange(kept) <= length else { return nil }
+        return kept
     }
 }
