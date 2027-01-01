@@ -43,9 +43,15 @@ struct ReviewDestinationReadingTests {
         (688.0, 724.0), (-320.0, -284.0), (282.0, 318.0),
     ])
     func distanceToCentre(top: Double, bottom: Double) {
-        let distance = reading(top: top, bottom: bottom).distanceToCentre
+        let distance = reading(top: top, bottom: bottom).distance(to: .line)
         let centred = reading(top: top - distance, bottom: bottom - distance)
         #expect((centred.top + centred.bottom) / 2 == 300)
         #expect(centred.isInPlace(.line))
+    }
+
+    @Test("scrolling by the distance to the top of a file puts it just below the header", arguments: [917.0, -725.0, 36.0])
+    func distanceToFileTop(top: Double) {
+        let distance = reading(top: top).distance(to: .fileTop)
+        #expect(reading(top: top - distance).isInPlace(.fileTop))
     }
 }

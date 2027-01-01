@@ -12,11 +12,11 @@ final class ReviewLandingAnchors {
         present(kind) != nil
     }
 
-    func centre(_ kind: ReviewLandingAnchor.Kind) -> Bool {
-        guard let anchor = present(kind), let reading = anchor.reading,
+    func align(_ kind: ReviewLandingAnchor.Kind) -> Bool {
+        guard let anchor = present(kind), let place = kind.place, let reading = anchor.reading,
               let scroll = anchor.enclosingScrollView else { return false }
         let clip = scroll.contentView
-        let target = clip.bounds.offsetBy(dx: 0, dy: reading.distanceToCentre)
+        let target = clip.bounds.offsetBy(dx: 0, dy: reading.distance(to: place))
         clip.scroll(to: clip.constrainBoundsRect(target).origin)
         scroll.reflectScrolledClipView(clip)
         return true
@@ -52,6 +52,14 @@ struct ReviewLandingAnchor: NSViewRepresentable {
         case file(String)
         case line(String)
         case undrawnBlock
+
+        var place: ReviewDestinationReading.Anchor? {
+            switch self {
+            case .file: .fileTop
+            case .line: .line
+            case .undrawnBlock: nil
+            }
+        }
     }
 
     var kind: Kind
@@ -83,11 +91,8 @@ struct ReviewLandingAnchor: NSViewRepresentable {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         var isInPlace: Bool {
-            switch kind {
-            case .file: reading?.isInPlace(.fileTop) == true
-            case .line: reading?.isInPlace(.line) == true
-            case .undrawnBlock: false
-            }
+            guard let place = kind.place else { return false }
+            return reading?.isInPlace(place) == true
         }
 
         var reading: ReviewDestinationReading? {

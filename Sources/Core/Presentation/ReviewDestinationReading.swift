@@ -22,7 +22,12 @@ public struct ReviewDestinationReading: Equatable, Sendable {
         self.isAtDocumentEnd = isAtDocumentEnd
     }
 
-    public var distanceToCentre: Double { (top + bottom - viewportHeight) / 2 }
+    public func distance(to anchor: Anchor) -> Double {
+        switch anchor {
+        case .fileTop: top - headerBottom
+        case .line: (top + bottom - viewportHeight) / 2
+        }
+    }
 
     public var isInView: Bool { bottom > headerBottom && top < viewportHeight }
 
