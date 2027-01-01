@@ -13,11 +13,21 @@ struct UnixSocketLimitsTests {
 
     private final class Flag: Sendable {
         private let isRaised = Mutex(true)
+        var isLowered: Bool { isRaised.withLock { !$0 } }
         func lower() -> Bool {
             isRaised.withLock { isRaised in
                 defer { isRaised = false }
                 return isRaised
             }
+        }
+    }
+
+    private final class OneThread: TaskExecutor {
+        private let queue = DispatchQueue(label: "io.akira.unifieddev.tests.one-thread")
+
+        func enqueue(_ job: consuming ExecutorJob) {
+            let job = UnownedJob(job)
+            queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
         }
     }
 
@@ -206,18 +216,18 @@ struct UnixSocketLimitsTests {
         await waitUntil("the cut is noted") { !ends.notes.all.isEmpty }
     }
 
-    @Test("writes nobody reads do not hold up other tasks", .timeLimit(.minutes(1)))
-    func stalledWritesHoldUpNobody() async throws {
-        let count = ProcessInfo.processInfo.activeProcessorCount * 2
-        let all = try (0..<count).map { _ in try Ends(UnixSocketLimits(write: .seconds(6))) }
-        let writes = all.map { ends in
-            let connection = ends.connection
-            return Task { await connection.deliver(Self.large) }
-        }
-        for _ in 0..<20 { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(all.allSatisfy { $0.notes.all.isEmpty })
-        for ends in all { ends.finish() }
-        for write in writes { #expect(await write.value == false) }
+    @Test("a write nobody reads does not hold the thread its task runs on", .timeLimit(.minutes(1)))
+    func aStalledWriteHoldsUpNobody() async throws {
+        let ends = try Ends(.none)
+        defer { ends.finish() }
+        let connection = ends.connection
+        let thread = OneThread()
+        let writing = Task(executorPreference: thread) { await connection.deliver(Self.large) }
+        let another = Flag()
+        Task(executorPreference: thread) { _ = another.lower() }
+        await waitUntil("another task on that thread runs") { another.isLowered }
+        ends.hangUp()
+        #expect(await writing.value == false)
     }
 
     @Test("a connection that has spoken may then stay quiet", .timeLimit(.minutes(1)))
