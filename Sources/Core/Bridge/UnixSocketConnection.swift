@@ -7,30 +7,36 @@ public final class UnixSocketConnection: Sendable {
     private let descriptor: Int32
     private let queue = DispatchQueue(label: "io.akira.unifieddev.bridge.read")
     private let source: any DispatchSourceRead
-    private let buffer = LineBuffer()
-    private let state = Mutex(State.open)
+    private let writing = DispatchQueue(label: "io.akira.unifieddev.bridge.write")
+    private let incoming: IncomingLines
+    private let writer: SocketWriter
+    private let note: @Sendable (String) -> Void
+    private let isClosed = Mutex(false)
 
-    private enum State {
-        case open
-        case unwritable
-        case closed
-    }
+    public var lines: AsyncStream<String> { incoming.lines }
 
-    public let lines: AsyncStream<String>
-    private let continuation: AsyncStream<String>.Continuation
-
-    init(descriptor: Int32) {
+    init(
+        descriptor: Int32,
+        limits: UnixSocketLimits = .none,
+        note: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.descriptor = descriptor
         source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
-        (lines, continuation) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .unbounded)
+        incoming = IncomingLines(limits: limits)
+        let writer = SocketWriter(descriptor: descriptor, limit: limits.write)
+        self.writer = writer
+        self.note = note
 
         let isProtected = ClosedOnExecSocket.failsWritesQuietly(descriptor)
-        _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL, 0) & ~O_NONBLOCK)
+        _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL, 0) | O_NONBLOCK)
 
         source.setEventHandler { [weak self] in self?.readAvailable() }
-        source.setCancelHandler { Darwin.close(descriptor) }
+        source.setCancelHandler { writer.closeDescriptor() }
         if !isProtected { close() }
         source.resume()
+        if let limit = limits.firstLine {
+            queue.asyncAfter(deadline: .now() + limit / .seconds(1)) { [weak self] in self?.closeIfSilent() }
+        }
     }
 
     deinit {
@@ -54,8 +60,8 @@ public final class UnixSocketConnection: Sendable {
     }
 
     public var peerProcessID: pid_t? {
-        state.withLock { state -> pid_t? in
-            guard state != .closed else { return nil }
+        isClosed.withLock { isClosed -> pid_t? in
+            guard !isClosed else { return nil }
             var pid: pid_t = 0
             var length = socklen_t(MemoryLayout<pid_t>.size)
             guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0, pid > 0 else {
@@ -81,12 +87,21 @@ public final class UnixSocketConnection: Sendable {
         let code = errno
         if count < 0, code == EINTR || code == EAGAIN { return .nothingYet }
         guard count > 0 else { return .ended }
-        for line in buffer.take(Data(chunk.prefix(count))) { continuation.yield(line) }
+        if let breach = incoming.take(Data(chunk.prefix(count))) {
+            close(because: breach)
+            return .ended
+        }
         return .arrived
     }
 
+    private func closeIfSilent() {
+        guard !isClosed.withLock({ $0 }), !incoming.hasStarted else { return }
+        if receive() == .ended { return close() }
+        if !incoming.hasStarted { close(because: .silent) }
+    }
+
     private func closeAfterReadingWhatArrived() {
-        guard state.withLock({ $0 != .closed }) else { return }
+        guard !isClosed.withLock({ $0 }) else { return }
         while receive() == .arrived {}
         close()
     }
@@ -96,42 +111,46 @@ public final class UnixSocketConnection: Sendable {
         var payload = Array(text.utf8)
         if payload.last != UInt8(ascii: "\n") { payload.append(UInt8(ascii: "\n")) }
 
-        return state.withLock { state in
-            guard state == .open else { return false }
-            guard send(payload) else {
-                state = .unwritable
-                queue.async { self.closeAfterReadingWhatArrived() }
-                return false
-            }
-            return true
+        guard !isClosed.withLock({ $0 }) else { return false }
+        switch writer.send(payload) {
+        case .sent: return true
+        case .refused: return false
+        case .failed:
+            queue.async { self.closeAfterReadingWhatArrived() }
+            return false
+        case .tookTooLong:
+            close(because: .notReading)
+            return false
         }
     }
 
-    private func send(_ payload: [UInt8]) -> Bool {
-        var offset = 0
-        while offset < payload.count {
-            let written = payload.withUnsafeBufferPointer { bytes in
-                Darwin.write(descriptor, bytes.baseAddress! + offset, bytes.count - offset)
-            }
-            if written < 0 {
-                if errno == EINTR { continue }
-                return false
-            }
-            offset += written
+    func deliver(_ text: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            writing.async { continuation.resume(returning: self.writeLine(text)) }
         }
-        return true
     }
 
     public func close() {
-        let claimed = state.withLock { state -> Bool in
-            if state == .closed { return false }
-            state = .closed
+        end()
+    }
+
+    private func close(because breach: UnixSocketBreach) {
+        let caller = peerProcessID.map { "process \($0)" } ?? "an unknown process"
+        if end() { note("bridge closed the connection from \(caller): \(breach.rawValue)") }
+    }
+
+    @discardableResult
+    private func end() -> Bool {
+        let claimed = isClosed.withLock { isClosed -> Bool in
+            if isClosed { return false }
+            isClosed = true
             return true
         }
-        guard claimed else { return }
+        guard claimed else { return false }
 
-        continuation.finish()
+        incoming.finish()
         shutdown(descriptor, SHUT_RDWR)
         source.cancel()
+        return true
     }
 }

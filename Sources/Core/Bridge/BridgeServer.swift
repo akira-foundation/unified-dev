@@ -6,6 +6,7 @@ public final class BridgeServer: Sendable {
     private let toolbox: BridgeToolbox
     public let registry: BridgeRegistry
     public let socketPath: String
+    let limits: UnixSocketLimits
     private let note: @Sendable (String) -> Void
 
     private let listener = Mutex<UnixSocketListener?>(nil)
@@ -17,12 +18,14 @@ public final class BridgeServer: Sendable {
         socketPath: String,
         registry: BridgeRegistry = BridgeRegistry(),
         toolbox: BridgeToolbox = .standard,
+        limits: UnixSocketLimits = .served,
         note: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.store = store
         self.socketPath = socketPath
         self.registry = registry
         self.toolbox = toolbox
+        self.limits = limits
         self.note = note
         self.ownerToken = BridgeOwnerToken.beside(databasePath: store.path)
     }
@@ -45,7 +48,7 @@ public final class BridgeServer: Sendable {
     public func start() throws {
         try listener.withLock { held in
             guard held == nil else { return }
-            held = try UnixSocketListener(path: socketPath) { [weak self] connection in
+            held = try UnixSocketListener(path: socketPath, limits: limits, note: note) { [weak self] connection in
                 guard let self else {
                     connection.close()
                     return
@@ -203,7 +206,7 @@ public final class BridgeServer: Sendable {
         while let line = await iterator.next() {
             guard let identity = registry.identity(forToken: hello.token) else { break }
             let dispatch = BridgeDispatch(store: store, identity: identity, toolbox: toolbox)
-            if let reply = await dispatch.respond(to: line), !connection.writeLine(reply) { break }
+            if let reply = await dispatch.respond(to: line), await !connection.deliver(reply) { break }
         }
         connection.close()
     }
@@ -212,16 +215,16 @@ public final class BridgeServer: Sendable {
         guard let data = line.data(using: .utf8),
               let hello = try? JSONDecoder().decode(BridgeHello.self, from: data)
         else {
-            refuse("This is Unified Dev's workspace bridge and that was not a hello frame.", on: connection)
+            await refuse("This is Unified Dev's workspace bridge and that was not a hello frame.", on: connection)
             return nil
         }
         if let problem = BridgeProtocol.problem(with: hello) {
-            refuse(problem, on: connection)
+            await refuse(problem, on: connection)
             note("bridge refused a shim speaking protocol \(hello.version)")
             return nil
         }
         guard let identity = registry.identity(forToken: hello.token) else {
-            refuse(BridgeProtocol.unrecognisedToken(claiming: hello.role), on: connection)
+            await refuse(BridgeProtocol.unrecognisedToken(claiming: hello.role), on: connection)
             note("bridge refused an unknown token claiming role \(hello.role)")
             return nil
         }
@@ -229,11 +232,11 @@ public final class BridgeServer: Sendable {
             note("bridge caller claimed role \(hello.role) and is \(identity.role.rawValue)")
         }
         if identity.role == .owner, let problem = await ownerPlacementProblem(on: connection) {
-            refuse(problem, on: connection)
+            await refuse(problem, on: connection)
             note("bridge refused the owner's token from a shim running inside a workspace")
             return nil
         }
-        guard connection.writeLine(encode(BridgeWelcome.accepting())) else { return nil }
+        guard await connection.deliver(encode(BridgeWelcome.accepting())) else { return nil }
         return hello
     }
 
@@ -245,8 +248,8 @@ public final class BridgeServer: Sendable {
         return BridgeOwnerPlacement.refusal(workingDirectory: directory, workspaces: workspaces)
     }
 
-    private func refuse(_ problem: String, on connection: UnixSocketConnection) {
-        connection.writeLine(encode(BridgeWelcome.refusing(problem)))
+    private func refuse(_ problem: String, on connection: UnixSocketConnection) async {
+        _ = await connection.deliver(encode(BridgeWelcome.refusing(problem)))
     }
 
     private func encode(_ welcome: BridgeWelcome) -> String {

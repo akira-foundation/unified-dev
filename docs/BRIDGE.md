@@ -52,6 +52,20 @@ opened, and `UnixSocketConnection.writeLine` answers false for a line that could
 bridge stops serving that caller: when the welcome cannot be written nothing is run, and when a
 reply cannot be written no later request is.
 
+The app holds each caller to `UnixSocketLimits.served`:
+
+| Limit | Value | Room it leaves |
+|---|---|---|
+| The first line, which is the hello | 30 seconds | the shim sends it as soon as it connects |
+| One write | 60 seconds | the largest image a tool returns is written in well under a second |
+| One line | 16 MiB | the longest request measured was 16 KB |
+| Requests waiting to be read | 4,096, and 64 MiB | an agent asks for a few at once |
+
+A caller that breaks one is disconnected, the log names its process and the limit, and no other caller
+is affected. Only the first line has to arrive by a deadline: after it a connection may stay quiet for as
+long as it likes, and a tool may wait for the owner for as long as it takes. Time the Mac spends asleep
+does not count. The shim sets no limits of its own.
+
 ## 2. Who is calling, and how Unified Dev knows
 
 Two roles, in `BridgeIdentity.swift`.
