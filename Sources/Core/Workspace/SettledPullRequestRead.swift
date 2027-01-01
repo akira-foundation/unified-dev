@@ -7,8 +7,9 @@ public enum SettledPullRequestRead {
     ) async -> WorkspacePullRequestRecord.Merge? {
         guard let number = try? await store.pullRequestRecord(workspaceID: workspace.id).settledOwn,
               let pullRequest = await read(number, workspace) else { return nil }
-        return try? await store.updatePullRequestRecord(workspaceID: workspace.id) {
+        guard let settled = try? await store.updatePullRequestRecord(workspaceID: workspace.id, {
             $0.settleOwn(as: pullRequest, workspaceBranch: workspace.branch)
-        }
+        }) else { return nil }
+        return settled
     }
 }

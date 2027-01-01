@@ -71,7 +71,8 @@ extension Store {
     @discardableResult
     public func updatePullRequestRecord<Answer: Sendable>(
         workspaceID: WorkspaceID, _ change: @Sendable (inout WorkspacePullRequestRecord) -> Answer
-    ) throws -> Answer {
+    ) throws -> Answer? {
+        guard try workspace(id: workspaceID)?.state != .archived else { return nil }
         let before = try pullRequestRecord(workspaceID: workspaceID)
         var record = before
         let answer = change(&record)
@@ -83,6 +84,12 @@ extension Store {
 
     public func forgetPullRequestRecord(workspaceID: WorkspaceID) throws {
         try setSetting(Self.pullRequestRecordKey(workspaceID), nil)
+    }
+
+    public func forgetPullRequestsLeftByArchive(workspaceID: WorkspaceID) throws {
+        guard try workspace(id: workspaceID)?.state == .archived else { return }
+        try recordPullRequestSeenOpen(nil, workspaceID: workspaceID)
+        try forgetPullRequestRecord(workspaceID: workspaceID)
     }
 
     public func startWaitingToArchive(_ merge: WorkspacePullRequestRecord.Merge, workspaceID: WorkspaceID) throws {
