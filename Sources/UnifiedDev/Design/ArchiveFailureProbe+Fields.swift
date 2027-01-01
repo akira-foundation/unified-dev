@@ -5,28 +5,30 @@ import Core
 extension ArchiveFailureProbe {
     static func checkAddressField(app: AppModel, store: Store, root: URL, window: NSWindow) async throws -> [String] {
         let repo = try await makeProject(
-            named: "Estuary", archiving: "sleep 1; echo notes > left-by-the-script.txt", store: store, root: root
+            named: "Estuary", archiving: "sleep 3; echo notes > left-by-the-script.txt", store: store, root: root
         )
         let workspace = try await ArchivedColumnsProbe.worktree(
             "Estuary", branch: "estuary", in: repo, at: root, store: store
         )
         await app.reload()
         app.selection = .workspace(workspace.id)
-        try? await Task.sleep(for: .seconds(1))
-        guard let model = app.existingModel(for: workspace.id) else { harness.fail("no model for the browser pane") }
+        guard let model = await appearing({ app.existingModel(for: workspace.id) }) else {
+            harness.fail("no model for the browser pane")
+        }
         NewPane.open(.browser, in: model) { WorkspaceTabsStore.shared.select($0, in: model) }
-        try? await Task.sleep(for: .seconds(1))
-
-        guard let field = addressField(in: window.contentView) else { return ["the browser pane has no address field"] }
+        guard let field = await appearing({ addressField(in: window.contentView) }) else {
+            return ["the browser pane has no address field"]
+        }
         let typed = "harbour.example"
-        let cursor = NSRange(location: 7, length: 0)
         guard window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
             return ["the address field could not take the keyboard"]
         }
         editor.insertText(typed, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
 
         var failures: [String] = []
-        for attempt in ["first", "second"] {
+        for (attempt, cursor) in [
+            ("first", NSRange(location: 7, length: 0)), ("second", NSRange(location: 2, length: 5)),
+        ] {
             field.currentEditor()?.selectedRange = cursor
             guard await refuse(workspace, in: app, whileHeld: {
                 if !(window.firstResponder is ArchiveInteractionShield.Shield) {
@@ -51,11 +53,24 @@ extension ArchiveFailureProbe {
         window.contentView?.addSubview(elsewhere)
         defer { elsewhere.removeFromSuperview() }
         window.makeFirstResponder(field)
-        guard await refuse(workspace, in: app, whileHeld: { window.makeFirstResponder(elsewhere) }) else {
+        guard await refuse(workspace, in: app, whileHeld: {
+            if !window.makeFirstResponder(elsewhere) { failures.append("the newer field could not take the keyboard") }
+        }) else {
             return failures + ["the archive left for another field was never asked about"]
         }
         if elsewhere.currentEditor() == nil { failures.append("the refused archive took the keyboard from a newer field") }
         return failures
+    }
+
+    private static func appearing<Found>(_ find: () -> Found?) async -> Found? {
+        for _ in 0..<50 {
+            if let found = find() {
+                try? await Task.sleep(for: .milliseconds(500))
+                return found
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return nil
     }
 
     private static func refuse(_ workspace: Workspace, in app: AppModel, whileHeld look: () -> Void) async -> Bool {
