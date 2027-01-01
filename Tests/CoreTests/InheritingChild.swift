@@ -11,7 +11,7 @@ struct InheritingChild {
 
     var isRunningItsProgram: Bool { PseudoTerminalChild.program(of: child.pid) == Self.program }
 
-    var sockets: Set<Int32> { HeldSockets.of(child.pid) }
+    var sockets: Set<Int32> { HeldDescriptors.sockets(of: child.pid) }
 
     func stop() { child.stop() }
 }
