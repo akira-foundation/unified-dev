@@ -703,8 +703,15 @@ search panel, `workspace_archive`, and archive on merge.
 - **When the service does not answer.** The last known state decides. If something was open, the archive
   is refused. If nothing was, archiving by hand asks first and says it could not check, and anything
   with nobody there to ask waits. A project with no remote archives without the question. So does
-  one on a host that is neither GitHub nor Bitbucket. A GitHub Enterprise host is told from those by
-  having "github" in its name, so one without it, with `gh` signed out, is not noticed.
+  one on a host that is neither GitHub nor Bitbucket, whether or not `gh` is installed or signed in.
+  `GitHubHosts` decides that from the remotes before `gh` is asked: a host is GitHub's when its name
+  has "github" in it or ends in `.ghe.com`, or when `gh` lists it in `hosts.yml` or in `GH_HOST`. An
+  address that is neither is followed through what git rewrites and what ssh calls an alias. With a
+  GitHub Enterprise token in the app's environment `gh` is asked whatever the host. A list, an account
+  or an alias that cannot be read leaves the archive unchecked, and so does a remote on Bitbucket the
+  project was not recognised by. A GitHub Enterprise host with another name is not noticed when `gh`
+  was signed out of it, or when `gh` keeps its configuration in a directory only the shell's own files
+  name. Neither is an alias defined only in a file that `core.sshCommand` names.
 - **What it costs.** One list of open pull requests per project, every two minutes while a workspace is
   held and every five otherwise, and one more when somebody archives.
 
