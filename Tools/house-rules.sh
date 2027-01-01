@@ -738,6 +738,20 @@ if hits="$(git grep --untracked -n -I -E "$unmarked_socket" -- 'Sources/Core/*.s
   report "A terminal started by forkpty inherits every open descriptor, so a plain socket stays open for as long as the terminal lives. Use ClosedOnExecSocket.open(family:) or accept(on:)."
 fi
 
+echo "==> a terminal starts without the app's descriptors"
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  if hits="$(awk '
+    /(^|[^A-Za-z0-9_])(startProcess|forkpty|PseudoTerminalHelpers\.fork)[[:space:]]*\(/ && !/func startProcess/ {
+      if (($0 previous) !~ /TerminalDescriptors\.withheld[[:space:]]*\{/) print FILENAME ":" FNR ":" $0
+    }
+    NF { previous = $0 }
+  ' "$file")" && [ -n "$hits" ]; then
+    echo "$hits" | show
+    report "A terminal started by forkpty inherits every descriptor the app has open. Start it directly inside TerminalDescriptors.withheld { }."
+  fi
+done < <(git grep --untracked -l -I -E 'startProcess|forkpty|PseudoTerminalHelpers' -- 'Sources/*.swift' || true)
+
 echo "==> an extension of a debug-only type is debug-only too"
 debug_types="$(git grep --untracked -l -I '^#if DEBUG' -- 'Sources/*.swift' | xargs grep -h -oE '^(public |final |@MainActor )*(struct|enum|class|actor) [A-Z][A-Za-z0-9]*' 2>/dev/null | awk '{print $NF}' | sort -u || true)"
 for type in $debug_types; do

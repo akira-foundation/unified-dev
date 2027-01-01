@@ -135,13 +135,15 @@ final class AppTerminalView: LocalProcessTerminalView {
         hasExited = false
         hasStarted = true
         displayedOutput = ""
-        startProcess(
-            executable: launch.executable,
-            args: launch.arguments,
-            environment: launch.environment,
-            execName: launch.execName,
-            currentDirectory: launch.directory
-        )
+        TerminalDescriptors.withheld {
+            startProcess(
+                executable: launch.executable,
+                args: launch.arguments,
+                environment: launch.environment,
+                execName: launch.execName,
+                currentDirectory: launch.directory
+            )
+        }
         shell = process.shellPid > 0 ? TerminalShell(pid: process.shellPid) : nil
     }
 

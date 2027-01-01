@@ -82,6 +82,13 @@ struct PseudoTerminalChild {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    func firstOutput() async throws -> String {
+        while true {
+            if let output = waitForOutput(within: 0) { return output }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
     func prints(_ expected: Set<String>) -> Bool {
         var missing = expected
         while !missing.isEmpty {
